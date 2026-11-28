@@ -172,7 +172,8 @@ export class AutoFisherSystem {
     }
   }
 
-  getNearestWinchSlot(px, pz) {
+  getNearestWinchSlot(px, pz, biomeId = 'peninsula') {
+    if (biomeId === 'peninsula') return null; // No auto-robots on Starter Tutorial Location!
     let best = null;
     let bestDist = Infinity;
     for (const r of this.rigs) {
@@ -205,7 +206,13 @@ export class AutoFisherSystem {
     const overlays = this.catalog?.sheet3?.upgrades?.autoOverlays || [];
     if (!af) return;
 
-    const { upgrades, winchSlots, selectedBaitId, trophyBuffs, envState } = gameContext;
+    const { upgrades, winchSlots, selectedBaitId, trophyBuffs, envState, biomeId } = gameContext;
+    if (biomeId === 'peninsula') {
+      // Hide all auto-robots, stakes, drones & buoys on Starter Tutorial Location!
+      this.group.visible = false;
+      return;
+    }
+    this.group.visible = true;
     const autoLvl = upgrades.autoEfficiency || 1;
     const maxCap = this.getCrateCapacity(autoLvl);
     const crateFull = this.crateItems.length >= maxCap;

@@ -16,9 +16,8 @@
     <!-- Layer 5 / World-Space Floating Popups -->
     <div id="world-ui-layer">
       <div id="interact-prompt" class="interact-badge-wrap hidden">
-        <img id="interact-hand-img" class="interact-hand" alt="" />
-        <img id="interact-spacebar-img" class="interact-spacebar" alt="" />
-        <span id="interact-label" class="interact-caption">Angler's Cabin</span>
+        <span class="interact-key-cap">E</span>
+        <span id="interact-label" class="interact-caption">Loot Chest</span>
       </div>
 
       <div id="cast-bar-wrap" class="hidden">
@@ -38,126 +37,242 @@
         <div id="levelup-caption" class="levelup-text">Rod &amp; Reel Lv2</div>
       </div>
 
+      <div id="retro-flash-overlay" class="retro-flash-overlay hidden"></div>
+
       <div id="catch-banner" class="hidden">
-        <div class="catch-banner-card" id="catch-banner-card">
-          <div class="catch-banner-visual">
-            <img id="catch-banner-img" alt="" />
-            <span id="catch-size-badge" class="size-pill">MED</span>
-          </div>
-          <div class="catch-banner-meta">
-            <div class="catch-rarity-stars" id="catch-rarity-stars"></div>
-            <div class="catch-name-line" id="catch-name-line">Yellow Perch</div>
-            <div class="catch-stats-row">
-              <span id="catch-weight-val">1.2 kg</span>
-              <span class="catch-coin-tag"><img id="catch-coin-icon" alt="" /><span id="catch-gold-val">+12g</span></span>
+        <div class="balatro-card-stage">
+          <div id="catch-pop-chips" class="balatro-pop-chips"></div>
+          <div class="catch-retro-shell tier-common" id="catch-banner-card">
+            <div class="balatro-edition-sheen" aria-hidden="true"></div>
+            <div class="catch-marquee-bar">
+              <span class="marquee-lamp"></span>
+              <span class="marquee-title" id="catch-marquee-title">CATCH!</span>
+              <span class="marquee-lamp"></span>
             </div>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Sheet 3 Horizontal Tension Bar + Boss Thrash Minigame Overlay -->
-    <div id="minigame-overlay" class="hidden">
-      <div class="tension-hud-card" id="reel-panel">
-        <div class="tension-top-row">
-          <span id="reel-rarity-pill" class="rarity-chip">RARE</span>
-          <img id="tension-cue-badge" class="tension-cue-img" alt="" />
-          <span class="reel-hint" id="reel-top-hint">Hold SPACE / LMB</span>
-        </div>
-
-        <div class="tension-main-layout">
-          <div class="horiz-bar-shell" id="horiz-bar-shell">
-            <img id="tension-frame-bg" class="tension-frame-bg" alt="" />
-            <div class="horiz-track-inner">
-              <div class="horiz-safe-zone" id="reel-safe-zone"></div>
-              <img id="tension-danger-icon" class="tension-danger-icon" alt="" />
-              <div class="horiz-fish-cursor" id="reel-fish-marker">
-                <img id="reel-fish-icon" alt="" />
+            <div class="catch-banner-body">
+              <div class="catch-banner-visual">
+                <svg class="catch-sunburst-svg" viewBox="0 0 32 32" shape-rendering="crispEdges" aria-hidden="true">
+                  <rect x="15" y="1" width="2" height="30" fill="currentColor" opacity="0.35"/>
+                  <rect x="1" y="15" width="30" height="2" fill="currentColor" opacity="0.35"/>
+                  <rect x="5" y="5" width="3" height="3" fill="currentColor" opacity="0.28"/>
+                  <rect x="24" y="5" width="3" height="3" fill="currentColor" opacity="0.28"/>
+                  <rect x="5" y="24" width="3" height="3" fill="currentColor" opacity="0.28"/>
+                  <rect x="24" y="24" width="3" height="3" fill="currentColor" opacity="0.28"/>
+                  <rect x="9" y="9" width="14" height="14" fill="currentColor" opacity="0.16"/>
+                </svg>
+                <img id="catch-banner-img" alt="" />
+                <span id="catch-size-badge" class="size-pill">MED</span>
+              </div>
+              <div class="catch-banner-meta">
+                <div class="catch-rarity-stars" id="catch-rarity-stars"></div>
+                <div class="catch-name-line" id="catch-name-line">Yellow Perch</div>
+                <div class="catch-stats-row">
+                  <span id="catch-weight-val">1.2 kg</span>
+                  <span class="catch-coin-tag"><img id="catch-coin-icon" alt="" /><span id="catch-gold-val">+12g</span></span>
+                </div>
               </div>
             </div>
           </div>
+        </div>
+      </div>
+    </div>
 
-          <div class="vert-gauge-shell">
-            <div class="vert-gauge-fill-wrap">
-              <div class="vert-gauge-fill" id="reel-progress-fill"></div>
+    <!-- Authentic 4-Color Game Boy DMG-01 LCD Fishing Minigame inside Crisp Black Bezel -->
+    <div id="minigame-overlay" class="hidden">
+      <div class="gb-black-bezel">
+        <div class="gb-bezel-header">
+          <span class="gb-bezel-dot"></span>
+          <span class="gb-bezel-title">DOT MATRIX · REEL BOY</span>
+          <span class="gb-bezel-lines"></span>
+        </div>
+        <div class="tension-hud-card gb-lcd-screen" id="reel-panel">
+          <div class="tension-top-row">
+            <span id="reel-rarity-pill" class="rarity-chip">COMMON (MED)</span>
+            <span id="tension-cue-badge" class="gb-cue-pill">PULL!</span>
+            <span class="reel-hint" id="reel-top-hint">HOLD SPACE / LMB</span>
+          </div>
+
+          <div class="tension-main-layout">
+            <div class="horiz-bar-shell" id="horiz-bar-shell">
+              <div class="horiz-track-inner">
+                <div class="horiz-safe-zone" id="reel-safe-zone"></div>
+                <div id="tension-danger-icon" class="tension-danger-icon" aria-hidden="true">!</div>
+                <div class="horiz-fish-cursor" id="reel-fish-marker">
+                  <svg id="reel-fish-icon" class="gb-pixel-fish" viewBox="0 0 20 12" shape-rendering="crispEdges" aria-hidden="true">
+                    <!-- 4-Color DMG-01 Pixel Fish (#0f380f, #306230, #8bac0f, #9bbc0f) -->
+                    <rect x="0" y="3" width="2" height="6" fill="#0f380f"/>
+                    <rect x="2" y="4" width="2" height="4" fill="#306230"/>
+                    <rect x="1" y="4" width="1" height="4" fill="#8bac0f"/>
+                    <rect x="4" y="2" width="10" height="8" fill="#0f380f"/>
+                    <rect x="6" y="1" width="6" height="1" fill="#0f380f"/>
+                    <rect x="6" y="10" width="5" height="1" fill="#0f380f"/>
+                    <rect x="14" y="3" width="4" height="6" fill="#0f380f"/>
+                    <rect x="18" y="4" width="2" height="4" fill="#0f380f"/>
+                    <rect x="5" y="3" width="9" height="6" fill="#8bac0f"/>
+                    <rect x="7" y="2" width="5" height="2" fill="#9bbc0f"/>
+                    <rect x="14" y="4" width="3" height="4" fill="#8bac0f"/>
+                    <rect x="17" y="5" width="2" height="2" fill="#9bbc0f"/>
+                    <rect x="6" y="7" width="8" height="2" fill="#306230"/>
+                    <rect x="8" y="4" width="2" height="2" fill="#306230"/>
+                    <rect x="11" y="5" width="1" height="2" fill="#306230"/>
+                    <rect x="15" y="4" width="2" height="2" fill="#0f380f"/>
+                    <rect x="16" y="4" width="1" height="1" fill="#9bbc0f"/>
+                  </svg>
+                </div>
+              </div>
             </div>
-            <img id="tension-vert-frame" class="tension-vert-frame" alt="" />
+
+            <div class="vert-gauge-shell">
+              <div class="vert-gauge-fill-wrap">
+                <div class="vert-gauge-fill" id="reel-progress-fill"></div>
+              </div>
+            </div>
+
+            <div class="reel-crank-box">
+              <svg id="tension-reel-crank" class="tension-reel-crank" viewBox="0 0 16 16" shape-rendering="crispEdges" aria-hidden="true">
+                <!-- 4-Color DMG-01 Pixel Fishing Reel -->
+                <rect x="4" y="1" width="8" height="14" fill="#0f380f"/>
+                <rect x="1" y="4" width="14" height="8" fill="#0f380f"/>
+                <rect x="2" y="2" width="12" height="12" fill="#0f380f"/>
+                <rect x="4" y="2" width="8" height="12" fill="#8bac0f"/>
+                <rect x="2" y="4" width="12" height="8" fill="#8bac0f"/>
+                <rect x="4" y="4" width="8" height="8" fill="#306230"/>
+                <rect x="6" y="6" width="4" height="4" fill="#0f380f"/>
+                <rect x="7" y="7" width="2" height="2" fill="#9bbc0f"/>
+                <rect x="7" y="3" width="2" height="2" fill="#9bbc0f"/>
+                <rect x="7" y="11" width="2" height="2" fill="#0f380f"/>
+                <rect x="3" y="7" width="2" height="2" fill="#0f380f"/>
+                <rect x="11" y="7" width="2" height="2" fill="#9bbc0f"/>
+              </svg>
+            </div>
           </div>
 
-          <div class="reel-crank-box">
-            <img id="tension-reel-crank" class="tension-reel-crank" alt="" />
-          </div>
+          <div class="reel-footer" id="reel-tension-status">REELING IN STEADILY!</div>
         </div>
-
-        <div class="reel-footer" id="reel-tension-status">Keep fish inside green zone</div>
       </div>
     </div>
 
-    <!-- Top-Left Cozy Stardew Status (Hearts + Gold + Time/Weather + Biome & Supplies) -->
+    <!-- Top-Left Compact Status & Stamina Badge + QA Tester Button -->
     <div id="hud-top-left">
-      <div class="hearts-row" id="hearts-row" title="Angler Mastery Hearts"></div>
-      <div class="gold-bar-frame">
-        <img id="hud-coin-icon" class="pixel-icon-20" alt="" />
-        <span id="hud-gold-amount" class="tabular">60</span>
+      <div class="stardew-frame status-card">
+        <div class="hearts-row" id="hearts-row" title="Angler Mastery Hearts"></div>
+        <div class="stamina-row" title="Angler Energy">
+          <span class="stamina-tag">EN</span>
+          <div class="stamina-bar-track">
+            <div class="stamina-bar-fill" id="hud-stamina-fill"></div>
+          </div>
+        </div>
       </div>
-      <div class="clock-weather-pill">
-        <span id="hud-clock-text" class="tabular">09:00</span>
-        <span class="pill-sep">•</span>
-        <span id="hud-weather-text">Sunny</span>
-      </div>
-      <div class="biome-pill" id="hud-biome-pill">
-        <span class="biome-dot" id="hud-biome-dot"></span>
-        <span id="hud-biome-name">Sunlit Peninsula</span>
-      </div>
-      <div class="supplies-mini-pill" id="hud-supplies-pill">
-        <span>Keys: <strong id="hud-keys-count">1</strong></span>
-        <span>Scrap: <strong id="hud-scrap-count">0</strong></span>
+      <button type="button" id="btn-qa-tester" class="qa-tester-toggle" title="Open Animation & Rarity Tester">★ TESTER</button>
+      <div id="qa-tester-drawer" class="stardew-frame qa-drawer hidden">
+        <div class="qa-drawer-head">
+          <span>ANIMATION TESTER</span>
+          <button type="button" class="loader-close-x" id="btn-close-qa">X</button>
+        </div>
+        <div class="qa-section-label">CATCH ANIMATIONS (BALATRO + VFX)</div>
+        <div class="qa-tier-grid" id="qa-tier-grid">
+          <button type="button" class="qa-btn" data-qa-tier="common">Common</button>
+          <button type="button" class="qa-btn" data-qa-tier="uncommon">Uncommon</button>
+          <button type="button" class="qa-btn" data-qa-tier="rare">Rare · Foil</button>
+          <button type="button" class="qa-btn" data-qa-tier="epic">Epic · Holo</button>
+          <button type="button" class="qa-btn" data-qa-tier="legendary">Legendary</button>
+          <button type="button" class="qa-btn" data-qa-tier="mythic">Mythic</button>
+          <button type="button" class="qa-btn" data-qa-tier="celestial">Celestial</button>
+          <button type="button" class="qa-btn" data-qa-tier="chrono">Chrono</button>
+          <button type="button" class="qa-btn" data-qa-tier="eldritch">Eldritch</button>
+          <button type="button" class="qa-btn" data-qa-tier="paradox">Paradox</button>
+          <button type="button" class="qa-btn qa-btn-accent" data-qa-tier="singularity">Singularity</button>
+          <button type="button" class="qa-btn qa-btn-play" id="btn-qa-play-all">▶ Play All</button>
+        </div>
+        <div class="qa-section-label">SYSTEMS &amp; EFFECTS</div>
+        <div class="qa-actions-row">
+          <button type="button" class="qa-btn" id="btn-qa-minigame">Game Boy</button>
+          <button type="button" class="qa-btn" id="btn-qa-levelup">Level Up</button>
+          <button type="button" class="qa-btn" id="btn-qa-fill-chest">Fill Chest</button>
+          <button type="button" class="qa-btn" id="btn-qa-weather">Weather</button>
+        </div>
       </div>
     </div>
 
-    <!-- Top-Right Compact Tackle Status + [Load Sprites 1-2-3] -->
+    <!-- Top-Right Classic Stardew Valley Stacked Info Box (Day/Weather, Time, Biome, Gold, Keys/Scrap) -->
     <div id="hud-top-right">
-      <div class="gear-slots-row">
-        <div class="gear-card passive-card" id="card-top-rod" title="Equipped Rod — Walk to Angler's Cabin [E] to upgrade">
-          <img id="hud-rod-icon" class="pixel-icon-32" alt="" />
-          <span class="gear-tier-badge" id="hud-rod-lvl">Lv1</span>
+      <div class="stardew-frame stardew-info-box">
+        <div class="info-day-row">
+          <img id="hud-weather-icon" class="pixel-icon-18" alt="" />
+          <span id="hud-day-text">Day 1</span>
+          <span class="info-dot">•</span>
+          <span id="hud-weather-text">Sunny</span>
         </div>
-        <button class="gear-card" id="btn-top-bait" title="Active Bait / Lure (Click to switch from tackle pouch)">
-          <img id="hud-bait-icon" class="pixel-icon-32" alt="" />
-          <span class="gear-tier-badge" id="hud-bait-name">Worm</span>
-        </button>
-        <div class="gear-card passive-card" id="card-top-crate" title="Dock Autocatch Crate — Walk to the dock crate [E] to collect">
-          <img id="hud-crate-icon" class="pixel-icon-32" alt="" />
-          <span class="crate-count-badge" id="hud-crate-count">0/15</span>
+        <div class="info-clock-row">
+          <span id="hud-clock-text" class="tabular">09:30 AM</span>
+        </div>
+        <div class="info-biome-row">
+          <span class="biome-dot" id="hud-biome-dot"></span>
+          <span id="hud-biome-name">Sunlit Peninsula</span>
+        </div>
+        <div class="info-gold-row">
+          <img id="hud-coin-icon" class="pixel-icon-20" alt="" />
+          <span class="gold-val-wrap tabular"><span id="hud-gold-amount">75</span> G</span>
+        </div>
+        <div class="info-supplies-row">
+          <span class="supply-item"><img id="hud-key-icon" class="pixel-icon-16" alt="" />Keys: <strong id="hud-keys-count">1</strong></span>
+          <span class="info-dot">•</span>
+          <span class="supply-item"><img id="hud-scrap-icon" class="pixel-icon-16" alt="" />Scrap: <strong id="hud-scrap-count">4</strong></span>
         </div>
       </div>
+    </div>
 
-      <div class="hud-mini-controls">
-        <button class="mini-wood-btn" id="btn-sprite-loader-toggle" title="Load or drag-and-drop external Sprite Sheets 1, 2, 3">[Load Sprites 1-2-3]</button>
-        <button class="mini-wood-btn" id="btn-weather-cycle" title="Wait for next Time/Weather phase">Skip Hour</button>
-        <button class="mini-wood-btn" id="btn-sound-toggle" title="Toggle Retro Audio">SFX: ON</button>
-        <button class="mini-wood-btn" id="btn-help-toggle" title="Controls">?</button>
+    <!-- Bottom hotbar intentionally removed — inventory & gear live in the dedicated Chest UI -->
+
+    <!-- Hidden Developer & Utility Panel (Toggle ONLY with Backtick key `) -->
+    <div id="dev-debug-panel" class="stardew-frame dev-panel hidden">
+      <div class="dev-panel-head">
+        <span>Developer Tools (`)</span>
+        <button class="loader-close-x" id="btn-close-dev">X</button>
       </div>
-
-      <div id="sprite-loader-drawer" class="sprite-loader-drawer hidden">
-        <div class="loader-drawer-head">
-          <span id="sprite-loader-status">Sheets 1-2-3 Active</span>
-          <button class="loader-close-x" id="btn-close-loader">X</button>
-        </div>
+      <div class="dev-btn-row">
+        <button class="stardew-btn" id="btn-weather-cycle">Skip Hour</button>
+        <button class="stardew-btn" id="btn-sound-toggle">SFX: ON</button>
+        <button class="stardew-btn" id="btn-help-toggle">Guide</button>
+      </div>
+      <div class="dev-loader-section">
+        <div class="dev-loader-status" id="sprite-loader-status">Sheets 1-2-3 Active</div>
         <label class="sprite-dropzone" id="sprite-dropzone">
           <input type="file" id="sprite-file-input" accept="image/png,image/jpeg" multiple hidden />
-          <span>Drop <strong>1, 2, 3</strong> (.png / .jpg) here or click to browse</span>
+          <span>Drop <strong>1, 2, 3</strong> (.png / .jpg) or click to reload sheets</span>
         </label>
       </div>
     </div>
 
-    <!-- Quick Bait & Lure Pouch Popover -->
-    <div id="bait-selector-popover" class="bait-popover hidden">
-      <div class="bait-popover-title">Tackle Pouch — Bait</div>
+    <!-- Quick Bait & Lure Pouch Popover (Anchors cleanly above Hotbar Slot 2) -->
+    <div id="bait-selector-popover" class="stardew-frame bait-popover hidden">
+      <div class="bait-popover-title">Tackle Pouch — Select Bait</div>
       <div class="bait-popover-list" id="bait-popover-list"></div>
     </div>
 
     <div id="toast-stack"></div>
+
+    <!-- Full-Screen 16-Bit Rare/Legendary/Transcendent Catch Cinema Overlay (Top-Level Stacking Context!) -->
+    <div id="fullscreen-catch-cinema" class="fullscreen-cinema hidden">
+      <canvas id="cinema-fx-canvas"></canvas>
+      <div class="cinema-letterbox-top">
+        <span class="cinema-ribbon-text" id="cinema-top-ribbon">★ LEGENDARY CATCH! ★</span>
+      </div>
+      <div class="cinema-center-stage">
+        <div class="cinema-center-card" id="cinema-center-card">
+          <div class="cinema-card-sheen" aria-hidden="true"></div>
+          <div class="cinema-tier-tag" id="cinema-tier-tag">SINGULARITY ★★★★★★★</div>
+          <div class="cinema-fish-frame">
+            <img id="cinema-fish-img" alt="" />
+          </div>
+          <div class="cinema-fish-name" id="cinema-fish-name">Singularity World-Eater</div>
+          <div class="cinema-fish-stats" id="cinema-fish-stats">512 KG • +21,280 G</div>
+        </div>
+      </div>
+      <div class="cinema-letterbox-bottom">
+        <span class="cinema-sub-text" id="cinema-bottom-ribbon">CLICK OR PRESS SPACE TO CONTINUE</span>
+      </div>
+    </div>
 
     <!-- MODAL: Angler's Cabin (Upgrades, Market, Chests & Workbench, Bestiary) -->
     <div id="modal-shop" class="modal-backdrop hidden">
@@ -193,6 +308,14 @@
                 <button class="wood-action-btn" id="btn-salvage-junk">Salvage Junk -> Scrap</button>
                 <button class="wood-action-btn accent" id="btn-sell-all">Sell All Fish</button>
               </div>
+            </div>
+            <div class="market-sort-bar" id="market-sort-bar">
+              <span class="sort-label">Sort:</span>
+              <button type="button" class="sort-chip active" data-sort="rarity-desc">Rarity ▼</button>
+              <button type="button" class="sort-chip" data-sort="rarity-asc">Rarity ▲</button>
+              <button type="button" class="sort-chip" data-sort="gold-desc">Gold ▼</button>
+              <button type="button" class="sort-chip" data-sort="weight-desc">Weight ▼</button>
+              <button type="button" class="sort-chip" data-sort="newest">Newest</button>
             </div>
             <div class="inventory-list" id="inventory-fish-list"></div>
           </div>

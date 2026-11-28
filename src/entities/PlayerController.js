@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { BAIT_TYPES } from '../data/gameData.js';
 import { getShoreX, DOCK_BOUNDS } from '../world/WorldBuilder.js';
+import { SheetAssetCatalog } from '../gfx/SheetAssetCatalog.js';
 
 export const FISHING_STATES = {
   IDLE: 'IDLE',
@@ -26,7 +27,17 @@ export class PlayerController {
     this.z = 0.9;
     this.y = DOCK_BOUNDS.deckY;
     this.facing = 'right';
-    this.moveSpeed = 5.4;
+    this.prevFacing = 'right';
+    this.moveSpeed = 5.2;
+    this.sprintSpeed = 7.2;
+    this.velX = 0;
+    this.velZ = 0;
+    this.walkPhase = 0;       // Distance-driven seamless 8-frame walk/run phase (zero foot sliding!)
+    this.stepStrikeIndex = 0; // Tracks foot strikes for synced Stardew footsteps & dust puffs
+    this.isSprinting = false;
+    this.squashPop = 0;       // Subtle squash/stretch micro-pop on direction change & cast release
+    this.baseSpriteW = 1.5;
+    this.baseSpriteH = 2.02;
 
     this.inBoat = false;
     this.boatX = BOAT_DOCK_POS.x;
@@ -67,51 +78,55 @@ export class PlayerController {
     this.boatGroup.add(this.boatLanternGlow);
     this.scene.add(this.boatGroup);
 
-    // Layer 4 Player Billboard + Flat Shadow
+    // Layer 4 Player Billboard + Live Frame-Synced Directional Silhouette Shadow!
     this.group = new THREE.Group();
     this.group.position.set(this.x, this.y, this.z);
 
-    const shGeo = new THREE.CircleGeometry(0.46, 12);
+    const shGeo = new THREE.PlaneGeometry(1, 1);
     shGeo.rotateX(-Math.PI / 2);
-    shGeo.scale(1.1, 1, 0.6);
-    const shMat = new THREE.MeshBasicMaterial({
-      color: 0x09110d,
+    this.shadowMat = new THREE.MeshBasicMaterial({
       transparent: true,
-      opacity: 0.36,
+      opacity: 0.85,
+      depthTest: false,
       depthWrite: false,
     });
-    this.shadowMesh = new THREE.Mesh(shGeo, shMat);
+    this.shadowMesh = new THREE.Mesh(shGeo, this.shadowMat);
     this.shadowMesh.position.y = 0.01;
     this.shadowMesh.renderOrder = 38;
+    this.shadowMesh.frustumCulled = false;
     this.group.add(this.shadowMesh);
 
     this.spriteMat = new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false });
     this.sprite = new THREE.Sprite(this.spriteMat);
     this.sprite.center.set(0.5, 0.03);
     this.sprite.scale.set(1.5, 1.9, 1);
+    this.sprite.frustumCulled = false;
     this.group.add(this.sprite);
     this.scene.add(this.group);
 
     // Layer 5 Triumph Starburst + Hoisted Caught Item Sprite
-    this.starburstMat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false });
+    this.starburstMat = new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false });
     this.starburstSprite = new THREE.Sprite(this.starburstMat);
     this.starburstSprite.scale.set(1.55, 1.55, 1);
     this.starburstSprite.visible = false;
     this.starburstSprite.renderOrder = 425;
+    this.starburstSprite.frustumCulled = false;
     this.scene.add(this.starburstSprite);
 
-    this.caughtSpriteMat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false });
+    this.caughtSpriteMat = new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false });
     this.caughtSprite = new THREE.Sprite(this.caughtSpriteMat);
     this.caughtSprite.visible = false;
     this.caughtSprite.renderOrder = 430;
+    this.caughtSprite.frustumCulled = false;
     this.scene.add(this.caughtSprite);
 
     // Bobber Sprite
-    this.bobberMat = new THREE.SpriteMaterial({ transparent: true });
+    this.bobberMat = new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false });
     this.bobberSprite = new THREE.Sprite(this.bobberMat);
     this.bobberSprite.scale.set(0.68, 0.68, 1);
     this.bobberSprite.visible = false;
-    this.bobberSprite.renderOrder = 260;
+    this.bobberSprite.renderOrder = 345;
+    this.bobberSprite.frustumCulled = false;
     this.scene.add(this.bobberSprite);
 
     // 3D Curved Fishing Line
@@ -119,7 +134,13 @@ export class PlayerController {
     const linePositions = new Float32Array(this.linePointsCount * 3);
     this.lineGeo = new THREE.BufferGeometry();
     this.lineGeo.setAttribute('position', new THREE.BufferAttribute(linePositions, 3));
-    this.lineMat = new THREE.LineBasicMaterial({ color: 0xf4f8fc, transparent: true, opacity: 0.92 });
+    this.lineMat = new THREE.LineBasicMaterial({
+      color: 0xf4f8fc,
+      transparent: true,
+      opacity: 0.92,
+      depthTest: false,
+      depthWrite: false,
+    });
     this.fishingLine = new THREE.Line(this.lineGeo, this.lineMat);
     this.fishingLine.visible = false;
     this.fishingLine.frustumCulled = false;
@@ -188,6 +209,7 @@ export class PlayerController {
   }
 
   syncCatalogTextures() {
+    const smooth = this.catalog?.smoothPlayer;
     const p = this.catalog?.sheet3?.player;
     const s2Bob = this.catalog?.sheet2?.autoFisher?.smallBobbers;
     const s3Bob = this.catalog?.sheet3?.vfx?.bobberIndicators;
@@ -200,31 +222,66 @@ export class PlayerController {
       this.boatMat.map = bTex;
       this.boatMat.needsUpdate = true;
     }
-    if (p?.walkRight?.[0]) this.applyPlayerFrame(p.walkRight[0]);
-    if (p?.triumphStarburst) {
+    if (smooth?.idle?.right?.[0]) this.applyPlayerFrame(smooth.idle.right[0]);
+    else if (p?.walkRight?.[0]) this.applyPlayerFrame(p.walkRight[0]);
+    const ex = this.catalog?.extra || {};
+    if (ex.bite_star) {
+      this.starburstMat.map = ex.bite_star.texture;
+      this.starburstMat.needsUpdate = true;
+    } else if (p?.triumphStarburst) {
       this.starburstMat.map = p.triumphStarburst.texture;
       this.starburstMat.needsUpdate = true;
     }
-    const bobSpr = s2Bob?.[1] || s2Bob?.[0] || s3Bob?.[0];
+    const bobSpr = ex.bobber_classic || s2Bob?.[1] || s2Bob?.[0] || s3Bob?.[0];
     if (bobSpr) {
       this.bobberMat.map = bobSpr.texture;
       this.bobberMat.needsUpdate = true;
     }
   }
 
-  applyPlayerFrame(spr) {
+  applyPlayerFrame(spr, { scaleXMult = 1.0, scaleYMult = 1.0, yOffset = 0.0 } = {}) {
     if (!spr) return;
+    const isSmooth = Boolean(this.catalog?.smoothPlayer?.isSmoothLPC);
+
     if (this.spriteMat.map !== spr.texture) {
       this.spriteMat.map = spr.texture;
       this.spriteMat.needsUpdate = true;
-      const h = 1.92;
+
+      // Pixel-locked consistent world scale between 54px locomotion & 74px wide fishing rod frames!
+      let h = 1.92;
+      let centerY = 0.03;
+      if (isSmooth) {
+        if (spr.isWideFishing) {
+          h = 2.86;        // 74 * (2.08 / 54) -> identical character height & zero pop!
+          centerY = 0.068; // 5 / 74 -> feet locked at the exact same pixel height!
+        } else {
+          h = 2.08;
+          centerY = 0.045;
+        }
+      }
       const w = h * (spr.width / Math.max(1, spr.height));
-      this.sprite.scale.set(Math.min(2.6, w), h, 1);
+      const clampedW = isSmooth ? w : Math.min(2.6, w);
+      this.baseSpriteW = clampedW;
+      this.baseSpriteH = h;
+      this.sprite.center.set(0.5, centerY);
+
+      // Crisp pixel-oval contact shadow anchored cleanly right under the fisherman's boots!
+      const proj = SheetAssetCatalog.getProjectedShadow(spr, { contactScale: 0.9 });
+      if (proj && this.shadowMat) {
+        this.shadowMat.map = proj.texture;
+        this.shadowMat.needsUpdate = true;
+        this.shadowMesh.scale.set(1.05, 1, 0.48);
+        this.shadowMesh.position.set(0, 0.012, 0.05);
+      }
     }
+
+    // Apply 60fps Stardew micro-motion (subtle breathing, step bounce, and cast/turn squash-pop!)
+    this.sprite.scale.set(this.baseSpriteW * scaleXMult, this.baseSpriteH * scaleYMult, 1);
+    this.sprite.position.y = yOffset;
   }
 
-  // Board or Disembark the Wooden Rowboat at the South Pier Edge!
-  isNearRowboatPrompt() {
+  isNearRowboatPrompt(biomeId = 'peninsula') {
+    if (biomeId === 'peninsula') return null; // Rowboat unlocks after Tutorial Biome 1!
     if (this.inBoat) {
       const distPier = Math.hypot(this.boatX - BOAT_DOCK_POS.x, this.boatZ - BOAT_DOCK_POS.z);
       if (distPier <= 3.1) {
@@ -371,6 +428,7 @@ export class PlayerController {
 
     this.bobberSprite.visible = true;
     this.fishingLine.visible = true;
+    this.squashPop = 1.0; // Crisp Stardew release pop!
     this.sfx.playCast();
   }
 
@@ -389,43 +447,41 @@ export class PlayerController {
   triggerHookAttempt(upgrades, trophyBuffs) {
     if (this.state !== FISHING_STATES.NIBBLING) return;
     if (this.nibbleStage === 'BITE_ACTIVE' && this.pendingCatch) {
-      this.enterFightingState(upgrades, trophyBuffs);
-    } else {
-      this.sfx.playSplash(false);
-      this.particles.spawnSplashSequence(this.bobber.x, this.bobber.z, 1.0, 12);
-      this.cancelFishing();
+      this.enterFightingState(upgrades, trophyBuffs, true);
+    } else if (this.onToast) {
+      this.onToast('Wait a moment for the fish to bite (or walk with WASD to reel back)');
     }
   }
 
-  enterFightingState(upgrades, trophyBuffs) {
+  enterFightingState(upgrades, trophyBuffs, perfectHook = false) {
     this.state = FISHING_STATES.FIGHTING;
     this.fightAnimTime = 0;
     const reelLvl = upgrades.reelStrength || 1;
     const safeBonus = (reelLvl - 1) * 0.022 + (trophyBuffs.safeZone || 0) * 0.25;
 
-    this.reel.barWidth = Math.min(0.54, 0.32 + safeBonus);
+    this.reel.barWidth = Math.min(0.56, 0.34 + safeBonus);
     this.reel.barPos = 0.20;
     this.reel.barVel = 0;
     this.reel.fishPos = 0.28;
-    this.reel.fishTarget = 0.60;
+    this.reel.fishTarget = 0.56;
     this.reel.fishVel = 0;
-    this.reel.fishRetargetTimer = 0.35;
-    this.reel.progress = 0.38;
+    this.reel.fishRetargetTimer = 0.40;
+    this.reel.progress = perfectHook ? 0.48 : 0.38;
     this.reel.splashTimer = 0;
 
-    // Enable Two-Phase Boss Thrash bursts on Rare+ / Heavy Specimens!
     this.reel.thrashing = false;
     this.reel.thrashTimer = 0;
     this.reel.nextThrashCooldown =
-      this.pendingCatch && this.pendingCatch.difficulty >= 0.45 ? 2.4 + Math.random() * 1.2 : 999;
+      this.pendingCatch && this.pendingCatch.difficulty >= 0.48 ? 2.6 + Math.random() * 1.2 : 999;
 
     this.particles.spawnSplashSequence(this.bobber.x, this.bobber.z, 1.45, 12);
   }
 
   updateFishingLine(endX, endY, endZ, taut = false) {
     const dirSign = this.facing === 'left' ? -1 : 1;
-    const startX = this.x + 0.66 * dirSign;
-    const startY = this.y + (this.state === FISHING_STATES.FIGHTING ? 1.42 : 1.18);
+    const isSmooth = Boolean(this.catalog?.smoothPlayer?.isSmoothLPC);
+    const startX = this.x + (isSmooth ? 1.50 : 0.66) * dirSign;
+    const startY = this.y + (this.state === FISHING_STATES.FIGHTING ? (isSmooth ? 1.60 : 1.42) : (isSmooth ? 1.38 : 1.18));
     const startZ = this.z + 0.03;
 
     const pos = this.lineGeo.attributes.position.array;
@@ -439,8 +495,28 @@ export class PlayerController {
   }
 
   update(dt, elapsedTime, gameContext) {
-    const { upgrades, selectedBaitId, trophyBuffs, modalOpen, envState } = gameContext;
+    const { upgrades, selectedBaitId, trophyBuffs, modalOpen, envState, biomeId } = gameContext;
     const pAnims = this.catalog?.sheet3?.player;
+
+    // Hide Rowboat on Starter Tutorial Biome 1!
+    const allowBoat = biomeId !== 'peninsula';
+    this.boatGroup.visible = allowBoat;
+    if (!allowBoat && this.inBoat) {
+      this.inBoat = false;
+      this.x = 5.2;
+      this.z = 0.9;
+      this.shadowMesh.visible = true;
+    }
+
+    // Allow cancelling NIBBLING/WAITING naturally if the player presses WASD to walk away
+    if (
+      this.state === FISHING_STATES.NIBBLING &&
+      this.nibbleStage === 'WAITING' &&
+      (this.keys['KeyW'] || this.keys['KeyS'] || this.keys['KeyA'] || this.keys['KeyD'] ||
+       this.keys['ArrowUp'] || this.keys['ArrowDown'] || this.keys['ArrowLeft'] || this.keys['ArrowRight'])
+    ) {
+      this.cancelFishing();
+    }
 
     if (this.triumphTimer > 0) {
       this.triumphTimer -= dt;
@@ -501,9 +577,11 @@ export class PlayerController {
           const dx = this.autoWalkTarget.x - this.x;
           const dz = this.autoWalkTarget.z - this.z;
           const dist = Math.hypot(dx, dz);
-          if (dist < 0.32) {
+          if (dist < 0.30) {
             const arrivedKey = this.autoWalkTarget.landmarkKey;
             this.autoWalkTarget = null;
+            this.velX *= 0.25;
+            this.velZ *= 0.25;
             this.state = FISHING_STATES.IDLE;
             if (arrivedKey && this.onArriveLandmark) {
               this.onArriveLandmark(arrivedKey);
@@ -514,6 +592,11 @@ export class PlayerController {
           }
         }
 
+        const wantSprint = Boolean(this.keys['ShiftLeft'] || this.keys['ShiftRight']);
+        const targetSpeed = wantSprint ? this.sprintSpeed : this.moveSpeed;
+        let targetVx = 0;
+        let targetVz = 0;
+
         if (mx !== 0 || mz !== 0) {
           this.triumphTimer = 0;
           this.caughtSprite.visible = false;
@@ -523,49 +606,124 @@ export class PlayerController {
           mx /= len;
           mz /= len;
 
-          if (Math.abs(mx) >= Math.abs(mz)) {
-            this.facing = mx < 0 ? 'left' : 'right';
-          } else {
-            this.facing = mz < 0 ? 'up' : 'down';
+          const nextFacing =
+            Math.abs(mx) >= Math.abs(mz) ? (mx < 0 ? 'left' : 'right') : mz < 0 ? 'up' : 'down';
+          if (nextFacing !== this.facing) {
+            this.facing = nextFacing;
+            this.squashPop = Math.max(this.squashPop, 0.55); // Subtle Stardew pivot feel
           }
+          targetVx = mx * targetSpeed;
+          targetVz = mz * targetSpeed;
+        }
 
+        // Smooth Stardew Valley velocity acceleration & crisp stop deceleration!
+        const blend = (mx !== 0 || mz !== 0) ? Math.min(1, dt * 18.0) : Math.min(1, dt * 15.0);
+        this.velX += (targetVx - this.velX) * blend;
+        this.velZ += (targetVz - this.velZ) * blend;
+        const speedNow = Math.hypot(this.velX, this.velZ);
+
+        if (speedNow > 0.22) {
           const prevX = this.x;
           const prevZ = this.z;
-          const nx = this.x + mx * this.moveSpeed * dt;
-          const nz = this.z + mz * this.moveSpeed * dt;
+          const nx = this.x + this.velX * dt;
+          const nz = this.z + this.velZ * dt;
           if (this.world.isWalkable(nx, this.z)) this.x = nx;
+          else this.velX = 0;
           if (this.world.isWalkable(this.x, nz)) this.z = nz;
+          else this.velZ = 0;
 
-          if (this.autoWalkTarget && Math.hypot(this.x - prevX, this.z - prevZ) < 0.002) {
+          let movedDist = Math.hypot(this.x - prevX, this.z - prevZ);
+          if (this.autoWalkTarget && movedDist < 0.002) {
             const slideZ = this.z + (mz >= 0 ? 1 : -1) * this.moveSpeed * dt;
             if (this.world.isWalkable(this.x, slideZ)) {
               this.z = slideZ;
+              movedDist = Math.hypot(this.x - prevX, this.z - prevZ);
             } else {
               this.autoWalkTarget = null;
             }
           }
 
           this.y = this.world.getSurfaceY(this.x, this.z);
-          this.state = FISHING_STATES.WALKING;
-          this.walkAnimTime += dt;
-          this.stepSoundTimer -= dt;
-          if (this.stepSoundTimer <= 0) {
-            this.stepSoundTimer = 0.28;
-            this.sfx.playStep();
+
+          // Stop walking animation immediately whenever blocked against an obstacle, tree, house, or shoreline!
+          if (movedDist > 0.003) {
+            this.state = FISHING_STATES.WALKING;
+            this.isSprinting = wantSprint && speedNow > this.moveSpeed * 1.08;
+            this.walkAnimTime += dt;
+
+            // Strictly distance-driven walk/run phase (zero walking in place, zero foot sliding!)
+            const stepRate = this.isSprinting ? 0.54 : 0.48;
+            this.walkPhase += movedDist * stepRate;
+
+            const curStrike = Math.floor(this.walkPhase * 1.0);
+            if (curStrike !== this.stepStrikeIndex) {
+              this.stepStrikeIndex = curStrike;
+              this.sfx.playStep();
+              const onDock =
+                this.x >= DOCK_BOUNDS.minX &&
+                this.x <= DOCK_BOUNDS.maxX &&
+                this.z >= DOCK_BOUNDS.minZ &&
+                this.z <= DOCK_BOUNDS.maxZ;
+              if (!onDock && this.particles) {
+                this.particles.spawnFootstepDust(this.x, this.y, this.z, '#e8cda0', this.isSprinting ? 3 : 2);
+              }
+            }
+          } else {
+            this.velX = 0;
+            this.velZ = 0;
+            this.isSprinting = false;
+            this.state = FISHING_STATES.IDLE;
           }
         } else {
+          this.velX = 0;
+          this.velZ = 0;
+          this.isSprinting = false;
           this.state = FISHING_STATES.IDLE;
         }
       }
+    } else {
+      this.velX = 0;
+      this.velZ = 0;
+      this.isSprinting = false;
     }
 
-    // Update Rowboat Bobbing & Orientation on Water
+    // Decay subtle squash-stretch micro-pop smoothly at 60fps
+    if (this.squashPop > 0) {
+      this.squashPop = Math.max(0, this.squashPop - dt * 5.2);
+    }
+
+    // Update Rowboat Bobbing, Orientation & Seated Rowing Sprite Frames (Sheet 5!)
+    const ex = this.catalog?.extra || {};
     const boatBob = Math.sin(elapsedTime * 3.1) * 0.025;
     this.boatGroup.position.set(this.boatX, 0.20 + boatBob, this.boatZ);
     this.boatMesh.rotation.z = Math.sin(elapsedTime * 2.4) * 0.035;
-    if (this.boatMat.map) {
-      this.boatMat.map.repeat.x = this.boatFacingLeft ? -1 : 1;
-      this.boatMat.map.offset.x = this.boatFacingLeft ? 1 : 0;
+    if (this.inBoat && ex.boat_row_r1 && ex.boat_row_l1) {
+      const rowing = this.state === FISHING_STATES.WALKING;
+      const stroke = rowing ? (Math.floor(elapsedTime * 3.8) % 2) : 0;
+      const rowSpr = this.boatFacingLeft
+        ? (stroke === 0 ? ex.boat_row_l1 : (ex.boat_row_l2 || ex.boat_row_l1))
+        : (stroke === 0 ? ex.boat_row_r1 : (ex.boat_row_r2 || ex.boat_row_r1));
+      if (rowSpr && this.boatMat.map !== rowSpr.texture) {
+        this.boatMat.map = rowSpr.texture;
+        this.boatMat.needsUpdate = true;
+      }
+      this.boatMesh.scale.set(1.22, 1.0, 1.55);
+      this.sprite.visible = this.state !== FISHING_STATES.IDLE && this.state !== FISHING_STATES.WALKING;
+    } else {
+      const emptyBoat = this.catalog?.custom?.rowboat;
+      if (emptyBoat && this.boatMat.map !== emptyBoat.texture) {
+        const bTex = emptyBoat.texture.clone();
+        bTex.needsUpdate = true;
+        bTex.wrapS = THREE.RepeatWrapping;
+        this.boatMat.map = bTex;
+        this.boatMat.needsUpdate = true;
+      }
+      if (this.boatMat.map) {
+        this.boatMat.map.repeat.x = this.boatFacingLeft ? -1 : 1;
+        this.boatMat.map.offset.x = this.boatFacingLeft ? 1 : 0;
+      }
+      this.boatMesh.scale.set(1.0, 1.0, 1.0);
+      this.sprite.visible = true;
     }
     this.boatLanternGlow.position.x = this.boatFacingLeft ? -0.9 : 0.9;
     this.boatLanternGlow.material.opacity = envState?.phaseName === 'night' ? 0.36 : 0.14;
@@ -601,9 +759,9 @@ export class PlayerController {
           const hsSpeed = this.bobber.hotspotHit ? 2.4 : 1.0;
           const speedBoost = (1 + ((upgrades.baitPotency || 1) - 1) * 0.09 + baitObj.biteBonus + (trophyBuffs.biteSpeed || 0) + rainBite) * hsSpeed;
 
-          this.waitTimer = (1.5 + Math.random() * 1.8) / speedBoost;
-          this.nextRippleTimer = 0.65;
-          this.particles.spawnSplashSequence(this.bobber.x, this.bobber.z, 1.35, 11);
+          this.waitTimer = (0.85 + Math.random() * 0.75) / speedBoost;
+          this.nextRippleTimer = 0.45;
+          this.particles.spawnSplashSequence(this.bobber.x, this.bobber.z, 1.25, 11);
           this.sfx.playSplash(false);
 
           if (this.bobber.hotspotHit && this.onToast) {
@@ -617,7 +775,7 @@ export class PlayerController {
       }
     }
 
-    // 3. NIBBLING & BITE
+    // 3. NIBBLING & BITE -> SEAMLESS AUTOMATIC TRANSITION INTO MINIGAME!
     if (this.state === FISHING_STATES.NIBBLING) {
       const bobWave = Math.sin(elapsedTime * 4.5) * 0.04;
       let dip = 0;
@@ -625,14 +783,15 @@ export class PlayerController {
       if (this.nibbleStage === 'WAITING') {
         this.waitTimer -= dt;
         this.nextRippleTimer -= dt;
-        if (this.nextRippleTimer <= 0 && this.waitTimer > 0.35) {
-          this.nextRippleTimer = 0.78 + Math.random() * 0.45;
-          this.particles.spawnRipple(this.bobber.x, this.bobber.z, 1.0);
+        if (this.nextRippleTimer <= 0 && this.waitTimer > 0.25) {
+          this.nextRippleTimer = 0.55 + Math.random() * 0.35;
+          this.particles.spawnRipple(this.bobber.x, this.bobber.z, 0.95);
           this.sfx.playNibble();
           dip = -0.09;
         }
         if (this.waitTimer <= 0) {
           const hs = this.lake.findHotspotAt(this.bobber.x, this.bobber.z) || this.bobber.hotspotHit;
+          const rareSightTier = this.lake.getNearbyRareFishBoost(this.bobber.x, this.bobber.z);
           this.pendingCatch = this.lake.rollCatch({
             depthZone: this.bobber.depthZone,
             upgrades,
@@ -640,23 +799,21 @@ export class PlayerController {
             trophyBuffs,
             isAutoFisher: false,
             hotspotType: hs ? hs.type : null,
+            rareSightTier,
             isNight: envState?.phaseName === 'night',
             isRaining: Boolean(envState?.isRaining),
           });
           this.nibbleStage = 'BITE_ACTIVE';
-          this.biteWindowTimer = 1.95;
+          this.biteWindowTimer = 0.48; // Brief dramatic ! HIT! flash, then opens the Tension Bar Minigame automatically!
           const isHigh = this.pendingCatch && this.pendingCatch.rarityIndex >= 6;
           this.sfx.playBite(isHigh);
-          this.particles.spawnSplashSequence(this.bobber.x, this.bobber.z, isHigh ? 1.85 : 1.35, 12);
+          this.particles.spawnSplashSequence(this.bobber.x, this.bobber.z, isHigh ? 1.75 : 1.30, 12);
         }
       } else if (this.nibbleStage === 'BITE_ACTIVE') {
-        dip = -0.15 + Math.sin(elapsedTime * 22) * 0.06;
+        dip = -0.16 + Math.sin(elapsedTime * 24) * 0.06;
         this.biteWindowTimer -= dt;
-        if (this.biteWindowTimer <= 0) {
-          if (this.onToast) this.onToast('Missed the strike — watch for the HIT! popup');
-          this.sfx.playEscape();
-          this.lake.scareNear(this.bobber.x, this.bobber.z, 2.8);
-          this.cancelFishing();
+        if (this.biteWindowTimer <= 0 && this.pendingCatch) {
+          this.enterFightingState(upgrades, trophyBuffs, false);
         }
       }
 
@@ -815,11 +972,61 @@ export class PlayerController {
       }
     }
 
-    // 6. PLAYER ANIMATION FRAME & RENDER ORDER
+    // 6. CRISP STARDEW-STYLE PIXEL ANIMATION (100% rigid pixel proportions — zero rubbery squash/stretch!)
     this.group.position.set(this.x, this.y, this.z);
     this.sprite.renderOrder = 100 + Math.round((this.z + 20) * 10) + 4;
 
-    if (pAnims) {
+    const smooth = this.catalog?.smoothPlayer;
+    let yOffset = 0.0;
+
+    if (smooth?.isSmoothLPC) {
+      let chosenSpr = null;
+      const dir = this.facing || 'right';
+
+      if (this.triumphTimer > 0 && this.state === FISHING_STATES.IDLE && smooth.triumph.length > 0) {
+        const idx = Math.floor(elapsedTime * 2.5) % smooth.triumph.length;
+        chosenSpr = smooth.triumph[idx];
+        yOffset = Math.abs(Math.sin(elapsedTime * 3.6)) * 0.06;
+        this.caughtSprite.position.set(this.x, this.y + 2.28 + yOffset, this.z + 0.05);
+        this.starburstSprite.position.set(this.x, this.y + 2.25 + yOffset, this.z + 0.02);
+      } else if ((this.state === FISHING_STATES.FIGHTING || this.state === FISHING_STATES.REELING) && smooth.fishing) {
+        const fSeq = smooth.fishing[dir] || smooth.fishing.right;
+        const pullFps = this.reel.thrashing ? 8.0 : 5.0;
+        const fightIdx = 7 + (Math.floor(this.fightAnimTime * pullFps) % 4);
+        chosenSpr = fSeq[Math.min(fSeq.length - 1, fightIdx)];
+      } else if (this.state === FISHING_STATES.CASTING && smooth.fishing) {
+        const fSeq = smooth.fishing[dir] || smooth.fishing.right;
+        if (this.castCharging) {
+          const chargeIdx = Math.min(2, Math.floor(this.castPower * 2.95));
+          chosenSpr = fSeq[chargeIdx];
+        } else {
+          const relIdx = Math.min(5, 2 + Math.floor(this.castAnimTime * 7.5));
+          chosenSpr = fSeq[relIdx];
+        }
+      } else if (this.state === FISHING_STATES.NIBBLING && smooth.fishing) {
+        const fSeq = smooth.fishing[dir] || smooth.fishing.right;
+        if (this.nibbleStage === 'BITE_ACTIVE') {
+          chosenSpr = fSeq[7] || fSeq[6];
+        } else {
+          const waitFrames = [4, 5, 6, 5];
+          const wIdx = waitFrames[Math.floor(elapsedTime * 1.2) % waitFrames.length];
+          chosenSpr = fSeq[wIdx] || fSeq[4];
+        }
+      } else if (this.state === FISHING_STATES.WALKING && !this.inBoat) {
+        const strip = (this.isSprinting ? smooth.run : smooth.walk)[dir] || smooth.walk.right;
+        const frameIdx = Math.floor(this.walkPhase * 4.0) % strip.length;
+        chosenSpr = strip[frameIdx];
+      } else {
+        // Crisp standing Idle (clean pixel frame shift only, zero rubbery stretching!)
+        const idleSeq = smooth.idle[dir] || smooth.idle.right;
+        const idleIdx = idleSeq.length > 1 ? (Math.sin(elapsedTime * 0.75) > 0.72 ? 1 : 0) : 0;
+        chosenSpr = idleSeq[idleIdx];
+      }
+
+      if (chosenSpr) {
+        this.applyPlayerFrame(chosenSpr, { scaleXMult: 1.0, scaleYMult: 1.0, yOffset });
+      }
+    } else if (pAnims) {
       let chosenSpr = null;
       if (this.triumphTimer > 0 && this.state === FISHING_STATES.IDLE && pAnims.triumphPoses.length > 0) {
         const idx = Math.floor(elapsedTime * 6) % pAnims.triumphPoses.length;
@@ -852,7 +1059,7 @@ export class PlayerController {
           chosenSpr = dirSeq[idx];
         }
       }
-      if (chosenSpr) this.applyPlayerFrame(chosenSpr);
+      if (chosenSpr) this.applyPlayerFrame(chosenSpr, { scaleXMult: 1.0, scaleYMult: 1.0, yOffset });
     }
   }
 }

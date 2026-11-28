@@ -1,16 +1,22 @@
 // 16-Bit Retro Fishing Idle-RPG v2 — Full Loot, Chests/Keys/Maps, Drone Modes, Workbench & Quests
 
 export const RARITY_TIERS = [
-  { id: 'junk',      name: 'Junk',      chance: 8.5,   color: '#8d99ae', stars: 0, valueMult: 0.5,   difficulty: 0.14, fightTime: 0.85, minZone: 0 },
-  { id: 'common',    name: 'Common',    chance: 50.0,  color: '#b8c7d4', stars: 1, valueMult: 1.0,   difficulty: 0.22, fightTime: 1.0,  minZone: 0 },
-  { id: 'uncommon',  name: 'Uncommon',  chance: 21.5,  color: '#52d681', stars: 2, valueMult: 2.1,   difficulty: 0.34, fightTime: 1.15, minZone: 0 },
-  { id: 'rare',      name: 'Rare',      chance: 9.8,   color: '#4bb3fd', stars: 3, valueMult: 4.5,   difficulty: 0.46, fightTime: 1.35, minZone: 1 },
-  { id: 'epic',      name: 'Epic',      chance: 4.2,   color: '#c76dff', stars: 4, valueMult: 9.5,   difficulty: 0.60, fightTime: 1.55, minZone: 1 },
-  { id: 'artifact',  name: 'Artifact',  chance: 4.0,   color: '#ffd166', stars: 4, valueMult: 14.0,  difficulty: 0.52, fightTime: 1.45, minZone: 0 },
-  { id: 'legendary', name: 'Legendary', chance: 1.5,   color: '#ffb627', stars: 5, valueMult: 24.0,  difficulty: 0.74, fightTime: 1.9,  minZone: 2 },
-  { id: 'mythic',    name: 'Mythic',    chance: 0.4,   color: '#ff5d73', stars: 6, valueMult: 55.0,  difficulty: 0.86, fightTime: 2.25, minZone: 2 },
-  { id: 'ancient',   name: 'Ancient',   chance: 0.09,  color: '#3df2e6', stars: 7, valueMult: 130.0, difficulty: 0.96, fightTime: 2.6,  minZone: 3 },
-  { id: 'relic',     name: 'Relic',     chance: 0.01,  color: '#ffe97d', stars: 8, valueMult: 310.0, difficulty: 1.08, fightTime: 3.0,  minZone: 3 },
+  { id: 'junk',        name: 'Junk',        chance: 8.5,    color: '#8d99ae', stars: 0,  valueMult: 0.5,    difficulty: 0.14, fightTime: 0.85, minZone: 0 },
+  { id: 'common',      name: 'Common',      chance: 49.5,   color: '#b8c7d4', stars: 1,  valueMult: 1.0,    difficulty: 0.22, fightTime: 1.0,  minZone: 0 },
+  { id: 'uncommon',    name: 'Uncommon',    chance: 21.2,   color: '#52d681', stars: 2,  valueMult: 2.1,    difficulty: 0.34, fightTime: 1.15, minZone: 0 },
+  { id: 'rare',        name: 'Rare',        chance: 9.8,    color: '#4bb3fd', stars: 3,  valueMult: 4.5,    difficulty: 0.46, fightTime: 1.35, minZone: 1 },
+  { id: 'epic',        name: 'Epic',        chance: 4.2,    color: '#c76dff', stars: 4,  valueMult: 9.5,    difficulty: 0.60, fightTime: 1.55, minZone: 1 },
+  { id: 'artifact',    name: 'Artifact',    chance: 4.0,    color: '#ffd166', stars: 4,  valueMult: 14.0,   difficulty: 0.52, fightTime: 1.45, minZone: 0 },
+  { id: 'legendary',   name: 'Legendary',   chance: 1.6,    color: '#ffb627', stars: 5,  valueMult: 24.0,   difficulty: 0.74, fightTime: 1.9,  minZone: 2 },
+  { id: 'mythic',      name: 'Mythic',      chance: 0.55,   color: '#ff5d73', stars: 6,  valueMult: 55.0,   difficulty: 0.86, fightTime: 2.25, minZone: 2 },
+  { id: 'ancient',     name: 'Ancient',     chance: 0.22,   color: '#3df2e6', stars: 7,  valueMult: 130.0,  difficulty: 0.96, fightTime: 2.6,  minZone: 2 },
+  { id: 'relic',       name: 'Relic',       chance: 0.14,   color: '#ffe97d', stars: 8,  valueMult: 260.0,  difficulty: 1.02, fightTime: 2.8,  minZone: 2 },
+  // 5 TRANSCENDENT TIERS ABOVE MYTHIC / RELIC!
+  { id: 'celestial',   name: 'Celestial',   chance: 0.12,   color: '#ffe57f', stars: 9,  valueMult: 520.0,  difficulty: 1.10, fightTime: 3.0,  minZone: 2 },
+  { id: 'chrono',      name: 'Chrono',      chance: 0.08,   color: '#6ef0e8', stars: 10, valueMult: 880.0,  difficulty: 1.16, fightTime: 3.2,  minZone: 2 },
+  { id: 'eldritch',    name: 'Eldritch',    chance: 0.05,   color: '#b86bff', stars: 11, valueMult: 1500.0, difficulty: 1.22, fightTime: 3.4,  minZone: 3 },
+  { id: 'paradox',     name: 'Paradox',     chance: 0.03,   color: '#ff47a3', stars: 12, valueMult: 2600.0, difficulty: 1.28, fightTime: 3.6,  minZone: 3 },
+  { id: 'singularity', name: 'Singularity', chance: 0.015,  color: '#ffffff', stars: 13, valueMult: 5000.0, difficulty: 1.36, fightTime: 4.0,  minZone: 3 },
 ];
 
 export const FISH_SIZES = [
@@ -31,21 +37,21 @@ export const BIOMES = [
     unlockBossRarity: -1,
     unlockHint: 'Starter Haven',
     tint: '#ffffff',
-    waterShallow: '#3996b5',
-    waterMid: '#246b8e',
-    waterDeep: '#164569',
-    waterAbyss: '#0c2642',
-    skyBg: '#162d38',
+    waterShallow: '#42d4c6',
+    waterMid: '#219ab2',
+    waterDeep: '#125680',
+    waterAbyss: '#092b4c',
+    skyBg: '#123242',
   },
   {
     id: 'marsh',
     index: 1,
     name: 'Mist Marsh',
     swatch: '#47b872',
-    description: 'Lantern-lit weeping bog where bioluminescent jade channels conceal mire eels and ancient relics.',
-    unlockSpecies: 6,
-    unlockBossRarity: 4,
-    unlockHint: 'Log 6 Unique Catches (or 1 Epic+ specimen)',
+    description: 'Lantern-lit weeping bog where auto-fisher winches, rowboats, and mire eels unlock.',
+    unlockSpecies: 3,
+    unlockBossRarity: 3,
+    unlockHint: 'Catch 3 Unique Species (completes Starter Tutorial)',
     tint: '#b8f2d0',
     waterShallow: '#389e7d',
     waterMid: '#21705d',
@@ -207,14 +213,93 @@ export const SHEET1_ARTIFACTS_NAMES = [
   ['Heartwood Emerald Geode', 2.9, 250, 'treasure'],
 ];
 
+// =============================================================================
+// 5 TRANSCENDENT TIERS (15 Cosmic / Chrono / Eldritch / Paradox / Singularity)
+// [spriteKey, name, baseWeight, baseGold, rarityId]
+// =============================================================================
+export const COSMIC_TRANSCENDENT_LOOT = [
+  ['cel_sun_manta',             'Solar Prism-Manta',         18.5, 420,  'celestial'],
+  ['cel_constellation_phoenix', 'Astral Star-Phoenix',       22.0, 480,  'celestial'],
+  ['cel_comet_jelly',           'Crowned Comet-Jelly',       16.0, 450,  'celestial'],
+  ['chr_ocean_hourglass',       'Tide-Bound Hourglass',      26.0, 740,  'chrono'],
+  ['chr_astrolabe_sphere',      'Living Chrono-Astrolabe',   31.5, 820,  'chrono'],
+  ['chr_clockwork_watch',       'Porcelain Time-Nautilus',   24.0, 790,  'chrono'],
+  ['eld_runic_eye_rings',       'Ophanim Eye-Rings',         38.0, 1350, 'eldritch'],
+  ['eld_abyssal_crown',         'Sovereign Abyssal Crown',   42.0, 1480, 'eldritch'],
+  ['eld_lantern_seraph',        'Astral Moth-Seraph',        34.5, 1410, 'eldritch'],
+  ['par_origami_leviathan',     'Fractured Origami-Wyrm',    48.0, 2350, 'paradox'],
+  ['par_glitch_hypercube',      'Escher Glitch-Hypercube',   52.0, 2550, 'paradox'],
+  ['par_rgb_prism_wings',       'Chromatic Rift-Seraph',     55.0, 2700, 'paradox'],
+  ['sng_black_hole',            'Pocket Event-Horizon',      99.0, 4600, 'singularity'],
+  ['sng_nebula_seraph',         'Six-Winged Nebula-Dragon', 120.0, 5200, 'singularity'],
+  ['sng_bottled_galaxy',        'Sealed Spiral Universe',    88.0, 4900, 'singularity'],
+];
+
+// 16 Unique Biome Signature Fish [spriteKey, name, baseWeight, baseGold, rarityId, biomeId]
+export const BIOME_UNIQUE_FISH_LOOT = [
+  ['bio_royal_koi',          'Royal Ribbon-Koi',         3.2, 62,  'rare',      'peninsula'],
+  ['bio_coral_lionfish',     'Anemone Coral-Lionfish',   2.4, 78,  'rare',      'peninsula'],
+  ['bio_seaglass_angel',     'Sea-Glass Angelfish',      1.8, 95,  'epic',      'peninsula'],
+  ['bio_crown_puffer',       'Crowned Sun-Puffer',       3.8, 145, 'legendary', 'peninsula'],
+  ['bio_moss_gar',           'Sporeback Alligator-Gar',  6.4, 88,  'rare',      'marsh'],
+  ['bio_lantern_catfish',    'Wisp-Lantern Catfish',     5.2, 112, 'epic',      'marsh'],
+  ['bio_bog_salamander',     'Fern-Fin Bog-Eel',         4.1, 105, 'epic',      'marsh'],
+  ['bio_turtle_carp',        'Moss-Shell Turtle-Carp',   8.6, 175, 'legendary', 'marsh'],
+  ['bio_magma_bass',         'Obsidian Magma-Bass',      5.8, 128, 'epic',      'chasm'],
+  ['bio_amber_seahorse',     'Flame-Crest Amberhorse',   2.9, 160, 'legendary', 'chasm'],
+  ['bio_furnace_coelacanth', 'Furnace Coelacanth',      11.5, 220, 'mythic',    'chasm'],
+  ['bio_phoenix_carp',       'Blazing Phoenix-Carp',     7.4, 240, 'mythic',    'chasm'],
+  ['bio_starry_manta',       'Constellation Void-Manta', 9.2, 195, 'legendary', 'void'],
+  ['bio_amethyst_shark',     'Runic Amethyst-Shark',    14.5, 285, 'mythic',    'void'],
+  ['bio_phantom_oarfish',    'Tri-Eye Phantom Oarfish', 16.0, 340, 'ancient',   'void'],
+  ['bio_void_nautilus',      'Obsidian Void-Nautilus',  11.0, 360, 'ancient',   'void'],
+];
+
+// 16 Cursed Relics & Sunken Artifacts [spriteKey, name, baseWeight, baseGold, rarityId, artifactRole]
+export const CURSED_RELICS_LOOT = [
+  ['rel_rune_compass',     'Runic Mariner Compass',    0.7, 165,  'artifact',  'treasure'],
+  ['rel_ghost_bottle',     'Ghost Galleon in Bottle',  1.2, 220,  'artifact',  'map'],
+  ['rel_emerald_spyglass', 'Kelp-Wrapped Spyglass',    1.1, 185,  'artifact',  'treasure'],
+  ['rel_diving_helmet',    'Abyssal Pearl Helmet',     9.4, 260,  'artifact',  'treasure'],
+  ['rel_kraken_crown',     'Sapphire Kraken Crown',    2.8, 340,  'legendary', 'treasure'],
+  ['rel_pearl_goblet',     'Emerald Pearl Chalice',    2.2, 290,  'artifact',  'treasure'],
+  ['rel_serpent_ring',     'Cursed Serpent Signet',    0.2, 310,  'legendary', 'treasure'],
+  ['rel_jade_idol',        'Carved Sea-Deity Idol',    4.5, 275,  'artifact',  'treasure'],
+  ['rel_arcane_grimoire',  'Chained Abyssal Grimoire', 3.4, 420,  'mythic',    'treasure'],
+  ['rel_caged_prism',      'Gilded Crystal Cage',      1.9, 390,  'relic',     'treasure'],
+  ['rel_leviathan_tooth',  'Amber Leviathan Fang',     2.6, 360,  'relic',     'treasure'],
+  ['rel_porcelain_mask',   'Golden-Eye Sea Mask',      1.3, 440,  'relic',     'treasure'],
+  ['rel_clockwork_heart',  'Living Clockwork Heart',   2.4, 780,  'chrono',    'treasure'],
+  ['rel_galaxy_mirror',    'Star-Galaxy Mirror Shard', 1.5, 1320, 'eldritch',  'treasure'],
+  ['rel_sundial_key',      'Starlight Sundial Key',    0.6, 620,  'celestial', 'key'],
+  ['rel_obsidian_cube',    'Paradox Obsidian Cube',    4.2, 2150, 'paradox',   'treasure'],
+];
+
+// 9 Colossal Boss Leviathans [spriteKey, name, baseWeight, baseGold, rarityId]
+export const BOSS_LEVIATHANS_LOOT = [
+  ['boss_reef_dragon',      'Emerald Reef-Dragon',       44.0, 380,  'legendary'],
+  ['boss_shipwreck_crab',   'Galleon-Back Dreadcrab',    58.0, 440,  'mythic'],
+  ['boss_glacial_whale',    'Runic Glacial Whale',       72.0, 560,  'ancient'],
+  ['boss_magma_leviathan',  'Obsidian Magma-Leviathan',  66.0, 620,  'ancient'],
+  ['boss_clockwork_kraken', 'Brass Furnace-Kraken',      80.0, 920,  'chrono'],
+  ['boss_volcanic_hydra',   'Tri-Headed Basalt Hydra',   74.0, 680,  'relic'],
+  ['boss_sun_leviathan',    'Six-Winged Sun-Leviathan',  96.0, 1150, 'celestial'],
+  ['boss_cathedral_jelly',  'Cathedral Abyssal Jelly',  105.0, 1750, 'eldritch'],
+  ['boss_void_serpent',     'Singularity World-Eater',  160.0, 5600, 'singularity'],
+];
+
 export const BAIT_TYPES = [
-  { id: 'worm',     index: 0, name: 'Red Earthworm',      unlockLvl: 1,  luckBonus: 0.0,  biteBonus: 0.0,  artifactBonus: 0.0 },
-  { id: 'grub',     index: 1, name: 'Plump Wood-Grub',    unlockLvl: 2,  luckBonus: 0.20, biteBonus: 0.10, artifactBonus: 0.0 },
-  { id: 'firefly',  index: 2, name: 'Luminous Firefly',   unlockLvl: 3,  luckBonus: 0.45, biteBonus: 0.18, artifactBonus: 0.20 },
-  { id: 'feather1', index: 3, name: 'Prism Fly-Feather',  unlockLvl: 4,  luckBonus: 0.75, biteBonus: 0.25, artifactBonus: 0.15 },
-  { id: 'feather2', index: 4, name: 'Dusk Mystic Plume',  unlockLvl: 6,  luckBonus: 1.15, biteBonus: 0.32, artifactBonus: 0.30 },
-  { id: 'spoon',    index: 5, name: 'Silver Flash-Spoon', unlockLvl: 8,  luckBonus: 1.65, biteBonus: 0.40, artifactBonus: 0.50 },
-  { id: 'lure',     index: 6, name: 'Apex Tiger-Crank',   unlockLvl: 10, luckBonus: 2.30, biteBonus: 0.50, artifactBonus: 0.75 },
+  { id: 'worm',      index: 0, name: 'Red Earthworm',       unlockLvl: 1,  luckBonus: 0.0,  biteBonus: 0.0,  artifactBonus: 0.0 },
+  { id: 'grub',      index: 1, name: 'Plump Wood-Grub',     unlockLvl: 2,  luckBonus: 0.20, biteBonus: 0.10, artifactBonus: 0.0 },
+  { id: 'firefly',   index: 2, name: 'Luminous Firefly',    unlockLvl: 3,  luckBonus: 0.45, biteBonus: 0.18, artifactBonus: 0.20 },
+  { id: 'feather1',  index: 3, name: 'Prism Fly-Feather',   unlockLvl: 4,  luckBonus: 0.75, biteBonus: 0.25, artifactBonus: 0.15 },
+  { id: 'feather2',  index: 4, name: 'Dusk Mystic Plume',   unlockLvl: 6,  luckBonus: 1.15, biteBonus: 0.32, artifactBonus: 0.30 },
+  { id: 'spoon',     index: 5, name: 'Silver Flash-Spoon',  unlockLvl: 8,  luckBonus: 1.65, biteBonus: 0.40, artifactBonus: 0.50 },
+  { id: 'lure',      index: 6, name: 'Apex Tiger-Crank',    unlockLvl: 10, luckBonus: 2.30, biteBonus: 0.50, artifactBonus: 0.75 },
+  { id: 'moth',      index: 7, name: 'Starlight Moth Lure', unlockLvl: 11, luckBonus: 3.20, biteBonus: 0.62, artifactBonus: 1.0,  cosmicKey: 'gear_lure_moth' },
+  { id: 'nebula',    index: 8, name: 'Bottled Nebula-Worm', unlockLvl: 12, luckBonus: 4.40, biteBonus: 0.74, artifactBonus: 1.35, cosmicKey: 'gear_lure_nebula' },
+  { id: 'clockfish', index: 9, name: 'Chrono-Brass Minnow', unlockLvl: 14, luckBonus: 6.00, biteBonus: 0.88, artifactBonus: 1.75, cosmicKey: 'gear_lure_clockfish' },
+  { id: 'glitch',    index: 10, name: 'Paradox Prism-Lure', unlockLvl: 15, luckBonus: 8.50, biteBonus: 1.05, artifactBonus: 2.25, cosmicKey: 'gear_lure_glitch' },
 ];
 
 // 3 Specializations for Individual Pier & Shore Auto-Fisher Winches (Sheet 2 Drones!)

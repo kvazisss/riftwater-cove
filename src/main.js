@@ -11,13 +11,13 @@ import {
 import { SoundFX } from './audio/SoundFX.js';
 import { SheetAssetCatalog } from './gfx/SheetAssetCatalog.js';
 import { ParticleSystem } from './world/ParticleSystem.js';
-import { WorldBuilder, LANDMARKS, getShoreX } from './world/WorldBuilder.js';
+import { WorldBuilder, getLandmarksForBiome, getShoreX } from './world/WorldBuilder.js';
 import { LakePopulation } from './entities/LakePopulation.js';
 import { PlayerController, FISHING_STATES, BOAT_DOCK_POS } from './entities/PlayerController.js';
 import { AutoFisherSystem, WINCH_SLOT_DEFS } from './entities/AutoFisherSystem.js';
 import { UIManager } from './ui/UIManager.js';
 
-const SAVE_KEY = 'riftwater_cove_v2_save';
+const SAVE_KEY = 'riftwater_cove_v3_save';
 
 class RetroFishingGame {
   constructor() {
@@ -26,7 +26,8 @@ class RetroFishingGame {
     this.catalog = new SheetAssetCatalog();
     this.state = this.loadState();
 
-    // Time of Day (6.0 .. 24.0, starts at sunny morning 09:30!) & Dynamic Weather
+    // Time of Day (6.0 .. 24.0, starts at sunny morning 09:30 AM!) & Dynamic Weather
+    this.dayCount = 1;
     this.timeHours = 9.5;
     this.isRaining = false;
     this.weatherTimer = 52;
@@ -65,6 +66,10 @@ class RetroFishingGame {
       onRefreshModals: () => this.ui.renderShopAndModals(this.state),
       getTrophyBuffs: () => this.getTrophyBuffs(),
       isBiomeUnlocked: (b) => this.isBiomeUnlocked(b),
+      onQaTriggerTier: (tierId) => this.qaTriggerCatchByTier(tierId),
+      onQaPlayAllTiers: () => this.qaPlayAllTierAnimations(),
+      onQaTriggerMinigame: () => this.qaTriggerMinigameDemo(),
+      onQaFillChest: () => this.qaFillChestAllTiers(),
     });
 
     this.player.onCatchComplete = (item) => this.handleItemCaught(item);
@@ -84,6 +89,8 @@ class RetroFishingGame {
 
     this.clock = new THREE.Clock();
     this.elapsedTime = 0;
+    this.shakeTimer = 0;
+    this.shakeIntensity = 0;
     window.__GAME__ = this;
 
     this.bootstrapAssets();
@@ -95,8 +102,7 @@ class RetroFishingGame {
       this.rebuildFromCatalog();
       this.ui.setLoaderStatus('Sheets 1-2-3 Active', false);
     } else {
-      this.ui.setLoaderStatus('Select 1, 2, 3 Sprite Sheets', true);
-      this.ui.showToast('Use [Load Sprites 1-2-3] top-right to load sheets 1, 2, 3');
+      this.ui.setLoaderStatus('Select 1, 2, 3 Sprite Sheets (Press `)', false);
     }
 
     this.animate = this.animate.bind(this);
@@ -224,31 +230,34 @@ class RetroFishingGame {
 
     if (h >= 20.5 || h < 5.5) {
       phaseName = 'night';
-      tintHex = '#0c1838';
-      tintOpacity = 0.34;
+      tintHex = '#10224a';
+      tintOpacity = 0.19;
       label = 'Starry Night';
     } else if (h >= 17.5 && h < 20.5) {
       phaseName = 'sunset';
-      tintHex = '#c85a28';
+      tintHex = '#d67432';
       const t = 1 - Math.abs(h - 19.0) / 1.5;
-      tintOpacity = 0.18 * Math.max(0.2, t);
+      tintOpacity = 0.12 * Math.max(0.2, t);
       label = 'Golden Sunset';
     } else if (h >= 5.5 && h < 7.5) {
       phaseName = 'dawn';
-      tintHex = '#7c65a8';
-      tintOpacity = 0.14;
+      tintHex = '#826cb0';
+      tintOpacity = 0.10;
       label = 'Misty Dawn';
     }
 
     if (this.isRaining) {
       if (phaseName === 'day') {
-        tintHex = '#1d3852';
-        tintOpacity = 0.16;
+        tintHex = '#1e4260';
+        tintOpacity = 0.08;
       }
       label = phaseName === 'night' ? 'Night Rain' : 'Warm Rain';
     }
 
-    const hh = String(Math.floor(h) % 24).padStart(2, '0');
+    const rawH = Math.floor(h) % 24;
+    const ampm = rawH >= 12 ? 'PM' : 'AM';
+    const h12 = rawH % 12 === 0 ? 12 : rawH % 12;
+    const hh = String(h12).padStart(2, '0');
     const mm = String(Math.floor((h % 1) * 60 / 10) * 10).padStart(2, '0');
 
     return {
@@ -256,7 +265,9 @@ class RetroFishingGame {
       tintHex,
       tintOpacity,
       isRaining: this.isRaining,
-      clockStr: `${hh}:${mm}`,
+      biomeId: this.state.currentBiomeId,
+      dayNum: this.dayCount,
+      clockStr: `${hh}:${mm} ${ampm}`,
       weatherLabel: label,
       camX: this.camFocus.x,
       camZ: this.camFocus.z,
@@ -264,24 +275,34 @@ class RetroFishingGame {
   }
 
   advanceTimeAndWeather() {
-    this.timeHours = (this.timeHours + 3.5) % 24;
+    const nextH = this.timeHours + 3.5;
+    if (nextH >= 24) this.dayCount += 1;
+    this.timeHours = nextH % 24;
     if (Math.random() < 0.42) {
       this.isRaining = !this.isRaining;
     }
     const env = this.computeEnvironmentState();
-    this.ui.updateClockHUD(env.clockStr, env.weatherLabel);
-    this.ui.showToast(`Time shifted -> ${env.clockStr} (${env.weatherLabel})`);
+    this.ui.updateClockHUD(env.clockStr, env.weatherLabel, env.dayNum);
+    this.ui.showToast(`Day ${env.dayNum} • ${env.clockStr} (${env.weatherLabel})`);
+  }
+
+  computeFrustumHeight(aspect) {
+    // Keep crisp pixel-art proportions and NEVER show dark bars above/below the 24-tile tall map!
+    const baseH = 15.6;
+    const minVisibleWidth = 24.0;
+    const neededH = minVisibleWidth / Math.max(1.0, aspect);
+    return Math.max(baseH, Math.min(18.6, neededH));
   }
 
   initThree() {
     this.scene = new THREE.Scene();
-    this.frustumHeight = 18.8;
     const aspect = window.innerWidth / window.innerHeight;
+    this.frustumHeight = this.computeFrustumHeight(aspect);
     const halfW = (this.frustumHeight * aspect) / 2;
     const halfH = this.frustumHeight / 2;
 
     this.camera = new THREE.OrthographicCamera(-halfW, halfW, halfH, -halfH, 0.1, 120);
-    this.camFocus = new THREE.Vector3(1.1, 0, -0.9);
+    this.camFocus = new THREE.Vector3(1.85, 0, -0.35);
     this.updateCameraTransform();
 
     this.renderer = new THREE.WebGLRenderer({
@@ -289,24 +310,41 @@ class RetroFishingGame {
       antialias: false,
       powerPreference: 'high-performance',
     });
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
-
-    window.addEventListener('resize', () => {
-      const asp = window.innerWidth / window.innerHeight;
+    // Native 32-bit HD Pixel Buffer (height = 540px -> 960x540, +50% sharper unified detail, exact 2x on 1080p!)
+    // Guarantees EVERY pixel on screen (terrain, water, pier, trees, NPC, player) shares ONE identical resolution!
+    this.updatePixelBufferSize = () => {
+      const asp = window.innerWidth / Math.max(1, window.innerHeight);
+      const virtH = 540;
+      const virtW = Math.max(480, Math.round(virtH * asp));
+      this.frustumHeight = this.computeFrustumHeight(asp);
       this.camera.left = (-this.frustumHeight * asp) / 2;
       this.camera.right = (this.frustumHeight * asp) / 2;
       this.camera.top = this.frustumHeight / 2;
       this.camera.bottom = -this.frustumHeight / 2;
       this.camera.updateProjectionMatrix();
-      this.renderer.setSize(window.innerWidth, window.innerHeight);
+      this.renderer.setPixelRatio(1);
+      this.renderer.setSize(virtW, virtH, false);
+    };
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.updatePixelBufferSize();
+
+    window.addEventListener('resize', () => {
+      this.updatePixelBufferSize();
     });
   }
 
   updateCameraTransform() {
-    this.camera.position.set(this.camFocus.x, 24.0, this.camFocus.z + 20.0);
-    this.camera.lookAt(this.camFocus.x, 0, this.camFocus.z);
+    let sx = 0;
+    let sz = 0;
+    if (this.shakeTimer > 0) {
+      // Crisp pixel-stepped retro camera shake
+      const step = Math.floor(this.elapsedTime * 36);
+      const mag = this.shakeIntensity * Math.min(1, this.shakeTimer * 4);
+      sx = (step % 2 === 0 ? 1 : -1) * mag;
+      sz = (step % 3 === 0 ? 0.6 : -0.6) * mag;
+    }
+    this.camera.position.set(this.camFocus.x + sx, 24.0, this.camFocus.z + 20.0 + sz);
+    this.camera.lookAt(this.camFocus.x + sx, 0, this.camFocus.z + sz);
   }
 
   applyBiomeWorld(biomeId) {
@@ -413,7 +451,103 @@ class RetroFishingGame {
     if (dest === 'basket') {
       this.state.inventory.push(item);
     }
+
+    // Tier-Scaled Retro Catch Effects: pixel confetti fountain + starbursts + stepped camera shake!
+    const rIdx = item.rarityIndex || 0;
+    this.particles.spawnRetroCatchBurst(
+      this.player.x,
+      this.player.y + 1.35,
+      this.player.z,
+      rIdx,
+      item.rarityColor || '#b8c7d4'
+    );
+    if (rIdx >= 3) {
+      this.shakeTimer = rIdx >= 6 ? 0.42 : 0.24;
+      this.shakeIntensity = rIdx >= 6 ? 0.24 : 0.13;
+    }
+
     this.ui.showCatchBanner(item);
+    this.ui.refreshHUD(this.state, this.autoSystem);
+    this.saveState();
+  }
+
+  // =========================================================================
+  // QA ANIMATION TESTER HELPERS (All Rarity Catch Animations, Minigame, Chest)
+  // =========================================================================
+  makeQaSampleItem(tierId) {
+    const pool = this.catalog?.lootCatalog || [];
+    const matches = pool.filter((p) => p.rarityId === tierId);
+    const base = matches.length > 0
+      ? matches[Math.floor(Math.random() * matches.length)]
+      : pool[0];
+    if (!base) return null;
+    const isHigh = base.rarityIndex >= 6;
+    const size = isHigh
+      ? { short: 'ROYAL', weightMult: 3.2, valMult: 3.8 }
+      : base.rarityIndex >= 3
+        ? { short: 'GIANT', weightMult: 2.1, valMult: 2.1 }
+        : { short: 'MED', weightMult: 1.0, valMult: 1.0 };
+    return {
+      uid: `qa_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      itemId: base.id,
+      name: base.name,
+      category: base.category,
+      sprite: base.sprite,
+      rarityId: base.rarityId,
+      rarityName: base.rarityName,
+      rarityColor: base.rarityColor,
+      rarityIndex: base.rarityIndex,
+      stars: base.stars,
+      sizeShort: size.short,
+      weightKg: Number((base.baseWeight * size.weightMult).toFixed(2)),
+      goldValue: Math.round(base.baseGold * size.valMult),
+      artifactRole: null,
+      scrapYield: base.scrapYield || 0,
+    };
+  }
+
+  qaTriggerCatchByTier(tierId) {
+    const item = this.makeQaSampleItem(tierId);
+    if (!item) return;
+    if (this.sfx?.playCatch) this.sfx.playCatch(item.rarityIndex >= 5);
+    this.handleItemCaught(item);
+  }
+
+  qaPlayAllTierAnimations() {
+    if (this._qaReelTimers) {
+      this._qaReelTimers.forEach((id) => clearTimeout(id));
+    }
+    const sequence = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic', 'celestial', 'chrono', 'eldritch', 'paradox', 'singularity'];
+    this._qaReelTimers = sequence.map((tierId, idx) =>
+      setTimeout(() => this.qaTriggerCatchByTier(tierId), idx * 2300)
+    );
+    this.ui.showToast('Playing all 11 rarity catch animations...');
+  }
+
+  qaTriggerMinigameDemo() {
+    if (this.player.state === FISHING_STATES.FIGHTING) {
+      this.player.cancelFishing();
+      return;
+    }
+    const item = this.makeQaSampleItem('eldritch') || this.makeQaSampleItem('rare');
+    if (!item) return;
+    this.player.pendingCatch = item;
+    this.player.state = FISHING_STATES.FIGHTING;
+    this.player.reel.barPos = 0.25;
+    this.player.reel.barWidth = 0.30;
+    this.player.reel.fishPos = 0.42;
+    this.player.reel.progress = 0.45;
+    this.player.reel.thrashing = false;
+  }
+
+  qaFillChestAllTiers() {
+    const tiers = ['common', 'uncommon', 'rare', 'epic', 'legendary', 'mythic', 'celestial', 'chrono', 'eldritch', 'paradox', 'singularity'];
+    tiers.forEach((t) => {
+      const it = this.makeQaSampleItem(t);
+      if (it) this.state.inventory.push(it);
+    });
+    this.world.setChestOpen(true);
+    this.ui.openShop('sell');
     this.ui.refreshHUD(this.state, this.autoSystem);
     this.saveState();
   }
@@ -619,10 +753,12 @@ class RetroFishingGame {
     this.saveState();
   }
 
-  collectAutocatchCrate() {
+  collectAutocatchCrate(silentIfEmpty = false) {
     const items = this.autoSystem.collectCrate();
     if (!items || items.length === 0) {
-      this.ui.showToast('Autocatch Crate is empty — pier winches & drones are fishing');
+      if (!silentIfEmpty) {
+        this.ui.showToast('Autocatch Crate is empty — pier winches & drones are fishing');
+      }
       return;
     }
 
@@ -633,27 +769,32 @@ class RetroFishingGame {
       const dest = this.processCaughtItemRouting(it, false);
       if (dest === 'chest') chestsFound++;
       else if (dest === 'key') keysFound++;
-      else totalCoins += it.goldValue;
+      else {
+        this.state.inventory.push(it);
+        totalCoins += it.goldValue;
+      }
     });
 
-    this.state.gold += totalCoins;
     this.sfx.playCoin();
     this.world.refreshCrateVisual(false);
-    this.particles.spawnLootSparkles(LANDMARKS.crate.x, 1.3, LANDMARKS.crate.z, 6, false);
+    const landmarks = getLandmarksForBiome(this.state.currentBiomeId);
+    const chestLm = landmarks.chest || { x: 1.35, z: -0.85 };
+    this.particles.spawnLootSparkles(chestLm.x, 1.3, chestLm.z, 6, false);
 
     const extras = [];
     if (chestsFound > 0) extras.push(`+${chestsFound} Chest`);
     if (keysFound > 0) extras.push(`+${keysFound} Key`);
     this.ui.showToast(
-      `Emptied Crate (${items.length}): +${totalCoins.toLocaleString()}g ${extras.length ? '• ' + extras.join(' • ') : ''}`
+      `Collected ${items.length} Auto-Caught Loot into Chest (${totalCoins.toLocaleString()}g value)${extras.length ? ' • ' + extras.join(' • ') : ''}`
     );
     this.ui.refreshHUD(this.state, this.autoSystem);
     this.saveState();
   }
 
-  // Finds nearest physical interactable: Rowboat, Pier/Shore Winch Slot, Quest Signpost, Cabin, Crate, Trophy, or Portal!
+  // Finds nearest physical interactable for the active biome!
   getNearestInteractable() {
-    const boatPrompt = this.player.isNearRowboatPrompt();
+    const biomeId = this.state.currentBiomeId;
+    const boatPrompt = this.player.isNearRowboatPrompt(biomeId);
     if (this.player.inBoat) return boatPrompt;
 
     let best = null;
@@ -662,10 +803,10 @@ class RetroFishingGame {
     if (boatPrompt) {
       const db = Math.hypot(this.player.x - BOAT_DOCK_POS.pierStandX, this.player.z - BOAT_DOCK_POS.pierStandZ);
       bestDist = db;
-      best = boatPrompt;
+      best = { ...boatPrompt, x: BOAT_DOCK_POS.x, z: BOAT_DOCK_POS.z, promptHeight: 1.5 };
     }
 
-    const winchSlot = this.autoSystem.getNearestWinchSlot(this.player.x, this.player.z);
+    const winchSlot = this.autoSystem.getNearestWinchSlot(this.player.x, this.player.z, biomeId);
     if (winchSlot) {
       const dw = Math.hypot(this.player.x - winchSlot.standX, this.player.z - winchSlot.standZ);
       if (dw < bestDist) {
@@ -673,12 +814,16 @@ class RetroFishingGame {
         const st = this.state.winchSlots[winchSlot.id];
         best = {
           key: `winch_${winchSlot.id}`,
+          x: winchSlot.rigX ?? winchSlot.standX,
+          z: winchSlot.rigZ ?? winchSlot.standZ,
+          promptHeight: 2.1,
           label: st?.built ? `Configure ${winchSlot.name}` : `Build ${winchSlot.name}`,
         };
       }
     }
 
-    for (const [key, lm] of Object.entries(LANDMARKS)) {
+    const landmarks = getLandmarksForBiome(biomeId);
+    for (const [key, lm] of Object.entries(landmarks)) {
       const d = Math.hypot(this.player.x - lm.x, this.player.z - lm.z);
       if (d <= lm.interactRadius && d < bestDist) {
         bestDist = d;
@@ -690,10 +835,12 @@ class RetroFishingGame {
 
   interactWithTargetKey(key) {
     if (key === 'boat') {
-      this.player.toggleRowboat();
+      if (this.state.currentBiomeId !== 'peninsula') this.player.toggleRowboat();
     } else if (key.startsWith('winch_')) {
-      const slotId = Number(key.split('_')[1]);
-      this.ui.openWinchModal(slotId);
+      if (this.state.currentBiomeId !== 'peninsula') {
+        const slotId = Number(key.split('_')[1]);
+        this.ui.openWinchModal(slotId);
+      }
     } else if (key === 'quests') {
       this.ui.openQuestsModal();
     } else if (key === 'shop') {
@@ -702,8 +849,12 @@ class RetroFishingGame {
       this.ui.openTrophyModal();
     } else if (key === 'portal') {
       this.ui.openPortalModal();
-    } else if (key === 'crate') {
-      this.collectAutocatchCrate();
+    } else if (key === 'chest' || key === 'crate') {
+      if (this.state.currentBiomeId !== 'peninsula' && this.autoSystem.crateItems.length > 0) {
+        this.collectAutocatchCrate(true);
+      }
+      this.world.setChestOpen(true);
+      this.ui.openShop('sell');
     }
   }
 
@@ -711,9 +862,25 @@ class RetroFishingGame {
     window.addEventListener('keydown', (e) => {
       this.player.keys[e.code] = true;
 
+      if (e.code === 'Backquote') {
+        e.preventDefault();
+        this.ui.toggleDevPanel();
+        return;
+      }
+
       if (e.code === 'Escape') {
+        if (this.ui.cinemaFX?.active) { this.ui.cinemaFX.hide(); return; }
         if (this.ui.isAnyModalOpen()) this.ui.closeAllModals();
+        else if (this.ui.devPanel && !this.ui.devPanel.classList.contains('hidden')) this.ui.toggleDevPanel();
         else if (this.player.state !== FISHING_STATES.IDLE) this.player.cancelFishing();
+        return;
+      }
+
+      if (this.ui.cinemaFX?.active) {
+        if (e.code === 'Space' || e.code === 'Enter') {
+          e.preventDefault();
+          this.ui.cinemaFX.hide();
+        }
         return;
       }
 
@@ -744,40 +911,43 @@ class RetroFishingGame {
       if (e.button !== 0 || this.ui.isAnyModalOpen()) return;
       this.ui.baitPopover.classList.add('hidden');
 
+      const isTutorial = this.state.currentBiomeId === 'peninsula';
+      const landmarks = getLandmarksForBiome(this.state.currentBiomeId);
+
       const worldHit = this.screenToWaterPlane(e.clientX, e.clientY);
       if (worldHit && (this.player.state === FISHING_STATES.IDLE || this.player.state === FISHING_STATES.WALKING)) {
         if (!this.player.inBoat) {
-          // Check click on moored Rowboat
-          if (Math.hypot(worldHit.x - BOAT_DOCK_POS.x, worldHit.z - BOAT_DOCK_POS.z) < 1.6) {
-            if (Math.hypot(this.player.x - BOAT_DOCK_POS.pierStandX, this.player.z - BOAT_DOCK_POS.pierStandZ) <= 2.15) {
-              this.player.toggleRowboat();
-            } else {
-              this.player.walkToPoint(BOAT_DOCK_POS.pierStandX, BOAT_DOCK_POS.pierStandZ, 'boat');
-            }
-            return;
-          }
-
-          // Check click on any Winch Stake / Built Winch
-          for (const rig of this.autoSystem.rigs) {
-            if (Math.hypot(worldHit.x - rig.rigX, worldHit.z - (rig.rigZ - 0.4)) < 1.35) {
-              const targetKey = `winch_${rig.def.id}`;
-              if (Math.hypot(this.player.x - rig.rigX, this.player.z - rig.rigZ) <= 2.15) {
-                this.interactWithTargetKey(targetKey);
+          if (!isTutorial) {
+            // Check click on moored Rowboat (Biome 2+)
+            if (Math.hypot(worldHit.x - BOAT_DOCK_POS.x, worldHit.z - BOAT_DOCK_POS.z) < 1.6) {
+              if (Math.hypot(this.player.x - BOAT_DOCK_POS.pierStandX, this.player.z - BOAT_DOCK_POS.pierStandZ) <= 2.15) {
+                this.player.toggleRowboat();
               } else {
-                this.player.walkToPoint(rig.def.standX, rig.def.standZ, targetKey);
+                this.player.walkToPoint(BOAT_DOCK_POS.pierStandX, BOAT_DOCK_POS.pierStandZ, 'boat');
               }
               return;
             }
+
+            // Check click on any Winch Stake / Built Winch (Biome 2+)
+            for (const rig of this.autoSystem.rigs) {
+              if (Math.hypot(worldHit.x - rig.rigX, worldHit.z - (rig.rigZ - 0.4)) < 1.35) {
+                const targetKey = `winch_${rig.def.id}`;
+                if (Math.hypot(this.player.x - rig.rigX, this.player.z - rig.rigZ) <= 2.15) {
+                  this.interactWithTargetKey(targetKey);
+                } else {
+                  this.player.walkToPoint(rig.def.standX, rig.def.standZ, targetKey);
+                }
+                return;
+              }
+            }
           }
 
-          // Check click on Cabin, Quest Board, Trophy Board, Rift Portal, or Dock Crate
-          for (const [key, lm] of Object.entries(LANDMARKS)) {
-            if (Math.hypot(worldHit.x - lm.x, worldHit.z - (lm.z - 0.7)) < 2.25) {
-              if (Math.hypot(this.player.x - lm.x, this.player.z - lm.z) <= lm.interactRadius) {
-                this.interactWithTargetKey(key);
-              } else {
-                this.player.walkToPoint(lm.standX, lm.standZ, key);
-              }
+          // Check click on active Landmarks (Portal, Cabin, Loot Chest, plus Trophy/Quests on Biome 2+)
+          // Always open reliably when clicked directly (no getting stuck on benches/lampposts!)
+          for (const [key, lm] of Object.entries(landmarks)) {
+            if (Math.hypot(worldHit.x - lm.x, worldHit.z - (lm.z - 0.7)) < 2.45) {
+              this.player.autoWalkTarget = null;
+              this.interactWithTargetKey(key);
               return;
             }
           }
@@ -806,6 +976,12 @@ class RetroFishingGame {
 
     window.addEventListener('mouseup', (e) => {
       if (e.button !== 0) return;
+      this.player.holdingAction = false;
+      this.handlePrimaryActionUp();
+    });
+
+    window.addEventListener('blur', () => {
+      this.player.keys = {};
       this.player.holdingAction = false;
       this.handlePrimaryActionUp();
     });
@@ -845,21 +1021,31 @@ class RetroFishingGame {
 
     const dt = Math.min(0.05, this.clock.getDelta());
     this.elapsedTime += dt;
+    if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt);
 
-    // Advance Day-Night Clock (~3 minutes per full 24h cycle -> 0.133 hr/sec) & Weather Cycle
-    this.timeHours = (this.timeHours + dt * 0.135) % 24;
-    this.weatherTimer -= dt;
-    if (this.weatherTimer <= 0) {
-      this.weatherTimer = 45 + Math.random() * 40;
-      const nextRain = Math.random() < 0.35;
-      if (nextRain !== this.isRaining) {
-        this.isRaining = nextRain;
-        this.ui.showToast(this.isRaining ? 'Warm rain begins — Catfish & Eels are biting!' : 'The skies cleared up');
+    // Keep Starter Tutorial Biome 1 in warm, vibrant sunlit daylight by default (manual Skip Hour still works!)
+    if (this.state.currentBiomeId !== 'peninsula') {
+      this.timeHours = (this.timeHours + dt * 0.08) % 24;
+      this.weatherTimer -= dt;
+      if (this.weatherTimer <= 0) {
+        this.weatherTimer = 60 + Math.random() * 45;
+        const nextRain = Math.random() < 0.30;
+        if (nextRain !== this.isRaining) {
+          this.isRaining = nextRain;
+          this.ui.showToast(this.isRaining ? 'Warm rain begins — Catfish & Eels are biting!' : 'The skies cleared up');
+        }
       }
     }
 
-    const envState = this.computeEnvironmentState();
-    this.ui.updateClockHUD(envState.clockStr, envState.weatherLabel);
+    const envState = {
+      ...this.computeEnvironmentState(),
+      playerX: this.player.x,
+      playerZ: this.player.z,
+    };
+    this.ui.updateClockHUD(envState.clockStr, envState.weatherLabel, envState.dayNum, envState.phaseName);
+    if (this.world.chestIsOpen && !this.ui.isAnyModalOpen()) {
+      this.world.setChestOpen(false);
+    }
 
     const trophyBuffs = this.getTrophyBuffs();
     const gameContext = {
@@ -879,20 +1065,24 @@ class RetroFishingGame {
     this.world.update(dt, this.elapsedTime, this.particles, envState);
     this.particles.update(dt);
 
-    // Camera extends smoothly out into the deep trench when sailing the Wooden Rowboat!
-    const maxCamX = this.player.inBoat ? 12.8 : 5.2;
-    let targetCamX = this.player.inBoat ? this.player.x * 0.78 : this.player.x * 0.42 - 0.8;
+    // Tightly frame the lush forest clearing + Portal + Cabin + Pier + Pond (never scrolls past forest wall!)
+    const maxCamX = this.player.inBoat ? 12.2 : 4.2;
+    let targetCamX = this.player.inBoat ? this.player.x * 0.78 : this.player.x * 0.30 + 0.25;
     if (this.player.bobber.active) {
-      targetCamX = (this.player.x + this.player.bobber.x) * (this.player.inBoat ? 0.48 : 0.36);
+      targetCamX = (this.player.x + this.player.bobber.x) * (this.player.inBoat ? 0.48 : 0.34) + 0.30;
     }
-    targetCamX = Math.max(-4.5, Math.min(maxCamX, targetCamX));
-    const targetCamZ = Math.max(-3.6, Math.min(3.6, this.player.z * 0.42 - 1.0));
+    targetCamX = Math.max(-2.2, Math.min(maxCamX, targetCamX));
+    const targetCamZ = Math.max(-1.6, Math.min(1.8, this.player.z * 0.32 - 0.55));
 
     this.camFocus.x += (targetCamX - this.camFocus.x) * Math.min(1, dt * 4.5);
     this.camFocus.z += (targetCamZ - this.camFocus.z) * Math.min(1, dt * 4.5);
     this.updateCameraTransform();
 
-    this.ui.updateDynamicOverlays(dt, this.camera, this.player, this.getNearestInteractable(), this.state);
+    try {
+      this.ui.updateDynamicOverlays(dt, this.camera, this.player, this.getNearestInteractable(), this.state);
+    } catch (err) {
+      console.error('Overlay update error:', err);
+    }
     this.renderer.render(this.scene, this.camera);
   }
 }

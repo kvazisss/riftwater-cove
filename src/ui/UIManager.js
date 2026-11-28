@@ -11,6 +11,7 @@ import {
 } from '../data/gameData.js';
 import { WINCH_SLOT_DEFS } from '../entities/AutoFisherSystem.js';
 import { FISHING_STATES } from '../entities/PlayerController.js';
+import { CatchCinemaFX } from './CatchCinemaFX.js';
 
 export class UIManager {
   constructor(catalog, callbacks) {
@@ -22,6 +23,7 @@ export class UIManager {
     this.crankAngle = 0;
     this.activeWinchSlotId = 0;
     this.projVec = new THREE.Vector3();
+    this.cinemaFX = new CatchCinemaFX();
 
     this.cacheDOM();
     this.bindEvents();
@@ -35,6 +37,8 @@ export class UIManager {
 
   cacheDOM() {
     this.elHearts = document.getElementById('hearts-row');
+    this.elStaminaFill = document.getElementById('hud-stamina-fill');
+    this.elDay = document.getElementById('hud-day-text');
     this.elGold = document.getElementById('hud-gold-amount');
     this.elCoinIcon = document.getElementById('hud-coin-icon');
     this.elClock = document.getElementById('hud-clock-text');
@@ -44,15 +48,11 @@ export class UIManager {
     this.elKeysCount = document.getElementById('hud-keys-count');
     this.elScrapCount = document.getElementById('hud-scrap-count');
 
-    this.elRodIcon = document.getElementById('hud-rod-icon');
-    this.elRodLvl = document.getElementById('hud-rod-lvl');
-    this.elBaitIcon = document.getElementById('hud-bait-icon');
-    this.elBaitName = document.getElementById('hud-bait-name');
-    this.elCrateIcon = document.getElementById('hud-crate-icon');
-    this.elCrateCount = document.getElementById('hud-crate-count');
-    this.btnSound = document.getElementById('btn-sound-toggle');
+    this.elHotbar = document.getElementById('stardew-hotbar');
+    this.activeHotbarSlot = 0;
 
-    this.loaderDrawer = document.getElementById('sprite-loader-drawer');
+    this.devPanel = document.getElementById('dev-debug-panel');
+    this.btnSound = document.getElementById('btn-sound-toggle');
     this.loaderStatus = document.getElementById('sprite-loader-status');
     this.dropzone = document.getElementById('sprite-dropzone');
     this.fileInput = document.getElementById('sprite-file-input');
@@ -61,8 +61,6 @@ export class UIManager {
     this.baitPopoverList = document.getElementById('bait-popover-list');
 
     this.elPrompt = document.getElementById('interact-prompt');
-    this.elPromptHand = document.getElementById('interact-hand-img');
-    this.elPromptSpacebar = document.getElementById('interact-spacebar-img');
     this.elPromptLabel = document.getElementById('interact-label');
 
     this.elCastWrap = document.getElementById('cast-bar-wrap');
@@ -71,7 +69,7 @@ export class UIManager {
 
     this.elBite = document.getElementById('bite-indicator');
     this.elBiteAlert = document.getElementById('bite-alert-img');
-    this.elBiteBadge = document.getElementById('bite-action-badge');
+    this.elBiteBadge = document.getElementById('bite-badge-img') || document.querySelector('.bite-action-badge');
 
     this.elLevelUp = document.getElementById('levelup-banner');
     this.elLevelUpImg = document.getElementById('levelup-ribbon-img');
@@ -115,18 +113,17 @@ export class UIManager {
     const s2 = this.catalog.sheet2;
     const s3 = this.catalog.sheet3;
 
-    if (s3.ui.tensionFrame) this.elTensionFrameBg.src = s3.ui.tensionFrame.dataUrl;
-    if (s3.ui.tensionFishCursor) this.elFishMarkerIcon.src = s3.ui.tensionFishCursor.dataUrl;
-    if (s3.ui.tensionDangerTri) this.elDangerIcon.src = s3.ui.tensionDangerTri.dataUrl;
-    if (s3.ui.tensionVertGauge) this.elVertFrame.src = s3.ui.tensionVertGauge.dataUrl;
-    if (s3.ui.tensionReelIcon) this.elReelCrank.src = s3.ui.tensionReelIcon.dataUrl;
-
-    if (s3.vfx.handCursor) this.elPromptHand.src = s3.vfx.handCursor.dataUrl;
-    if (s3.vfx.spacebarBadge) this.elPromptSpacebar.src = s3.vfx.spacebarBadge.dataUrl;
-
     const coinUrl = s3.ui.coin1?.dataUrl || '';
     this.elCoinIcon.src = coinUrl;
     document.getElementById('catch-coin-icon').src = coinUrl;
+
+    const ex = this.catalog?.extra || {};
+    const elKeyIcon = document.getElementById('hud-key-icon');
+    const elScrapIcon = document.getElementById('hud-scrap-icon');
+    const elWeatherIcon = document.getElementById('hud-weather-icon');
+    if (elKeyIcon && ex.key_gold) elKeyIcon.src = ex.key_gold.dataUrl;
+    if (elScrapIcon && ex.scrap_gears) elScrapIcon.src = ex.scrap_gears.dataUrl;
+    if (elWeatherIcon && ex.weather_sun) elWeatherIcon.src = ex.weather_sun.dataUrl;
 
     document.getElementById('shop-title-icon').src = s2.props.cabinFront.dataUrl;
     document.getElementById('trophy-title-icon').src = s2.props.trophyBoard.dataUrl;
@@ -150,62 +147,109 @@ export class UIManager {
       btn.addEventListener('click', () => this.activateShopTab(btn.getAttribute('data-tab')));
     });
 
-    document.getElementById('btn-sell-all').addEventListener('click', () => this.cb.onSellAll());
-    document.getElementById('btn-salvage-junk').addEventListener('click', () => this.cb.onSalvageJunk());
-    document.getElementById('btn-top-bait').addEventListener('click', () => this.toggleBaitPopover());
+    this.marketSortMode = 'rarity-desc';
+    document.querySelectorAll('.sort-chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.marketSortMode = btn.getAttribute('data-sort') || 'rarity-desc';
+        document.querySelectorAll('.sort-chip').forEach((b) => {
+          b.classList.toggle('active', b === btn);
+        });
+        this.cb.onRefreshModals();
+      });
+    });
 
-    document.getElementById('card-top-rod')?.addEventListener('click', () => {
-      this.showToast('Walk to the Angler\'s Cabin [E] to upgrade your gear');
-    });
-    document.getElementById('card-top-crate')?.addEventListener('click', () => {
-      this.showToast('Walk to the Dock Crate [E] by the pier to collect your haul');
-    });
+    document.getElementById('btn-sell-all')?.addEventListener('click', () => this.cb.onSellAll());
+    document.getElementById('btn-salvage-junk')?.addEventListener('click', () => this.cb.onSalvageJunk());
 
     document.getElementById('btn-weather-cycle')?.addEventListener('click', () => {
       this.cb.onAdvanceHour();
     });
 
-    this.btnSound.addEventListener('click', () => {
+    this.btnSound?.addEventListener('click', () => {
       const on = this.cb.onToggleSound();
       this.btnSound.textContent = `SFX: ${on ? 'ON' : 'OFF'}`;
     });
 
-    document.getElementById('btn-help-toggle').addEventListener('click', () => {
+    document.getElementById('btn-help-toggle')?.addEventListener('click', () => {
       this.closeAllModals();
       this.modalGuide.classList.remove('hidden');
     });
 
-    document.getElementById('btn-sprite-loader-toggle').addEventListener('click', () => {
-      this.loaderDrawer.classList.toggle('hidden');
-    });
-    document.getElementById('btn-close-loader').addEventListener('click', () => {
-      this.loaderDrawer.classList.add('hidden');
+    document.getElementById('btn-close-dev')?.addEventListener('click', () => {
+      this.devPanel?.classList.add('hidden');
     });
 
-    this.fileInput.addEventListener('change', (e) => {
+    // QA Animation Tester Drawer
+    const qaDrawer = document.getElementById('qa-tester-drawer');
+    document.getElementById('btn-qa-tester')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      qaDrawer?.classList.toggle('hidden');
+    });
+    document.getElementById('btn-close-qa')?.addEventListener('click', () => {
+      qaDrawer?.classList.add('hidden');
+    });
+    document.querySelectorAll('[data-qa-tier]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const tierId = btn.getAttribute('data-qa-tier');
+        if (this.cb.onQaTriggerTier) this.cb.onQaTriggerTier(tierId);
+      });
+    });
+    document.getElementById('btn-qa-play-all')?.addEventListener('click', () => {
+      if (this.cb.onQaPlayAllTiers) this.cb.onQaPlayAllTiers();
+    });
+    document.getElementById('btn-qa-minigame')?.addEventListener('click', () => {
+      if (this.cb.onQaTriggerMinigame) this.cb.onQaTriggerMinigame();
+    });
+    document.getElementById('btn-qa-levelup')?.addEventListener('click', () => {
+      this.showLevelUpRibbon('Cosmic Rod Lv12!', true);
+    });
+    document.getElementById('btn-qa-fill-chest')?.addEventListener('click', () => {
+      if (this.cb.onQaFillChest) this.cb.onQaFillChest();
+    });
+    document.getElementById('btn-qa-weather')?.addEventListener('click', () => {
+      this.cb.onAdvanceHour();
+    });
+
+    this.fileInput?.addEventListener('change', (e) => {
       if (e.target.files?.length) this.cb.onLoadCustomSheets(e.target.files);
     });
 
-    ['dragenter', 'dragover'].forEach((evName) => {
-      this.dropzone.addEventListener(evName, (e) => {
-        e.preventDefault();
-        this.dropzone.classList.add('dragover');
+    if (this.dropzone) {
+      ['dragenter', 'dragover'].forEach((evName) => {
+        this.dropzone.addEventListener(evName, (e) => {
+          e.preventDefault();
+          this.dropzone.classList.add('dragover');
+        });
       });
-    });
-    ['dragleave', 'drop'].forEach((evName) => {
-      this.dropzone.addEventListener(evName, (e) => {
-        e.preventDefault();
-        this.dropzone.classList.remove('dragover');
+      ['dragleave', 'drop'].forEach((evName) => {
+        this.dropzone.addEventListener(evName, (e) => {
+          e.preventDefault();
+          this.dropzone.classList.remove('dragover');
+        });
       });
-    });
-    this.dropzone.addEventListener('drop', (e) => {
-      if (e.dataTransfer?.files?.length) this.cb.onLoadCustomSheets(e.dataTransfer.files);
-    });
+      this.dropzone.addEventListener('drop', (e) => {
+        if (e.dataTransfer?.files?.length) this.cb.onLoadCustomSheets(e.dataTransfer.files);
+      });
+    }
+  }
+
+  toggleDevPanel() {
+    this.devPanel?.classList.toggle('hidden');
+  }
+
+  selectHotbarSlot(index, state) {
+    this.activeHotbarSlot = Math.max(0, Math.min(7, index));
+    if (this.activeHotbarSlot === 1) {
+      this.toggleBaitPopover();
+    } else {
+      this.baitPopover?.classList.add('hidden');
+    }
+    this.renderHotbar(state);
   }
 
   setLoaderStatus(text, openDrawer = false) {
-    this.loaderStatus.textContent = text;
-    if (openDrawer) this.loaderDrawer.classList.remove('hidden');
+    if (this.loaderStatus) this.loaderStatus.textContent = text;
+    if (openDrawer && this.devPanel) this.devPanel.classList.remove('hidden');
   }
 
   toggleBaitPopover() {
@@ -225,7 +269,8 @@ export class UIManager {
       !this.modalQuests.classList.contains('hidden') ||
       !this.modalTrophy.classList.contains('hidden') ||
       !this.modalPortal.classList.contains('hidden') ||
-      !this.modalGuide.classList.contains('hidden')
+      !this.modalGuide.classList.contains('hidden') ||
+      !this.baitPopover.classList.contains('hidden')
     );
   }
 
@@ -248,35 +293,43 @@ export class UIManager {
     });
   }
 
+  safeRefreshModals() {
+    try {
+      this.cb.onRefreshModals();
+    } catch (err) {
+      console.error('Modal refresh error:', err);
+    }
+  }
+
   openShop(tab = 'upgrades') {
     this.closeAllModals();
     this.activateShopTab(tab);
-    this.cb.onRefreshModals();
+    this.safeRefreshModals();
     this.modalShop.classList.remove('hidden');
   }
 
   openWinchModal(slotId) {
     this.activeWinchSlotId = slotId;
     this.closeAllModals();
-    this.cb.onRefreshModals();
+    this.safeRefreshModals();
     this.modalWinch.classList.remove('hidden');
   }
 
   openQuestsModal() {
     this.closeAllModals();
-    this.cb.onRefreshModals();
+    this.safeRefreshModals();
     this.modalQuests.classList.remove('hidden');
   }
 
   openTrophyModal() {
     this.closeAllModals();
-    this.cb.onRefreshModals();
+    this.safeRefreshModals();
     this.modalTrophy.classList.remove('hidden');
   }
 
   openPortalModal() {
     this.closeAllModals();
-    this.cb.onRefreshModals();
+    this.safeRefreshModals();
     this.modalPortal.classList.remove('hidden');
   }
 
@@ -298,70 +351,277 @@ export class UIManager {
     this.levelUpTimer = 2.2;
   }
 
+  triggerRetroFlash(rarityIndex) {
+    const el = document.getElementById('retro-flash-overlay');
+    if (!el || rarityIndex < 3) return;
+    el.classList.remove('hidden', 'flash-mid', 'flash-boss');
+    void el.offsetWidth; // restart stepped CSS animation cleanly
+    el.classList.add(rarityIndex >= 6 ? 'flash-boss' : 'flash-mid');
+    setTimeout(() => el.classList.add('hidden'), 500);
+  }
+
   showCatchBanner(item) {
     this.elCatchImg.src = item.sprite.dataUrl;
     this.elCatchSize.textContent = item.sizeShort;
-    const starStr = item.stars > 0 ? ' ' + '*'.repeat(Math.min(5, item.stars)) : '';
+    const starStr = item.stars > 0 ? ' ' + '★'.repeat(Math.min(5, item.stars)) : '';
     this.elCatchStars.textContent = `${item.rarityName.toUpperCase()}${starStr}`;
-    this.elCatchStars.style.color = item.rarityColor;
+    this.elCatchStars.style.color = '';
     this.elCatchName.textContent = item.name;
     this.elCatchWeight.textContent = `${item.weightKg} kg`;
     this.elCatchGold.textContent =
       item.artifactRole === 'key' ? '+1 KEY' :
       item.artifactRole === 'chest' ? 'LOCKED CHEST' :
       item.artifactRole === 'map' ? 'TREASURE MAP!' :
-      `+${item.goldValue}g`;
+      `+${item.goldValue} G`;
 
-    this.elCatchCard.classList.toggle('high-rarity', item.rarityIndex >= 5);
+    const rIdx = item.rarityIndex || 0;
+    const tierClass =
+      rIdx >= 14 ? 'tier-singularity' :
+      rIdx === 13 ? 'tier-paradox' :
+      rIdx === 12 ? 'tier-eldritch' :
+      rIdx === 11 ? 'tier-chrono' :
+      rIdx === 10 ? 'tier-celestial' :
+      rIdx >= 7 ? 'tier-mythic' :
+      rIdx >= 5 ? 'tier-legendary' :
+      rIdx === 4 ? 'tier-epic' :
+      rIdx === 3 ? 'tier-rare' :
+      rIdx === 2 ? 'tier-uncommon' :
+      'tier-common';
+
+    const marqueeTitle =
+      rIdx >= 14 ? '✦ SINGULARITY!! ✦' :
+      rIdx === 13 ? '◈ PARADOX GLITCH! ◈' :
+      rIdx === 12 ? '✦ ELDRITCH HORROR! ✦' :
+      rIdx === 11 ? '✦ CHRONO ANOMALY! ✦' :
+      rIdx === 10 ? '★ CELESTIAL ENTITY! ★' :
+      rIdx >= 7 ? '★ MYTHIC CATCH! ★' :
+      rIdx >= 6 ? '★ LEGENDARY CATCH! ★' :
+      rIdx === 5 ? '✦ ARTIFACT FOUND! ✦' :
+      rIdx === 4 ? '✦ EPIC CATCH! ✦' :
+      rIdx === 3 ? '✦ RARE CATCH! ✦' :
+      rIdx === 2 ? 'NICE CATCH!' :
+      'CATCH!';
+
+    const editionClass =
+      rIdx >= 12 ? 'edition-negative' :
+      rIdx >= 10 ? 'edition-polychrome' :
+      rIdx >= 7 ? 'edition-negative' :
+      rIdx >= 5 ? 'edition-polychrome' :
+      rIdx === 4 ? 'edition-holo' :
+      rIdx === 3 ? 'edition-foil' :
+      '';
+
+    const editionLabel =
+      rIdx >= 14 ? 'SINGULARITY' :
+      rIdx === 13 ? 'PARADOX' :
+      rIdx === 12 ? 'ELDRITCH' :
+      rIdx >= 10 ? 'POLYCHROME' :
+      rIdx >= 7 ? 'NEGATIVE' :
+      rIdx >= 5 ? 'POLYCHROME' :
+      rIdx === 4 ? 'HOLO' :
+      rIdx === 3 ? 'FOIL' :
+      '';
+
+    const elMarquee = document.getElementById('catch-marquee-title');
+    if (elMarquee) elMarquee.textContent = marqueeTitle;
+
+    // Balatro-style popping score/edition chips above the wobbling catch card!
+    const elChips = document.getElementById('catch-pop-chips');
+    if (elChips) {
+      elChips.innerHTML = '';
+      if (editionLabel) {
+        const c1 = document.createElement('span');
+        c1.className = 'balatro-chip chip-edition';
+        c1.textContent = `✦ ${editionLabel}`;
+        elChips.appendChild(c1);
+      }
+      if (item.sizeShort === 'GIANT' || item.sizeShort === 'ROYAL') {
+        const c2 = document.createElement('span');
+        c2.className = 'balatro-chip chip-mult';
+        c2.textContent = item.sizeShort === 'ROYAL' ? '×3.8 ROYAL!' : '×2.1 GIANT!';
+        c2.style.animationDelay = '0.08s';
+        elChips.appendChild(c2);
+      }
+      if (item.goldValue > 0 && !item.artifactRole) {
+        const c3 = document.createElement('span');
+        c3.className = 'balatro-chip chip-gold';
+        c3.textContent = `+${item.goldValue} G`;
+        c3.style.animationDelay = '0.14s';
+        elChips.appendChild(c3);
+      }
+    }
+
+    this.elCatchCard.className = `catch-retro-shell ${tierClass} ${editionClass}`.trim();
     this.elCatchBanner.classList.remove('hidden');
-    this.catchBannerTimer = 3.1;
+    // Restart Balatro elastic Joker kick + idle 3D tilt cleanly!
+    void this.elCatchCard.offsetWidth;
+    this.triggerRetroFlash(rIdx);
+    if (rIdx >= 6 && this.cinemaFX) {
+      this.cinemaFX.trigger(item);
+    }
+    this.catchBannerTimer = rIdx >= 6 ? 4.4 : 3.4;
+  }
+
+  getBaitIconUrl(baitIndex) {
+    const baitObj = BAIT_TYPES[baitIndex];
+    const cos = this.catalog?.cosmic || {};
+    if (baitObj?.cosmicKey && cos[baitObj.cosmicKey]) {
+      return cos[baitObj.cosmicKey].dataUrl;
+    }
+    const ex = this.catalog?.extra || {};
+    const extraBaits = [ex.bait_worm, ex.bait_swamp_grub, ex.bait_spinner, ex.bait_deep_blue, ex.bait_royal_star].filter(Boolean);
+    if (extraBaits.length > 0) {
+      return extraBaits[Math.min(extraBaits.length - 1, baitIndex)]?.dataUrl || '';
+    }
+    const upg = this.catalog?.sheet3?.upgrades;
+    return upg?.baits?.[Math.min((upg.baits.length || 1) - 1, baitIndex)]?.dataUrl || '';
   }
 
   getEquipmentSpriteForTrack(trackId, state) {
     const upg = this.catalog?.sheet3?.upgrades;
     const s2 = this.catalog?.sheet2;
+    const ex = this.catalog?.extra || {};
+    const cos = this.catalog?.cosmic || {};
     if (!upg || !s2) return '';
 
     const lvl = state.upgrades[trackId] || 1;
     if (trackId === 'reelStrength') {
+      const allRods = [
+        ex.rod_wood, ex.rod_bamboo, ex.rod_fiberglass, ex.rod_gold, ex.rod_rune,
+        cos.gear_rod_celestial, cos.gear_rod_chrono, cos.gear_rod_eldritch, cos.gear_rod_singularity,
+      ].filter(Boolean);
+      if (allRods.length > 0) {
+        const idx = Math.min(allRods.length - 1, Math.floor((lvl - 1) / 2));
+        return allRods[idx]?.dataUrl || '';
+      }
       const idx = Math.min(upg.rods.length - 1, Math.floor((lvl - 1) / 3));
       return upg.rods[idx]?.dataUrl || '';
     }
     if (trackId === 'castRange') {
+      if (ex.hook_iron && ex.hook_gold) {
+        return lvl >= 5 ? ex.hook_gold.dataUrl : ex.hook_iron.dataUrl;
+      }
       const idx = Math.min(upg.hooks.length - 1, Math.floor((lvl - 1) / 3));
       return upg.hooks[idx]?.dataUrl || '';
     }
     if (trackId === 'baitPotency') {
       const baitObj = BAIT_TYPES.find((b) => b.id === state.selectedBaitId) || BAIT_TYPES[0];
-      return upg.baits[Math.min(upg.baits.length - 1, baitObj.index)]?.dataUrl || '';
+      return this.getBaitIconUrl(baitObj.index);
     }
     if (trackId === 'autoEfficiency') {
+      if (ex.auto_rod_idle) return ex.auto_rod_idle.dataUrl;
       const idx = lvl >= 7 ? 2 : lvl >= 4 ? 1 : 0;
       return s2.autoFisher.winchRigs[Math.min(s2.autoFisher.winchRigs.length - 1, idx)]?.dataUrl || '';
     }
     return '';
   }
 
-  updateClockHUD(clockStr, weatherLabel) {
-    this.elClock.textContent = clockStr;
-    this.elWeather.textContent = weatherLabel;
+  updateClockHUD(clockStr, weatherLabel, dayNum = 1, phaseName = 'day') {
+    if (this.elDay) this.elDay.textContent = `Day ${dayNum}`;
+    if (this.elClock) this.elClock.textContent = clockStr;
+    if (this.elWeather) this.elWeather.textContent = weatherLabel;
+
+    const elWeatherIcon = document.getElementById('hud-weather-icon');
+    const ex = this.catalog?.extra || {};
+    if (elWeatherIcon && ex.weather_sun) {
+      const wl = String(weatherLabel || '').toLowerCase();
+      let icon = ex.weather_sun;
+      if (wl.includes('storm') && ex.weather_storm) icon = ex.weather_storm;
+      else if (wl.includes('rain') && ex.weather_rain) icon = ex.weather_rain;
+      else if ((phaseName === 'night' || wl.includes('night')) && ex.weather_night) icon = ex.weather_night;
+      else if (wl.includes('cloud') && ex.weather_cloudy) icon = ex.weather_cloudy;
+      if (elWeatherIcon.getAttribute('src') !== icon.dataUrl) {
+        elWeatherIcon.src = icon.dataUrl;
+      }
+    }
+  }
+
+  renderHotbar(state) {
+    if (!this.elHotbar || !this.catalog?.loaded || !state) return;
+    const baitObj = BAIT_TYPES.find((b) => b.id === state.selectedBaitId) || BAIT_TYPES[0];
+    const rodUrl = this.getEquipmentSpriteForTrack('reelStrength', state);
+    const baitUrl = this.getBaitIconUrl(baitObj.index);
+    const hookUrl = this.getEquipmentSpriteForTrack('castRange', state);
+
+    // Group caught inventory items into stacked slots (slots 4..8)
+    const grouped = [];
+    const byId = new Map();
+    for (const item of state.inventory || []) {
+      const key = item.itemId || item.name;
+      if (byId.has(key)) {
+        byId.get(key).count += 1;
+      } else {
+        const entry = { item, count: 1 };
+        byId.set(key, entry);
+        grouped.push(entry);
+      }
+    }
+
+    const slots = [
+      {
+        title: `Fishing Rod (Lv${state.upgrades.reelStrength}) — Press SPACE or Click Water to Cast`,
+        icon: rodUrl,
+        badge: `Lv${state.upgrades.reelStrength}`,
+      },
+      {
+        title: `Bait: ${baitObj.name} — Click or press [2] to switch`,
+        icon: baitUrl,
+        badge: baitObj.id === 'worm' ? 'Worm' : baitObj.name.split(' ')[0],
+      },
+      {
+        title: `Tackle & Hook (Lv${state.upgrades.castRange}) — Upgrade at Angler's Cabin`,
+        icon: hookUrl,
+        badge: `Lv${state.upgrades.castRange}`,
+      },
+    ];
+
+    for (let i = 0; i < 5; i++) {
+      const g = grouped[i];
+      if (g) {
+        slots.push({
+          title: `${g.item.name} (${g.item.rarityName}, ${g.item.goldValue}G) — Sell at Loot Chest or Cabin`,
+          icon: g.item.sprite?.dataUrl || '',
+          badge: g.count > 1 ? `${g.count}` : '',
+          isItem: true,
+        });
+      } else {
+        slots.push({ title: `Inventory Slot ${i + 4} (Empty)`, icon: '', badge: '' });
+      }
+    }
+
+    this.elHotbar.innerHTML = '';
+    slots.forEach((sl, idx) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `hotbar-slot ${this.activeHotbarSlot === idx ? 'selected' : ''}`;
+      btn.title = sl.title;
+      btn.innerHTML = `
+        <span class="hotbar-key">${idx + 1}</span>
+        ${sl.icon ? `<img src="${sl.icon}" alt="" />` : ''}
+        ${sl.badge ? `<span class="hotbar-stack">${sl.badge}</span>` : ''}
+      `;
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.selectHotbarSlot(idx, state);
+      });
+      this.elHotbar.appendChild(btn);
+    });
   }
 
   refreshHUD(state, autoSystem) {
     if (!this.catalog?.loaded) return;
-    const s2 = this.catalog.sheet2;
     const s3 = this.catalog.sheet3;
 
-    this.elGold.textContent = state.gold.toLocaleString();
+    if (this.elGold) this.elGold.textContent = state.gold.toLocaleString();
     const coinSpr = state.gold >= 500 ? s3.ui.coin10 : state.gold >= 150 ? s3.ui.coin5 : s3.ui.coin1;
-    if (coinSpr) this.elCoinIcon.src = coinSpr.dataUrl;
+    if (coinSpr && this.elCoinIcon) this.elCoinIcon.src = coinSpr.dataUrl;
 
-    this.elKeysCount.textContent = `${state.keys || 0}`;
-    this.elScrapCount.textContent = `${state.scrap || 0}`;
+    if (this.elKeysCount) this.elKeysCount.textContent = `${state.keys || 0}`;
+    if (this.elScrapCount) this.elScrapCount.textContent = `${state.scrap || 0}`;
 
     const biome = BIOMES.find((b) => b.id === state.currentBiomeId) || BIOMES[0];
-    this.elBiomeName.textContent = biome.name;
-    this.elBiomeDot.style.background = biome.swatch;
+    if (this.elBiomeName) this.elBiomeName.textContent = biome.name;
+    if (this.elBiomeDot) this.elBiomeDot.style.background = biome.swatch;
 
     const totalLevels =
       state.upgrades.reelStrength +
@@ -371,38 +631,26 @@ export class UIManager {
     const trophyCount = Object.keys(state.unlockedTrophies).length;
     const halfHeartsTotal = Math.min(16, 6 + Math.floor((totalLevels - 4) * 0.6) + trophyCount);
 
-    this.elHearts.innerHTML = '';
-    for (let i = 0; i < 8; i++) {
-      const img = document.createElement('img');
-      img.className = 'heart-icon';
-      const rem = halfHeartsTotal - i * 2;
-      img.src =
-        rem >= 2 ? s3.ui.heartFull?.dataUrl :
-        rem === 1 ? s3.ui.heartHalf?.dataUrl :
-        s3.ui.heartEmpty?.dataUrl;
-      img.alt = '';
-      this.elHearts.appendChild(img);
+    if (this.elHearts) {
+      this.elHearts.innerHTML = '';
+      for (let i = 0; i < 8; i++) {
+        const img = document.createElement('img');
+        img.className = 'heart-icon';
+        const rem = halfHeartsTotal - i * 2;
+        img.src =
+          rem >= 2 ? s3.ui.heartFull?.dataUrl :
+          rem === 1 ? s3.ui.heartHalf?.dataUrl :
+          s3.ui.heartEmpty?.dataUrl;
+        img.alt = '';
+        this.elHearts.appendChild(img);
+      }
     }
 
-    const rodUrl = this.getEquipmentSpriteForTrack('reelStrength', state);
-    if (rodUrl) this.elRodIcon.src = rodUrl;
+    if (this.elStaminaFill) {
+      this.elStaminaFill.style.width = '100%';
+    }
 
-    const baitObj = BAIT_TYPES.find((b) => b.id === state.selectedBaitId) || BAIT_TYPES[0];
-    const baitSpr = s3.upgrades.baits[Math.min(s3.upgrades.baits.length - 1, baitObj.index)];
-    if (baitSpr) this.elBaitIcon.src = baitSpr.dataUrl;
-
-    const shortBaitLabels = {
-      worm: 'Worm', grub: 'Grub', firefly: 'Glow',
-      feather1: 'Fly', feather2: 'Plume', spoon: 'Spoon', lure: 'Crank',
-    };
-    this.elBaitName.textContent = shortBaitLabels[baitObj.id] || 'Bait';
-
-    const crateLen = autoSystem.crateItems.length;
-    const crateCap = autoSystem.getCrateCapacity(state.upgrades.autoEfficiency);
-    this.elCrateIcon.src = crateLen > 0 ? s2.props.fishFilledCrate.dataUrl : s2.props.emptyCrate.dataUrl;
-    this.elRodLvl.textContent = `Lv${state.upgrades.reelStrength}`;
-    this.elCrateCount.textContent = `${crateLen}/${crateCap}`;
-    this.elCrateCount.classList.toggle('ready', crateLen > 0);
+    this.renderHotbar(state);
   }
 
   renderShopAndModals(state) {
@@ -415,12 +663,12 @@ export class UIManager {
     this.baitPopoverList.innerHTML = '';
     BAIT_TYPES.forEach((b) => {
       const unlocked = state.upgrades.baitPotency >= b.unlockLvl;
-      const spr = upgSprites.baits[Math.min(upgSprites.baits.length - 1, b.index)];
+      const baitIcon = this.getBaitIconUrl(b.index);
       const btn = document.createElement('button');
       btn.className = `bait-row-btn ${state.selectedBaitId === b.id ? 'selected' : ''}`;
       btn.disabled = !unlocked;
       btn.innerHTML = `
-        <img src="${spr ? spr.dataUrl : ''}" alt="" />
+        <img src="${baitIcon}" alt="" />
         <div>
           <div><strong>${b.name}</strong></div>
           <div style="font-size:9px;color:#593826">
@@ -496,18 +744,35 @@ export class UIManager {
     if (state.inventory.length === 0) {
       invList.innerHTML = `<div class="empty-state-box">Your basket is empty. Cast off the pier, sail your rowboat, or empty the Dock Crate!</div>`;
     } else {
-      state.inventory.slice().reverse().forEach((item) => {
+      const sortMode = this.marketSortMode || 'rarity-desc';
+      const sortedInv = state.inventory.slice();
+      if (sortMode === 'rarity-desc') {
+        sortedInv.sort((a, b) => (b.rarityIndex - a.rarityIndex) || (b.goldValue - a.goldValue));
+      } else if (sortMode === 'rarity-asc') {
+        sortedInv.sort((a, b) => (a.rarityIndex - b.rarityIndex) || (a.goldValue - b.goldValue));
+      } else if (sortMode === 'gold-desc') {
+        sortedInv.sort((a, b) => (b.goldValue - a.goldValue) || (b.rarityIndex - a.rarityIndex));
+      } else if (sortMode === 'weight-desc') {
+        sortedInv.sort((a, b) => (b.weightKg - a.weightKg) || (b.rarityIndex - a.rarityIndex));
+      } else {
+        sortedInv.reverse();
+      }
+
+      sortedInv.forEach((item) => {
         const catalogEntry = pool.find((p) => p.id === item.itemId) || pool[0];
         const sprUrl = item.sprite?.dataUrl || catalogEntry?.sprite?.dataUrl || '';
         const isJunk = item.category === 'junk';
+        const rIdx = item.rarityIndex || 0;
+        const rColor = item.rarityColor || catalogEntry?.rarityColor || '#8d99ae';
         const row = document.createElement('div');
-        row.className = 'fish-inv-row';
+        row.className = `fish-inv-row ${rIdx >= 6 ? 'row-high-tier' : ''}`.trim();
+        row.style.setProperty('--row-accent', rColor);
         row.innerHTML = `
           <div class="fish-inv-left">
             <img src="${sprUrl}" alt="" />
             <div>
               <div class="fish-inv-title">[${item.sizeShort}] ${item.name}</div>
-              <div class="fish-inv-sub">${item.rarityName} • ${item.weightKg} kg ${isJunk ? `• ${item.scrapYield || 2} Scrap` : ''}</div>
+              <div class="fish-inv-sub"><span class="fish-rarity-pill">${item.rarityName.toUpperCase()}</span>${item.weightKg} kg ${isJunk ? `• ${item.scrapYield || 2} Scrap` : ''}</div>
             </div>
           </div>
           <button class="wood-action-btn accent">Sell +${item.goldValue}g</button>
@@ -774,6 +1039,9 @@ export class UIManager {
   }
 
   updateDynamicOverlays(dt, camera, player, nearestInteract, state) {
+    if (this.cinemaFX?.active) {
+      this.cinemaFX.update(dt);
+    }
     if (this.catchBannerTimer > 0) {
       this.catchBannerTimer -= dt;
       if (this.catchBannerTimer <= 0) this.elCatchBanner.classList.add('hidden');
@@ -785,11 +1053,14 @@ export class UIManager {
 
     const s3ui = this.catalog?.sheet3?.ui;
 
-    // 1. Contextual Walk-Up / Rowboat [Spacebar/E] Prompt Badge
+    // 1. High-Contrast World Interaction Prompt positioned strictly ABOVE the target object (never covering sprite or player!)
     if (nearestInteract && !this.isAnyModalOpen() && (player.state === FISHING_STATES.IDLE || player.state === FISHING_STATES.WALKING)) {
-      const { sx, sy } = this.projectToScreen(player.x, player.y + 2.15, player.z, camera);
-      this.elPrompt.style.left = `${sx}px`;
-      this.elPrompt.style.top = `${sy}px`;
+      const targetX = nearestInteract.x !== undefined ? nearestInteract.x : player.x;
+      const targetZ = nearestInteract.z !== undefined ? nearestInteract.z : player.z;
+      const targetH = nearestInteract.promptHeight || 2.55;
+      const { sx, sy } = this.projectToScreen(targetX, 0.30 + targetH, targetZ, camera);
+      this.elPrompt.style.left = `${Math.round(sx)}px`;
+      this.elPrompt.style.top = `${Math.round(sy - 10)}px`;
       this.elPromptLabel.textContent = nearestInteract.label;
       this.elPrompt.classList.remove('hidden');
     } else {
@@ -818,61 +1089,72 @@ export class UIManager {
     }
 
     // 3. Bite (! + HIT!) Popup
-    if (player.state === FISHING_STATES.NIBBLING && player.nibbleStage === 'BITE_ACTIVE' && s3ui) {
+    if (player.state === FISHING_STATES.NIBBLING && player.nibbleStage === 'BITE_ACTIVE' && s3ui && this.elBite) {
       const { sx, sy } = this.projectToScreen(player.bobber.x, player.bobber.y + 0.55, player.bobber.z, camera);
       this.elBite.style.left = `${sx}px`;
       this.elBite.style.top = `${sy}px`;
       const isBoss = player.pendingCatch && player.pendingCatch.rarityIndex >= 6;
-      this.elBiteAlert.src = (isBoss ? s3ui.alertRed : s3ui.alertYellow).dataUrl;
-      this.elBiteBadge.src = s3ui.badgeHit.dataUrl;
+      const alertSpr = isBoss ? s3ui.alertRed : s3ui.alertYellow;
+      if (this.elBiteAlert && alertSpr?.dataUrl) this.elBiteAlert.src = alertSpr.dataUrl;
+      if (this.elBiteBadge && s3ui.badgeHit?.dataUrl) this.elBiteBadge.src = s3ui.badgeHit.dataUrl;
       this.elBite.classList.remove('hidden');
-    } else {
+    } else if (this.elBite) {
       this.elBite.classList.add('hidden');
     }
 
     // 4. Horizontal Tension Bar + Two-Phase Boss Thrash Warning!
-    if (player.state === FISHING_STATES.FIGHTING && player.pendingCatch && s3ui) {
+    if (player.state === FISHING_STATES.FIGHTING && player.pendingCatch && this.elMinigame) {
       this.elMinigame.classList.remove('hidden');
       const item = player.pendingCatch;
       const isBoss = item.rarityIndex >= 6;
       const thrashing = player.reel.thrashing;
 
-      this.elReelPanel.classList.toggle('boss-fight', isBoss && !thrashing);
-      this.elReelPanel.classList.toggle('thrash-alert', thrashing);
+      this.elReelPanel?.classList.toggle('boss-fight', isBoss && !thrashing);
+      this.elReelPanel?.classList.toggle('thrash-alert', thrashing);
 
-      this.elReelRarity.textContent = `${item.rarityName.toUpperCase()} (${item.sizeShort})`;
-      this.elReelRarity.style.color = item.rarityColor;
+      if (this.elReelRarity) {
+        this.elReelRarity.textContent = `${item.rarityName.toUpperCase()} (${item.sizeShort})`;
+      }
 
-      this.elSafeZone.style.left = `${player.reel.barPos * 100}%`;
-      this.elSafeZone.style.width = `${player.reel.barWidth * 100}%`;
-      this.elFishMarker.style.left = `${player.reel.fishPos * 100}%`;
+      if (this.elSafeZone) {
+        this.elSafeZone.style.left = `${player.reel.barPos * 100}%`;
+        this.elSafeZone.style.width = `${player.reel.barWidth * 100}%`;
+      }
+      if (this.elFishMarker) {
+        this.elFishMarker.style.left = `${player.reel.fishPos * 100}%`;
+      }
 
       const inZone =
         player.reel.fishPos >= player.reel.barPos - 0.03 &&
         player.reel.fishPos <= player.reel.barPos + player.reel.barWidth + 0.03;
 
-      this.elSafeZone.classList.toggle('slipping', !inZone || thrashing);
-      this.elDangerIcon.classList.toggle('active', thrashing || !inZone || player.reel.progress < 0.25);
+      this.elSafeZone?.classList.toggle('slipping', !inZone || thrashing);
+      this.elDangerIcon?.classList.toggle('active', thrashing || !inZone || player.reel.progress < 0.25);
 
       if (thrashing) {
-        this.elTensionCue.src = s3ui.alertRed.dataUrl;
-        this.elReelTopHint.textContent = 'RELEASE SPACE!';
-        this.elReelStatus.textContent = 'FISH THRASHING — Release line to absorb strain!';
+        if (this.elTensionCue) this.elTensionCue.textContent = 'RELEASE!';
+        if (this.elReelTopHint) this.elReelTopHint.textContent = 'RELEASE SPACE!';
+        if (this.elReelStatus) this.elReelStatus.textContent = 'BOSS THRASHING! RELEASE LINE!';
       } else {
         const needHold = player.reel.fishPos > player.reel.barPos + player.reel.barWidth * 0.5;
-        this.elTensionCue.src = (inZone ? s3ui.badgePull : (needHold ? s3ui.badgeHold : s3ui.alertBlue)).dataUrl;
-        this.elReelTopHint.textContent = 'Hold SPACE / LMB';
-        this.elReelStatus.textContent = inZone ? 'Reeling in steadily!' : 'Keep fish cursor inside green zone!';
+        if (this.elTensionCue) {
+          this.elTensionCue.textContent = inZone ? 'PULL!' : (needHold ? 'HOLD!' : 'EASE!');
+        }
+        if (this.elReelTopHint) this.elReelTopHint.textContent = 'HOLD SPACE / LMB';
+        if (this.elReelStatus) {
+          this.elReelStatus.textContent = inZone ? 'REELING IN STEADILY!' : 'KEEP FISH INSIDE BAR!';
+        }
       }
 
-      this.elProgressFill.style.height = `${Math.round(player.reel.progress * 100)}%`;
-      this.elProgressFill.style.background = thrashing ? '#ff5252' : (inZone ? '#58d87e' : '#e36444');
+      if (this.elProgressFill) {
+        this.elProgressFill.style.height = `${Math.round(player.reel.progress * 100)}%`;
+      }
 
-      if (inZone && !thrashing) {
+      if (inZone && !thrashing && this.elReelCrank) {
         this.crankAngle = (this.crankAngle + dt * 520) % 360;
         this.elReelCrank.style.transform = `rotate(${Math.round(this.crankAngle / 30) * 30}deg)`;
       }
-    } else {
+    } else if (this.elMinigame) {
       this.elMinigame.classList.add('hidden');
     }
   }
