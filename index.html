@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Riftwater Cove — 16-Bit Fishing Idle-RPG</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <div id="game-root">
+    <canvas id="three-canvas"></canvas>
+
+    <!-- Layer 5 / World-Space Floating Popups (Spacebar/E, Cast Bar, Exclamation HIT!, Level Up, Catch Banner) -->
+    <div id="world-ui-layer">
+      <div id="interact-prompt" class="interact-badge-wrap hidden">
+        <img id="interact-hand-img" class="interact-hand" alt="" />
+        <img id="interact-spacebar-img" class="interact-spacebar" alt="" />
+        <span id="interact-label" class="interact-caption">Fish &amp; Tackle Shop</span>
+      </div>
+
+      <div id="cast-bar-wrap" class="hidden">
+        <div class="cast-bar-frame">
+          <div id="cast-bar-fill"></div>
+        </div>
+        <div class="cast-bar-caption" id="cast-zone-label">Shallows</div>
+      </div>
+
+      <!-- Sheet 3 Exclamation ! + HIT! Popup -->
+      <div id="bite-indicator" class="bite-popup-stack hidden">
+        <img id="bite-alert-img" class="bite-alert-bubble" alt="" />
+        <img id="bite-badge-img" class="bite-action-badge" alt="" />
+      </div>
+
+      <!-- Sheet 3 Level Up Ribbon -->
+      <div id="levelup-banner" class="levelup-popup hidden">
+        <img id="levelup-ribbon-img" alt="" />
+        <div id="levelup-caption" class="levelup-text">Rod &amp; Reel Lv2</div>
+      </div>
+
+      <!-- Caught Specimen Banner (Sheet 1 Sliced Sprite!) -->
+      <div id="catch-banner" class="hidden">
+        <div class="catch-banner-card" id="catch-banner-card">
+          <div class="catch-banner-visual">
+            <img id="catch-banner-img" alt="" />
+            <span id="catch-size-badge" class="size-pill">MED</span>
+          </div>
+          <div class="catch-banner-meta">
+            <div class="catch-rarity-stars" id="catch-rarity-stars"></div>
+            <div class="catch-name-line" id="catch-name-line">Yellow Perch</div>
+            <div class="catch-stats-row">
+              <span id="catch-weight-val">1.2 kg</span>
+              <span class="catch-coin-tag"><img id="catch-coin-icon" alt="" /><span id="catch-gold-val">+12g</span></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sheet 3 Horizontal Tension Bar Minigame Overlay -->
+    <div id="minigame-overlay" class="hidden">
+      <div class="tension-hud-card" id="reel-panel">
+        <div class="tension-top-row">
+          <span id="reel-rarity-pill" class="rarity-chip">RARE</span>
+          <img id="tension-cue-badge" class="tension-cue-img" alt="" />
+          <span class="reel-hint">Hold SPACE / LMB</span>
+        </div>
+
+        <div class="tension-main-layout">
+          <div class="horiz-bar-shell" id="horiz-bar-shell">
+            <img id="tension-frame-bg" class="tension-frame-bg" alt="" />
+            <div class="horiz-track-inner">
+              <div class="horiz-safe-zone" id="reel-safe-zone"></div>
+              <img id="tension-danger-icon" class="tension-danger-icon" alt="" />
+              <div class="horiz-fish-cursor" id="reel-fish-marker">
+                <img id="reel-fish-icon" alt="" />
+              </div>
+            </div>
+          </div>
+
+          <div class="vert-gauge-shell">
+            <div class="vert-gauge-fill-wrap">
+              <div class="vert-gauge-fill" id="reel-progress-fill"></div>
+            </div>
+            <img id="tension-vert-frame" class="tension-vert-frame" alt="" />
+          </div>
+
+          <div class="reel-crank-box">
+            <img id="tension-reel-crank" class="tension-reel-crank" alt="" />
+          </div>
+        </div>
+
+        <div class="reel-footer" id="reel-tension-status">Keep fish inside green zone</div>
+      </div>
+    </div>
+
+    <!-- Top-Left Cozy RPG Status (Hearts + Gold + Biome) -->
+    <div id="hud-top-left">
+      <div class="hearts-row" id="hearts-row" title="Angler Mastery Hearts"></div>
+      <div class="gold-bar-frame">
+        <img id="hud-coin-icon" class="pixel-icon-20" alt="" />
+        <span id="hud-gold-amount" class="tabular">60</span>
+      </div>
+      <div class="biome-pill" id="hud-biome-pill">
+        <span class="biome-dot" id="hud-biome-dot"></span>
+        <span id="hud-biome-name">Sunlit Peninsula</span>
+      </div>
+    </div>
+
+    <!-- Top-Right Compact Tackle Status + [Load Sprites 1-2-3] -->
+    <div id="hud-top-right">
+      <div class="gear-slots-row">
+        <div class="gear-card passive-card" id="card-top-rod" title="Equipped Rod — Visit Angler's Cabin to upgrade">
+          <img id="hud-rod-icon" class="pixel-icon-32" alt="" />
+          <span class="gear-tier-badge" id="hud-rod-lvl">Lv1</span>
+        </div>
+        <button class="gear-card" id="btn-top-bait" title="Active Bait / Lure (Click to switch from tackle pouch)">
+          <img id="hud-bait-icon" class="pixel-icon-32" alt="" />
+          <span class="gear-tier-badge" id="hud-bait-name">Worm</span>
+        </button>
+        <div class="gear-card passive-card" id="card-top-crate" title="Dock Autocatch Crate — Walk to the dock crate [E] to collect">
+          <img id="hud-crate-icon" class="pixel-icon-32" alt="" />
+          <span class="crate-count-badge" id="hud-crate-count">0/15</span>
+        </div>
+      </div>
+
+      <div class="hud-mini-controls">
+        <button class="mini-wood-btn" id="btn-sprite-loader-toggle" title="Load or drag-and-drop external Sprite Sheets 1, 2, 3">[Load Sprites 1-2-3]</button>
+        <button class="mini-wood-btn" id="btn-sound-toggle" title="Toggle Retro Audio">SFX: ON</button>
+        <button class="mini-wood-btn" id="btn-help-toggle" title="Controls">?</button>
+      </div>
+
+      <div id="sprite-loader-drawer" class="sprite-loader-drawer hidden">
+        <div class="loader-drawer-head">
+          <span id="sprite-loader-status">Sheets 1-2-3 Active</span>
+          <button class="loader-close-x" id="btn-close-loader">X</button>
+        </div>
+        <label class="sprite-dropzone" id="sprite-dropzone">
+          <input type="file" id="sprite-file-input" accept="image/png,image/jpeg" multiple hidden />
+          <span>Drop <strong>1, 2, 3</strong> (.png / .jpg) here or click to browse</span>
+        </label>
+      </div>
+    </div>
+
+    <!-- Quick Bait & Lure Pouch Popover -->
+    <div id="bait-selector-popover" class="bait-popover hidden">
+      <div class="bait-popover-title">Tackle Pouch — Bait</div>
+      <div class="bait-popover-list" id="bait-popover-list"></div>
+    </div>
+
+    <div id="toast-stack"></div>
+
+    <!-- MODAL: Upgrade Cabin, Tackle Shop, Scrap/Catch Market & Full Bestiary -->
+    <div id="modal-shop" class="modal-backdrop hidden">
+      <div class="wood-modal">
+        <div class="wood-modal-header">
+          <div class="modal-title-group">
+            <img id="shop-title-icon" class="pixel-icon-24" alt="" />
+            <h2>Angler's Cabin — Tackle, Market &amp; Bestiary</h2>
+          </div>
+          <button class="modal-close-btn" data-close="modal-shop">X</button>
+        </div>
+
+        <div class="modal-tabs">
+          <button class="tab-btn active" data-tab="upgrades">Rods, Baits &amp; Winches</button>
+          <button class="tab-btn" data-tab="sell">Haul &amp; Scrap (<span id="shop-fish-count">0</span>)</button>
+          <button class="tab-btn" data-tab="codex">Bestiary &amp; Relics (<span id="shop-codex-count">0/0</span>)</button>
+        </div>
+
+        <div class="modal-body">
+          <div class="tab-pane active" id="pane-upgrades">
+            <div class="equipment-showcase" id="equipment-showcase"></div>
+            <div class="upgrade-grid" id="upgrade-cards-list"></div>
+          </div>
+
+          <div class="tab-pane" id="pane-sell">
+            <div class="sell-summary-bar">
+              <div class="sell-haul-info">
+                <span>Haul &amp; Scrap Value: <strong id="basket-total-gold" class="gold-text">0g</strong></span>
+                <span class="muted-note">Recycles Junk for scrap coins &amp; sells Fish/Artifacts while keeping Bestiary/Trophy records</span>
+              </div>
+              <div class="sell-actions">
+                <button class="wood-action-btn accent" id="btn-sell-all">Sell / Recycle All</button>
+              </div>
+            </div>
+            <div class="inventory-list" id="inventory-fish-list"></div>
+          </div>
+
+          <div class="tab-pane" id="pane-codex">
+            <div class="codex-grid" id="codex-species-grid"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: Trophy & Artifact Museum Board -->
+    <div id="modal-trophy" class="modal-backdrop hidden">
+      <div class="wood-modal">
+        <div class="wood-modal-header">
+          <div class="modal-title-group">
+            <img id="trophy-title-icon" class="pixel-icon-24" alt="" />
+            <h2>Trophy &amp; Sunken Artifact Board</h2>
+          </div>
+          <button class="modal-close-btn" data-close="modal-trophy">X</button>
+        </div>
+        <div class="modal-body">
+          <div class="trophy-buff-banner" id="trophy-active-buffs"></div>
+          <div class="trophy-plaques-grid" id="trophy-plaques-grid"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: Rift Portal Biome Selector -->
+    <div id="modal-portal" class="modal-backdrop hidden">
+      <div class="wood-modal portal-theme">
+        <div class="wood-modal-header">
+          <div class="modal-title-group">
+            <img id="portal-title-icon" class="pixel-icon-24" alt="" />
+            <h2>Runic Rift Portal — Biome Shift</h2>
+          </div>
+          <button class="modal-close-btn" data-close="modal-portal">X</button>
+        </div>
+        <div class="modal-body">
+          <p class="portal-subtitle">
+            Log unique catches, ancient monsters, and sunken artifacts to attune the runic archway to deeper realms.
+          </p>
+          <div class="biome-cards-grid" id="portal-biomes-grid"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: Quick Field Guide -->
+    <div id="modal-guide" class="modal-backdrop hidden">
+      <div class="wood-modal compact-modal">
+        <div class="wood-modal-header">
+          <h2>Angler's Field Manual</h2>
+          <button class="modal-close-btn" data-close="modal-guide">X</button>
+        </div>
+        <div class="modal-body guide-copy">
+          <div class="guide-row"><strong>Walk Everywhere (Stardew-style):</strong> Use <kbd>WASD</kbd> or <kbd>Arrow Keys</kbd> (or click any landmark to walk up to it). Press <kbd>E</kbd> at the Cabin, Dock Crate, Trophy Board, or Rift Portal.</div>
+          <div class="guide-row"><strong>Cast &amp; Hook:</strong> Stand on the pier or shore and hold/release <kbd>SPACE</kbd> or <kbd>LMB</kbd>. When <strong class="gold-text">! HIT!</strong> pops up, press <kbd>SPACE</kbd> / Click!</div>
+          <div class="guide-row"><strong>Horizontal Tension Bar:</strong> Hold <kbd>SPACE</kbd> / <kbd>LMB</kbd> to slide the green zone right and release to slide left, keeping the fish cursor inside until caught.</div>
+          <div class="guide-row"><strong>Idle Auto-Fishers:</strong> Pier winches &amp; drones store catches in the <strong>Dock Crate</strong>. Walk to the crate by the pier entrance and press <kbd>E</kbd> to claim your haul!</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
