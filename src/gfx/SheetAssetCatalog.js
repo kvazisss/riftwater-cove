@@ -65,8 +65,64 @@ export class SheetAssetCatalog {
     this.sheet1 = this.sliceSheet1(c1);
     this.sheet2 = this.sliceSheet2(c2);
     this.sheet3 = this.sliceSheet3(c3);
+    this.custom = this.buildCozyHelperSprites();
     this.buildLootCatalog();
     this.loaded = true;
+  }
+
+  // Hand-crafted 16-bit wooden rowboat & winch build-stake matching Sheet 2 oak timber palette!
+  buildCozyHelperSprites() {
+    // 1. Cozy Wooden Rowboat (48x26 pixel skiff with bow lantern, oak ribs, benches & oars!)
+    const bc = document.createElement('canvas');
+    bc.width = 52;
+    bc.height = 28;
+    const ctx = bc.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    const px = (x, y, w, h, col) => { ctx.fillStyle = col; ctx.fillRect(x, y, w, h); };
+
+    // Dark pixel outline hull
+    px(10, 7, 32, 15, '#1d120b');
+    px(7, 9, 38, 11, '#1d120b');
+    px(5, 11, 42, 7, '#1d120b');
+    // Warm oak hull planks
+    px(11, 8, 30, 13, '#8c5532');
+    px(8, 10, 36, 9, '#9e633c');
+    px(6, 12, 40, 5, '#b5764a');
+    // Interior floor & wooden seats
+    px(12, 10, 28, 8, '#5c361e');
+    px(16, 9, 3, 10, '#c78c59'); // Stern bench
+    px(26, 9, 3, 10, '#c78c59'); // Mid rower bench
+    px(35, 10, 3, 8, '#c78c59'); // Bow seat
+    // Gunwale highlight rim
+    px(10, 8, 32, 2, '#d49b68');
+    px(10, 19, 32, 2, '#6e3f21');
+    // Warm golden bow lantern!
+    px(44, 8, 4, 5, '#2b1b12');
+    px(45, 9, 2, 3, '#ffe278');
+    // Wooden oars resting on oarlocks
+    px(21, 3, 2, 7, '#b5764a');
+    px(20, 1, 4, 3, '#d49b68');
+    px(21, 19, 2, 7, '#b5764a');
+    px(20, 25, 4, 3, '#d49b68');
+
+    // 2. Wooden Build-Site Stake for empty Auto-Fisher pier/shore slots
+    const sc = document.createElement('canvas');
+    sc.width = 26;
+    sc.height = 28;
+    const sctx = sc.getContext('2d');
+    sctx.imageSmoothingEnabled = false;
+    const spx = (x, y, w, h, col) => { sctx.fillStyle = col; sctx.fillRect(x, y, w, h); };
+    spx(11, 12, 4, 14, '#24140b');
+    spx(12, 13, 2, 12, '#8c5532');
+    spx(5, 5, 16, 10, '#24140b');
+    spx(6, 6, 14, 8, '#cfa272');
+    spx(8, 8, 10, 2, '#6b3e22');
+    spx(9, 11, 8, 1, '#6b3e22');
+
+    return {
+      rowboat: { canvas: bc, texture: canvasToPixelTexture(bc), dataUrl: bc.toDataURL(), width: 52, height: 28 },
+      buildStake: { canvas: sc, texture: canvasToPixelTexture(sc), dataUrl: sc.toDataURL(), width: 26, height: 28 },
+    };
   }
 
   // =========================================================================
@@ -126,12 +182,16 @@ export class SheetAssetCatalog {
     const registerGroup = (sprites, metaList, category = 'fish', defaultRarity = 'common', forceTiny = false) => {
       sprites.forEach((spr, idx) => {
         const meta = metaList[idx] || [`Specimen #${idx + 1}`, 1.2, 15, defaultRarity];
-        const [name, baseWeight, baseGold, rId] = meta;
-        const rarityId = category === 'junk' ? 'junk' : category === 'artifact' ? 'artifact' : (rId || defaultRarity);
+        const [name, baseWeight, baseGold, fourth, fifth, sixth] = meta;
+        const rarityId = category === 'junk' ? 'junk' : category === 'artifact' ? 'artifact' : (fourth || defaultRarity);
         this.lootCatalog.push({
           id: `${category}_${this.lootCatalog.length}_${idx}`,
           name,
           category, // 'fish' | 'junk' | 'artifact'
+          artifactRole: category === 'artifact' ? (fourth || 'treasure') : null, // 'key' | 'chest' | 'map' | 'treasure'
+          scrapYield: category === 'junk' ? (fourth || 2) : 0,
+          rainBoost: category === 'fish' ? Boolean(fifth) : false,
+          nightBoost: category === 'fish' ? Boolean(sixth) : false,
           rarityId,
           rarityIndex: rarityIdxById(rarityId),
           baseWeight: baseWeight || 1.0,

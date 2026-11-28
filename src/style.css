@@ -124,7 +124,9 @@ img, canvas {
   object-fit: contain;
 }
 
-.biome-pill {
+.biome-pill,
+.clock-weather-pill,
+.supplies-mini-pill {
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -132,8 +134,20 @@ img, canvas {
   background: rgba(35, 20, 13, 0.86);
   border: 2px solid var(--wood-mid);
   color: #f4e6cc;
-  font-size: 12px;
+  font-size: 11px;
   width: fit-content;
+}
+
+.clock-weather-pill {
+  color: #ffe599;
+}
+
+.supplies-mini-pill strong {
+  color: #ffd55a;
+}
+
+.pill-sep {
+  opacity: 0.6;
 }
 
 .biome-dot {
@@ -590,6 +604,82 @@ kbd {
 .tension-hud-card.boss-fight {
   background: rgba(45, 22, 62, 0.96);
   border-color: #ffd55a;
+}
+
+.tension-hud-card.thrash-alert {
+  background: rgba(88, 18, 22, 0.96);
+  border-color: #ff5252;
+  outline: 3px solid #ffd55a;
+}
+
+.workbench-resources-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  background: #3b2416;
+  border: 2px solid var(--wood-darkest);
+  color: #fff3d1;
+  font-size: 11px;
+  flex-wrap: wrap;
+}
+
+.section-subhead {
+  font-size: 12px;
+  margin-bottom: 8px;
+  color: var(--ink-primary);
+}
+
+.quest-cards-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.quest-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 12px;
+  background: var(--parchment-card);
+  border: 2px solid var(--wood-border);
+}
+
+.drone-modes-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.drone-mode-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  padding: 8px 6px;
+  background: var(--parchment-card);
+  border: 2px solid var(--wood-border);
+  font-family: var(--font-pixel);
+  font-size: 9px;
+  text-align: center;
+  cursor: pointer;
+}
+
+.drone-mode-btn.active {
+  background: #fff3cc;
+  border-color: #227a50;
+  outline: 2px solid #52d681;
+  outline-offset: -4px;
+}
+
+.drone-mode-btn img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
 }
 
 .tension-top-row {

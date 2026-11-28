@@ -13,12 +13,12 @@
   <div id="game-root">
     <canvas id="three-canvas"></canvas>
 
-    <!-- Layer 5 / World-Space Floating Popups (Spacebar/E, Cast Bar, Exclamation HIT!, Level Up, Catch Banner) -->
+    <!-- Layer 5 / World-Space Floating Popups -->
     <div id="world-ui-layer">
       <div id="interact-prompt" class="interact-badge-wrap hidden">
         <img id="interact-hand-img" class="interact-hand" alt="" />
         <img id="interact-spacebar-img" class="interact-spacebar" alt="" />
-        <span id="interact-label" class="interact-caption">Fish &amp; Tackle Shop</span>
+        <span id="interact-label" class="interact-caption">Angler's Cabin</span>
       </div>
 
       <div id="cast-bar-wrap" class="hidden">
@@ -28,19 +28,16 @@
         <div class="cast-bar-caption" id="cast-zone-label">Shallows</div>
       </div>
 
-      <!-- Sheet 3 Exclamation ! + HIT! Popup -->
       <div id="bite-indicator" class="bite-popup-stack hidden">
         <img id="bite-alert-img" class="bite-alert-bubble" alt="" />
         <img id="bite-badge-img" class="bite-action-badge" alt="" />
       </div>
 
-      <!-- Sheet 3 Level Up Ribbon -->
       <div id="levelup-banner" class="levelup-popup hidden">
         <img id="levelup-ribbon-img" alt="" />
         <div id="levelup-caption" class="levelup-text">Rod &amp; Reel Lv2</div>
       </div>
 
-      <!-- Caught Specimen Banner (Sheet 1 Sliced Sprite!) -->
       <div id="catch-banner" class="hidden">
         <div class="catch-banner-card" id="catch-banner-card">
           <div class="catch-banner-visual">
@@ -59,13 +56,13 @@
       </div>
     </div>
 
-    <!-- Sheet 3 Horizontal Tension Bar Minigame Overlay -->
+    <!-- Sheet 3 Horizontal Tension Bar + Boss Thrash Minigame Overlay -->
     <div id="minigame-overlay" class="hidden">
       <div class="tension-hud-card" id="reel-panel">
         <div class="tension-top-row">
           <span id="reel-rarity-pill" class="rarity-chip">RARE</span>
           <img id="tension-cue-badge" class="tension-cue-img" alt="" />
-          <span class="reel-hint">Hold SPACE / LMB</span>
+          <span class="reel-hint" id="reel-top-hint">Hold SPACE / LMB</span>
         </div>
 
         <div class="tension-main-layout">
@@ -96,23 +93,32 @@
       </div>
     </div>
 
-    <!-- Top-Left Cozy RPG Status (Hearts + Gold + Biome) -->
+    <!-- Top-Left Cozy Stardew Status (Hearts + Gold + Time/Weather + Biome & Supplies) -->
     <div id="hud-top-left">
       <div class="hearts-row" id="hearts-row" title="Angler Mastery Hearts"></div>
       <div class="gold-bar-frame">
         <img id="hud-coin-icon" class="pixel-icon-20" alt="" />
         <span id="hud-gold-amount" class="tabular">60</span>
       </div>
+      <div class="clock-weather-pill">
+        <span id="hud-clock-text" class="tabular">09:00</span>
+        <span class="pill-sep">•</span>
+        <span id="hud-weather-text">Sunny</span>
+      </div>
       <div class="biome-pill" id="hud-biome-pill">
         <span class="biome-dot" id="hud-biome-dot"></span>
         <span id="hud-biome-name">Sunlit Peninsula</span>
+      </div>
+      <div class="supplies-mini-pill" id="hud-supplies-pill">
+        <span>Keys: <strong id="hud-keys-count">1</strong></span>
+        <span>Scrap: <strong id="hud-scrap-count">0</strong></span>
       </div>
     </div>
 
     <!-- Top-Right Compact Tackle Status + [Load Sprites 1-2-3] -->
     <div id="hud-top-right">
       <div class="gear-slots-row">
-        <div class="gear-card passive-card" id="card-top-rod" title="Equipped Rod — Visit Angler's Cabin to upgrade">
+        <div class="gear-card passive-card" id="card-top-rod" title="Equipped Rod — Walk to Angler's Cabin [E] to upgrade">
           <img id="hud-rod-icon" class="pixel-icon-32" alt="" />
           <span class="gear-tier-badge" id="hud-rod-lvl">Lv1</span>
         </div>
@@ -128,6 +134,7 @@
 
       <div class="hud-mini-controls">
         <button class="mini-wood-btn" id="btn-sprite-loader-toggle" title="Load or drag-and-drop external Sprite Sheets 1, 2, 3">[Load Sprites 1-2-3]</button>
+        <button class="mini-wood-btn" id="btn-weather-cycle" title="Wait for next Time/Weather phase">Skip Hour</button>
         <button class="mini-wood-btn" id="btn-sound-toggle" title="Toggle Retro Audio">SFX: ON</button>
         <button class="mini-wood-btn" id="btn-help-toggle" title="Controls">?</button>
       </div>
@@ -152,21 +159,22 @@
 
     <div id="toast-stack"></div>
 
-    <!-- MODAL: Upgrade Cabin, Tackle Shop, Scrap/Catch Market & Full Bestiary -->
+    <!-- MODAL: Angler's Cabin (Upgrades, Market, Chests & Workbench, Bestiary) -->
     <div id="modal-shop" class="modal-backdrop hidden">
       <div class="wood-modal">
         <div class="wood-modal-header">
           <div class="modal-title-group">
             <img id="shop-title-icon" class="pixel-icon-24" alt="" />
-            <h2>Angler's Cabin — Tackle, Market &amp; Bestiary</h2>
+            <h2>Angler's Cabin — Tackle, Market &amp; Workbench</h2>
           </div>
           <button class="modal-close-btn" data-close="modal-shop">X</button>
         </div>
 
         <div class="modal-tabs">
-          <button class="tab-btn active" data-tab="upgrades">Rods, Baits &amp; Winches</button>
-          <button class="tab-btn" data-tab="sell">Haul &amp; Scrap (<span id="shop-fish-count">0</span>)</button>
-          <button class="tab-btn" data-tab="codex">Bestiary &amp; Relics (<span id="shop-codex-count">0/0</span>)</button>
+          <button class="tab-btn active" data-tab="upgrades">Gear Upgrades</button>
+          <button class="tab-btn" data-tab="sell">Fish Market (<span id="shop-fish-count">0</span>)</button>
+          <button class="tab-btn" data-tab="workbench">Chests &amp; Workbench (<span id="shop-chest-count">0</span>)</button>
+          <button class="tab-btn" data-tab="codex">Bestiary (<span id="shop-codex-count">0/0</span>)</button>
         </div>
 
         <div class="modal-body">
@@ -178,19 +186,55 @@
           <div class="tab-pane" id="pane-sell">
             <div class="sell-summary-bar">
               <div class="sell-haul-info">
-                <span>Haul &amp; Scrap Value: <strong id="basket-total-gold" class="gold-text">0g</strong></span>
-                <span class="muted-note">Recycles Junk for scrap coins &amp; sells Fish/Artifacts while keeping Bestiary/Trophy records</span>
+                <span>Haul Value: <strong id="basket-total-gold" class="gold-text">0g</strong></span>
+                <span class="muted-note">Tip: Salvage Junk in the Workbench tab for crafting parts, or sell everything here</span>
               </div>
               <div class="sell-actions">
-                <button class="wood-action-btn accent" id="btn-sell-all">Sell / Recycle All</button>
+                <button class="wood-action-btn" id="btn-salvage-junk">Salvage Junk -> Scrap</button>
+                <button class="wood-action-btn accent" id="btn-sell-all">Sell All Fish</button>
               </div>
             </div>
             <div class="inventory-list" id="inventory-fish-list"></div>
           </div>
 
+          <div class="tab-pane" id="pane-workbench">
+            <div class="workbench-resources-bar" id="workbench-resources-bar"></div>
+            <h3 class="section-subhead">Locked Sunken Chests</h3>
+            <div class="inventory-list" id="chest-vault-list" style="margin-bottom:14px"></div>
+            <h3 class="section-subhead">Scrap Crafting Workbench</h3>
+            <div class="upgrade-grid" id="workbench-recipes-list"></div>
+          </div>
+
           <div class="tab-pane" id="pane-codex">
             <div class="codex-grid" id="codex-species-grid"></div>
           </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: Individual Pier / Shore Winch Slot Builder & Drone Config -->
+    <div id="modal-winch" class="modal-backdrop hidden">
+      <div class="wood-modal compact-modal">
+        <div class="wood-modal-header">
+          <h2 id="winch-modal-title">Pier Winch Slot</h2>
+          <button class="modal-close-btn" data-close="modal-winch">X</button>
+        </div>
+        <div class="modal-body" id="winch-modal-body"></div>
+      </div>
+    </div>
+
+    <!-- MODAL: Crossroads Village Quest Board -->
+    <div id="modal-quests" class="modal-backdrop hidden">
+      <div class="wood-modal compact-modal">
+        <div class="wood-modal-header">
+          <h2>Peninsula Village Requests</h2>
+          <button class="modal-close-btn" data-close="modal-quests">X</button>
+        </div>
+        <div class="modal-body">
+          <p style="font-size:10px;color:#593826;margin-bottom:10px">
+            Complete local angler &amp; villager requests for bonus Coins, Scrap Parts, and Chest Keys.
+          </p>
+          <div class="quest-cards-stack" id="quest-cards-stack"></div>
         </div>
       </div>
     </div>
@@ -235,14 +279,14 @@
     <div id="modal-guide" class="modal-backdrop hidden">
       <div class="wood-modal compact-modal">
         <div class="wood-modal-header">
-          <h2>Angler's Field Manual</h2>
+          <h2>Angler's Field Manual (v2)</h2>
           <button class="modal-close-btn" data-close="modal-guide">X</button>
         </div>
         <div class="modal-body guide-copy">
-          <div class="guide-row"><strong>Walk Everywhere (Stardew-style):</strong> Use <kbd>WASD</kbd> or <kbd>Arrow Keys</kbd> (or click any landmark to walk up to it). Press <kbd>E</kbd> at the Cabin, Dock Crate, Trophy Board, or Rift Portal.</div>
-          <div class="guide-row"><strong>Cast &amp; Hook:</strong> Stand on the pier or shore and hold/release <kbd>SPACE</kbd> or <kbd>LMB</kbd>. When <strong class="gold-text">! HIT!</strong> pops up, press <kbd>SPACE</kbd> / Click!</div>
-          <div class="guide-row"><strong>Horizontal Tension Bar:</strong> Hold <kbd>SPACE</kbd> / <kbd>LMB</kbd> to slide the green zone right and release to slide left, keeping the fish cursor inside until caught.</div>
-          <div class="guide-row"><strong>Idle Auto-Fishers:</strong> Pier winches &amp; drones store catches in the <strong>Dock Crate</strong>. Walk to the crate by the pier entrance and press <kbd>E</kbd> to claim your haul!</div>
+          <div class="guide-row"><strong>Walk &amp; Sail Everywhere:</strong> Walk with <kbd>WASD</kbd> / <kbd>Arrows</kbd> (or click any landmark). Board the <strong>Wooden Rowboat</strong> at the south pier edge (<kbd>E</kbd>) to row out into deep trenches &amp; whirlpools!</div>
+          <div class="guide-row"><strong>Day/Night &amp; Weather:</strong> Night draws glowing deep leviathans closer to shore; Rain boosts Catfish &amp; Eel bites.</div>
+          <div class="guide-row"><strong>Hotspots &amp; Boss Thrash:</strong> Cast into cyan <strong>Boiling Frenzies</strong> or golden <strong>Treasure Whirlpools</strong> (from Maps!). During red <strong>Boss Thrash</strong> bursts, briefly release <kbd>SPACE</kbd> so your line doesn't snap!</div>
+          <div class="guide-row"><strong>Winches, Chests &amp; Quests:</strong> Walk up to wooden stakes (<kbd>E</kbd>) to build Winches &amp; pick Bronze/Blue/Red Drones. Check the crossroads <strong>Quest Signpost</strong> and unlock <strong>Chests</strong> / craft gear from <strong>Scrap</strong> inside the Cabin!</div>
         </div>
       </div>
     </div>

@@ -28,6 +28,7 @@ export const LANDMARKS = {
   shop:   { x: -1.6, z: -3.5, standX: -1.6, standZ: -2.6, interactRadius: 2.7, label: 'Angler\'s Cabin' },
   trophy: { x: 2.3,  z: -3.7, standX: 1.6,  standZ: -3.0, interactRadius: 2.4, label: 'Trophy Board' },
   crate:  { x: 1.6,  z: -0.7, standX: 1.8,  standZ: 0.3,  interactRadius: 2.4, label: 'Autocatch Crate' },
+  quests: { x: -5.8, z: 0.15, standX: -5.2, standZ: 0.85, interactRadius: 2.3, label: 'Village Quest Board' },
 };
 
 // Deterministic fast hash for pixel-art dithering & pebble placement
@@ -73,9 +74,13 @@ export class WorldBuilder {
     this.crateSpriteMat = null;
     this.vortexSpriteMat = null;
     this.waterShaderMat = null;
+    this.atmosphereMat = null;
+    this.lamppostEntries = [];
     this.swayingProps = [];
     this.bobbingPads = [];
     this.ambientTimer = 0;
+    this.rainSpawnAcc = 0;
+    this.fireflyTimer = 0;
     this.currentBiome = null;
   }
 
@@ -90,9 +95,11 @@ export class WorldBuilder {
     this.colliders = [];
     this.swayingProps = [];
     this.bobbingPads = [];
+    this.lamppostEntries = [];
     this.vortexSpriteMat = null;
     this.crateSpriteMat = null;
     this.waterShaderMat = null;
+    this.atmosphereMat = null;
   }
 
   // Layer 4 (y = 0.30+): Y-sorted billboard sprites tied to the ground with soft pixel contact shadows
@@ -124,6 +131,8 @@ export class WorldBuilder {
       map: spr.texture,
       color: new THREE.Color(tint),
       transparent: true,
+      depthTest: false,
+      depthWrite: false,
     });
     const sprite = new THREE.Sprite(mat);
     sprite.center.set(0.5, 0.03);
@@ -684,15 +693,14 @@ export class WorldBuilder {
     const cratePlaced = this.placeSprite(activeCrateSpr, 1.35, LANDMARKS.crate.x, 0.30, LANDMARKS.crate.z);
     if (cratePlaced) this.crateSpriteMat = cratePlaced.mat;
 
-    // 4. Lampposts with soft Additive Warm Halo + Wooden Signpost
+    // 4. Lampposts with 3 Dynamic Sheet 2 States (Unlit Day, Warm Dusk/Rain, Bright Night) + Wooden Quest Signpost
     const lamps = s2.props.lamppostsAndSign;
     const warmLamp = lamps[1] || lamps[0];
     const signPost = lamps[3] || lamps[lamps.length - 1];
 
     [[-4.8, -1.5], [0.7, -1.5], [-10.4, 3.2]].forEach(([lx, lz]) => {
-      this.placeSprite(warmLamp, 2.75, lx, 0.30, lz, { shadowScale: 0.55 });
-      // Soft warm glow sprite around lantern bulb
-      const haloGeo = new THREE.CircleGeometry(0.95, 14);
+      const lp = this.placeSprite(warmLamp, 2.75, lx, 0.30, lz, { shadowScale: 0.55 });
+      const haloGeo = new THREE.CircleGeometry(1.15, 14);
       const haloMat = new THREE.MeshBasicMaterial({
         color: 0xffb84d,
         transparent: true,
@@ -703,11 +711,12 @@ export class WorldBuilder {
       const halo = new THREE.Mesh(haloGeo, haloMat);
       halo.position.set(lx + 0.25, 2.15, lz + 0.05);
       halo.rotation.x = -0.65;
-      halo.renderOrder = 390;
+      halo.renderOrder = 395;
       this.worldGroup.add(halo);
+      if (lp) this.lamppostEntries.push({ spriteMat: lp.mat, haloMat });
     });
     if (signPost) {
-      this.placeSprite(signPost, 1.7, -5.8, 0.30, 0.15, { shadowScale: 0.5 });
+      this.placeSprite(signPost, 1.85, -5.8, 0.30, 0.15, { shadowScale: 0.55 });
     }
 
     // 5. Gently Swaying Pine Trees, Wildflower Bushes & Boulders
@@ -755,6 +764,20 @@ export class WorldBuilder {
       });
     }
 
+    // 7. Day / Sunset / Night / Rain Atmospheric Color-Grading Blanket (below warm Additive halos & fireflies!)
+    const atmoGeo = new THREE.PlaneGeometry(54, 36);
+    atmoGeo.rotateX(-Math.PI / 2);
+    this.atmosphereMat = new THREE.MeshBasicMaterial({
+      color: 0x0b1636,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false,
+    });
+    const atmoMesh = new THREE.Mesh(atmoGeo, this.atmosphereMat);
+    atmoMesh.position.set(3.0, 2.9, 0.0);
+    atmoMesh.renderOrder = 385;
+    this.worldGroup.add(atmoMesh);
+
     // Cliff & outer border blockers
     this.colliders.push({ minX: -20, maxX: -4.2, minZ: -14, maxZ: -5.2 });
     this.colliders.push({ minX: -20, maxX: -12.6, minZ: -14, maxZ: 14 });
@@ -801,7 +824,7 @@ export class WorldBuilder {
     return 0.30;
   }
 
-  update(dt, elapsedTime, particles) {
+  update(dt, elapsedTime, particles, envState = null) {
     // 1. Animate 6-Frame Swirling Cosmic Rift Vortex at 8 FPS
     const vFrames = this.catalog?.sheet2?.portal?.vortexFrames;
     if (this.vortexSpriteMat && vFrames && vFrames.length > 0) {
@@ -812,24 +835,72 @@ export class WorldBuilder {
       }
     }
 
-    // 2. Drive Living Water Surface Shader (Surf, Caustics, Crests & Sparkles)
+    // 2. Drive Living Water Surface Shader
     if (this.waterShaderMat) {
       this.waterShaderMat.uniforms.uTime.value = elapsedTime;
     }
 
-    // 3. Gentle Breeze Sway on Pines, Bushes & Shoreline Reeds
+    // 3. Gentle Breeze Sway (stronger breeze during Rain!)
+    const windMult = envState?.isRaining ? 1.85 : 1.0;
     for (let i = 0; i < this.swayingProps.length; i++) {
       const p = this.swayingProps[i];
-      p.mat.rotation = Math.sin(elapsedTime * 1.6 + p.phase) * 0.022;
+      p.mat.rotation = Math.sin(elapsedTime * 1.6 * windMult + p.phase) * 0.022 * windMult;
     }
 
-    // 4. Periodic Surface Ripples & Jumping Fish Ring Accents
+    // 4. Day / Sunset / Night Lighting + Dynamic 3-State Sheet 2 Lampposts + Fireflies & Rain!
+    if (envState && this.atmosphereMat) {
+      const { phaseName, tintHex, tintOpacity, isRaining, camX = 1.0, camZ = -0.8 } = envState;
+      this.atmosphereMat.color.set(tintHex);
+      this.atmosphereMat.opacity = tintOpacity;
+
+      const lamps = this.catalog?.sheet2?.props?.lamppostsAndSign || [];
+      let lampSpr = lamps[0];
+      let haloOpacity = 0.0;
+      if (phaseName === 'night') {
+        lampSpr = lamps[2] || lamps[1] || lamps[0];
+        haloOpacity = 0.34 + Math.sin(elapsedTime * 4.2) * 0.04;
+      } else if (phaseName === 'sunset' || phaseName === 'dawn' || isRaining) {
+        lampSpr = lamps[1] || lamps[0];
+        haloOpacity = 0.19 + Math.sin(elapsedTime * 3.5) * 0.03;
+      }
+
+      for (const entry of this.lamppostEntries) {
+        if (lampSpr && entry.spriteMat.map !== lampSpr.texture) {
+          entry.spriteMat.map = lampSpr.texture;
+          entry.spriteMat.needsUpdate = true;
+        }
+        entry.haloMat.opacity = haloOpacity;
+      }
+
+      // Spawn glowing evening/night Fireflies over meadow & shoreline reeds
+      if ((phaseName === 'night' || phaseName === 'sunset') && !isRaining) {
+        this.fireflyTimer += dt;
+        if (this.fireflyTimer >= 0.36) {
+          this.fireflyTimer = 0;
+          const fz = -5.5 + Math.random() * 12.5;
+          const fx = -10.5 + Math.random() * (getShoreX(fz) + 10.8);
+          particles.spawnFirefly(fx, 0.55 + Math.random() * 0.85, fz);
+        }
+      }
+
+      // Spawn Pixel Rain Streaks & Raindrop Water Rings during Rain!
+      if (isRaining) {
+        this.rainSpawnAcc += dt * 42;
+        while (this.rainSpawnAcc >= 1) {
+          this.rainSpawnAcc -= 1;
+          particles.spawnRainStreak(camX, camZ);
+        }
+      }
+    }
+
+    // 5. Periodic Surface Ripples (faster during Rain!)
     this.ambientTimer += dt;
-    if (this.ambientTimer >= 0.62) {
+    const rippleInterval = envState?.isRaining ? 0.18 : 0.62;
+    if (this.ambientTimer >= rippleInterval) {
       this.ambientTimer = 0;
       const wz = (Math.random() - 0.5) * 16;
-      const wx = getShoreX(wz) + 1.1 + Math.random() * 12.0;
-      particles.spawnRipple(wx, wz, 0.9 + Math.random() * 0.5);
+      const wx = getShoreX(wz) + 0.9 + Math.random() * 13.0;
+      particles.spawnRipple(wx, wz, envState?.isRaining ? 0.65 + Math.random() * 0.35 : 0.9 + Math.random() * 0.5);
     }
   }
 }

@@ -123,4 +123,25 @@ export class SoundFX {
       this.playTone(n, 0.32, 'sine', 0.06, n * 1.25, idx * 0.06);
     });
   }
+
+  playChestOpen() {
+    const notes = [392.0, 493.88, 587.33, 783.99, 987.77, 1174.66];
+    notes.forEach((n, idx) => {
+      this.playTone(n, 0.14, 'square', 0.07, null, idx * 0.065);
+    });
+  }
+
+  playCraft() {
+    this.playTone(280, 0.06, 'triangle', 0.07, 420, 0);
+    this.playTone(520, 0.09, 'square', 0.06, 680, 0.07);
+  }
+
+  playOarRow() {
+    this.playTone(175 + Math.random() * 25, 0.09, 'sine', 0.035, 115);
+  }
+
+  playThrashWarn() {
+    this.playTone(310, 0.08, 'sawtooth', 0.06, 220, 0);
+    this.playTone(290, 0.09, 'sawtooth', 0.06, 190, 0.09);
+  }
 }

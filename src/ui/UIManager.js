@@ -3,10 +3,13 @@ import {
   BIOMES,
   RARITY_TIERS,
   BAIT_TYPES,
+  DRONE_MODES,
+  WORKBENCH_RECIPES,
   UPGRADE_TRACKS,
   TROPHY_PLAQUES,
   getUpgradeCost,
 } from '../data/gameData.js';
+import { WINCH_SLOT_DEFS } from '../entities/AutoFisherSystem.js';
 import { FISHING_STATES } from '../entities/PlayerController.js';
 
 export class UIManager {
@@ -17,6 +20,7 @@ export class UIManager {
     this.catchBannerTimer = 0;
     this.levelUpTimer = 0;
     this.crankAngle = 0;
+    this.activeWinchSlotId = 0;
     this.projVec = new THREE.Vector3();
 
     this.cacheDOM();
@@ -33,8 +37,12 @@ export class UIManager {
     this.elHearts = document.getElementById('hearts-row');
     this.elGold = document.getElementById('hud-gold-amount');
     this.elCoinIcon = document.getElementById('hud-coin-icon');
+    this.elClock = document.getElementById('hud-clock-text');
+    this.elWeather = document.getElementById('hud-weather-text');
     this.elBiomeName = document.getElementById('hud-biome-name');
     this.elBiomeDot = document.getElementById('hud-biome-dot');
+    this.elKeysCount = document.getElementById('hud-keys-count');
+    this.elScrapCount = document.getElementById('hud-scrap-count');
 
     this.elRodIcon = document.getElementById('hud-rod-icon');
     this.elRodLvl = document.getElementById('hud-rod-lvl');
@@ -63,7 +71,7 @@ export class UIManager {
 
     this.elBite = document.getElementById('bite-indicator');
     this.elBiteAlert = document.getElementById('bite-alert-img');
-    this.elBiteBadge = document.getElementById('bite-badge-img');
+    this.elBiteBadge = document.getElementById('bite-action-badge');
 
     this.elLevelUp = document.getElementById('levelup-banner');
     this.elLevelUpImg = document.getElementById('levelup-ribbon-img');
@@ -82,6 +90,7 @@ export class UIManager {
     this.elReelPanel = document.getElementById('reel-panel');
     this.elReelRarity = document.getElementById('reel-rarity-pill');
     this.elTensionCue = document.getElementById('tension-cue-badge');
+    this.elReelTopHint = document.getElementById('reel-top-hint');
     this.elTensionFrameBg = document.getElementById('tension-frame-bg');
     this.elSafeZone = document.getElementById('reel-safe-zone');
     this.elDangerIcon = document.getElementById('tension-danger-icon');
@@ -93,6 +102,8 @@ export class UIManager {
     this.elReelStatus = document.getElementById('reel-tension-status');
 
     this.modalShop = document.getElementById('modal-shop');
+    this.modalWinch = document.getElementById('modal-winch');
+    this.modalQuests = document.getElementById('modal-quests');
     this.modalTrophy = document.getElementById('modal-trophy');
     this.modalPortal = document.getElementById('modal-portal');
     this.modalGuide = document.getElementById('modal-guide');
@@ -104,18 +115,15 @@ export class UIManager {
     const s2 = this.catalog.sheet2;
     const s3 = this.catalog.sheet3;
 
-    // Tension Bar Sliced Assets (Sheet 3 Band 2)
     if (s3.ui.tensionFrame) this.elTensionFrameBg.src = s3.ui.tensionFrame.dataUrl;
     if (s3.ui.tensionFishCursor) this.elFishMarkerIcon.src = s3.ui.tensionFishCursor.dataUrl;
     if (s3.ui.tensionDangerTri) this.elDangerIcon.src = s3.ui.tensionDangerTri.dataUrl;
     if (s3.ui.tensionVertGauge) this.elVertFrame.src = s3.ui.tensionVertGauge.dataUrl;
     if (s3.ui.tensionReelIcon) this.elReelCrank.src = s3.ui.tensionReelIcon.dataUrl;
 
-    // Interaction Prompt Sliced Assets (Sheet 3 Band 4)
     if (s3.vfx.handCursor) this.elPromptHand.src = s3.vfx.handCursor.dataUrl;
     if (s3.vfx.spacebarBadge) this.elPromptSpacebar.src = s3.vfx.spacebarBadge.dataUrl;
 
-    // Coins & Modal Header Icons (Sheets 2 & 3)
     const coinUrl = s3.ui.coin1?.dataUrl || '';
     this.elCoinIcon.src = coinUrl;
     document.getElementById('catch-coin-icon').src = coinUrl;
@@ -132,7 +140,7 @@ export class UIManager {
       });
     });
 
-    [this.modalShop, this.modalTrophy, this.modalPortal, this.modalGuide].forEach((m) => {
+    [this.modalShop, this.modalWinch, this.modalQuests, this.modalTrophy, this.modalPortal, this.modalGuide].forEach((m) => {
       m.addEventListener('mousedown', (e) => {
         if (e.target === m) m.classList.add('hidden');
       });
@@ -143,12 +151,18 @@ export class UIManager {
     });
 
     document.getElementById('btn-sell-all').addEventListener('click', () => this.cb.onSellAll());
+    document.getElementById('btn-salvage-junk').addEventListener('click', () => this.cb.onSalvageJunk());
     document.getElementById('btn-top-bait').addEventListener('click', () => this.toggleBaitPopover());
+
     document.getElementById('card-top-rod')?.addEventListener('click', () => {
       this.showToast('Walk to the Angler\'s Cabin [E] to upgrade your gear');
     });
     document.getElementById('card-top-crate')?.addEventListener('click', () => {
       this.showToast('Walk to the Dock Crate [E] by the pier to collect your haul');
+    });
+
+    document.getElementById('btn-weather-cycle')?.addEventListener('click', () => {
+      this.cb.onAdvanceHour();
     });
 
     this.btnSound.addEventListener('click', () => {
@@ -161,7 +175,6 @@ export class UIManager {
       this.modalGuide.classList.remove('hidden');
     });
 
-    // Collapsible [Load Sprites 1-2-3] Button & Drag-and-Drop Support
     document.getElementById('btn-sprite-loader-toggle').addEventListener('click', () => {
       this.loaderDrawer.classList.toggle('hidden');
     });
@@ -170,9 +183,7 @@ export class UIManager {
     });
 
     this.fileInput.addEventListener('change', (e) => {
-      if (e.target.files?.length) {
-        this.cb.onLoadCustomSheets(e.target.files);
-      }
+      if (e.target.files?.length) this.cb.onLoadCustomSheets(e.target.files);
     });
 
     ['dragenter', 'dragover'].forEach((evName) => {
@@ -188,9 +199,7 @@ export class UIManager {
       });
     });
     this.dropzone.addEventListener('drop', (e) => {
-      if (e.dataTransfer?.files?.length) {
-        this.cb.onLoadCustomSheets(e.dataTransfer.files);
-      }
+      if (e.dataTransfer?.files?.length) this.cb.onLoadCustomSheets(e.dataTransfer.files);
     });
   }
 
@@ -209,27 +218,11 @@ export class UIManager {
     }
   }
 
-  triggerHotbarSlot(slot) {
-    document.querySelectorAll('.hotbar-slot').forEach((b) => {
-      b.classList.toggle('active', Number(b.getAttribute('data-slot')) === slot);
-    });
-    this.baitPopover.classList.add('hidden');
-
-    switch (slot) {
-      case 1: this.closeAllModals(); break;
-      case 2: this.openShop('upgrades'); break;
-      case 3: this.openShop('sell'); break;
-      case 4: this.toggleBaitPopover(); break;
-      case 5: this.openShop('upgrades'); break;
-      case 6: this.cb.onCollectCrate(); break;
-      case 7: this.openTrophyModal(); break;
-      case 8: this.openPortalModal(); break;
-    }
-  }
-
   isAnyModalOpen() {
     return (
       !this.modalShop.classList.contains('hidden') ||
+      !this.modalWinch.classList.contains('hidden') ||
+      !this.modalQuests.classList.contains('hidden') ||
       !this.modalTrophy.classList.contains('hidden') ||
       !this.modalPortal.classList.contains('hidden') ||
       !this.modalGuide.classList.contains('hidden')
@@ -238,6 +231,8 @@ export class UIManager {
 
   closeAllModals() {
     this.modalShop.classList.add('hidden');
+    this.modalWinch.classList.add('hidden');
+    this.modalQuests.classList.add('hidden');
     this.modalTrophy.classList.add('hidden');
     this.modalPortal.classList.add('hidden');
     this.modalGuide.classList.add('hidden');
@@ -260,6 +255,19 @@ export class UIManager {
     this.modalShop.classList.remove('hidden');
   }
 
+  openWinchModal(slotId) {
+    this.activeWinchSlotId = slotId;
+    this.closeAllModals();
+    this.cb.onRefreshModals();
+    this.modalWinch.classList.remove('hidden');
+  }
+
+  openQuestsModal() {
+    this.closeAllModals();
+    this.cb.onRefreshModals();
+    this.modalQuests.classList.remove('hidden');
+  }
+
   openTrophyModal() {
     this.closeAllModals();
     this.cb.onRefreshModals();
@@ -277,7 +285,7 @@ export class UIManager {
     div.className = 'pixel-toast';
     div.textContent = text;
     this.elToastStack.appendChild(div);
-    setTimeout(() => div.remove(), 2900);
+    setTimeout(() => div.remove(), 3100);
   }
 
   showLevelUpRibbon(label, highTier = false) {
@@ -298,7 +306,11 @@ export class UIManager {
     this.elCatchStars.style.color = item.rarityColor;
     this.elCatchName.textContent = item.name;
     this.elCatchWeight.textContent = `${item.weightKg} kg`;
-    this.elCatchGold.textContent = `+${item.goldValue}g`;
+    this.elCatchGold.textContent =
+      item.artifactRole === 'key' ? '+1 KEY' :
+      item.artifactRole === 'chest' ? 'LOCKED CHEST' :
+      item.artifactRole === 'map' ? 'TREASURE MAP!' :
+      `+${item.goldValue}g`;
 
     this.elCatchCard.classList.toggle('high-rarity', item.rarityIndex >= 5);
     this.elCatchBanner.classList.remove('hidden');
@@ -330,21 +342,27 @@ export class UIManager {
     return '';
   }
 
+  updateClockHUD(clockStr, weatherLabel) {
+    this.elClock.textContent = clockStr;
+    this.elWeather.textContent = weatherLabel;
+  }
+
   refreshHUD(state, autoSystem) {
     if (!this.catalog?.loaded) return;
     const s2 = this.catalog.sheet2;
     const s3 = this.catalog.sheet3;
 
     this.elGold.textContent = state.gold.toLocaleString();
-    // Switch HUD coin sprite between 1, 5, and 10 gold coins as wealth grows!
     const coinSpr = state.gold >= 500 ? s3.ui.coin10 : state.gold >= 150 ? s3.ui.coin5 : s3.ui.coin1;
     if (coinSpr) this.elCoinIcon.src = coinSpr.dataUrl;
+
+    this.elKeysCount.textContent = `${state.keys || 0}`;
+    this.elScrapCount.textContent = `${state.scrap || 0}`;
 
     const biome = BIOMES.find((b) => b.id === state.currentBiomeId) || BIOMES[0];
     this.elBiomeName.textContent = biome.name;
     this.elBiomeDot.style.background = biome.swatch;
 
-    // Sheet 3 Hearts Row (Full / Half / Empty)
     const totalLevels =
       state.upgrades.reelStrength +
       state.upgrades.castRange +
@@ -366,17 +384,13 @@ export class UIManager {
       this.elHearts.appendChild(img);
     }
 
-    // Active Rod, Bait & Crate Top-Right Cards
     const rodUrl = this.getEquipmentSpriteForTrack('reelStrength', state);
-    if (rodUrl) {
-      this.elRodIcon.src = rodUrl;
-    }
+    if (rodUrl) this.elRodIcon.src = rodUrl;
 
     const baitObj = BAIT_TYPES.find((b) => b.id === state.selectedBaitId) || BAIT_TYPES[0];
     const baitSpr = s3.upgrades.baits[Math.min(s3.upgrades.baits.length - 1, baitObj.index)];
-    if (baitSpr) {
-      this.elBaitIcon.src = baitSpr.dataUrl;
-    }
+    if (baitSpr) this.elBaitIcon.src = baitSpr.dataUrl;
+
     const shortBaitLabels = {
       worm: 'Worm', grub: 'Grub', firefly: 'Glow',
       feather1: 'Fly', feather2: 'Plume', spoon: 'Spoon', lure: 'Crank',
@@ -394,9 +408,10 @@ export class UIManager {
   renderShopAndModals(state) {
     if (!this.catalog?.loaded) return;
     const upgSprites = this.catalog.sheet3.upgrades;
+    const s2 = this.catalog.sheet2;
     const pool = this.catalog.lootCatalog;
 
-    // 0. Bait Selector Popover (7 Sliced Sheet 3 Baits & Lures!)
+    // 0. Bait Selector Popover
     this.baitPopoverList.innerHTML = '';
     BAIT_TYPES.forEach((b) => {
       const unlocked = state.upgrades.baitPotency >= b.unlockLvl;
@@ -422,7 +437,7 @@ export class UIManager {
       this.baitPopoverList.appendChild(btn);
     });
 
-    // 1. Equipped Tackle Bar (Rods, Reels, Hooks, Lines from Sheet 3 Band 3!)
+    // 1. Equipped Tackle Bar
     const showcase = document.getElementById('equipment-showcase');
     const rIdx = Math.min(upgSprites.rods.length - 1, Math.floor((state.upgrades.reelStrength - 1) / 3));
     const reelIdx = Math.min(upgSprites.reels.length - 1, Math.floor((state.upgrades.reelStrength - 1) / 3));
@@ -449,9 +464,7 @@ export class UIManager {
       card.className = 'upgrade-card';
       card.innerHTML = `
         <div class="upgrade-card-top">
-          <div class="upgrade-icon-box">
-            <img src="${iconUrl}" alt="" />
-          </div>
+          <div class="upgrade-icon-box"><img src="${iconUrl}" alt="" /></div>
           <div class="upgrade-info">
             <h3>${track.name}</h3>
             <p>${track.description}</p>
@@ -470,21 +483,23 @@ export class UIManager {
       upgList.appendChild(card);
     });
 
-    // 3. Haul & Scrap Market Tab
+    // 3. Fish & Junk Market Tab
     document.getElementById('shop-fish-count').textContent = `${state.inventory.length}`;
     const totalGold = state.inventory.reduce((sum, f) => sum + f.goldValue, 0);
+    const junkItems = state.inventory.filter((f) => f.category === 'junk');
     document.getElementById('basket-total-gold').textContent = `${totalGold.toLocaleString()}g`;
     document.getElementById('btn-sell-all').disabled = state.inventory.length === 0;
+    document.getElementById('btn-salvage-junk').disabled = junkItems.length === 0;
 
     const invList = document.getElementById('inventory-fish-list');
     invList.innerHTML = '';
     if (state.inventory.length === 0) {
-      invList.innerHTML = `<div class="empty-state-box">Your basket is empty. Cast off the pier or empty the Dock Autocatch Crate!</div>`;
+      invList.innerHTML = `<div class="empty-state-box">Your basket is empty. Cast off the pier, sail your rowboat, or empty the Dock Crate!</div>`;
     } else {
       state.inventory.slice().reverse().forEach((item) => {
         const catalogEntry = pool.find((p) => p.id === item.itemId) || pool[0];
         const sprUrl = item.sprite?.dataUrl || catalogEntry?.sprite?.dataUrl || '';
-        const actionVerb = item.category === 'junk' ? 'Recycle' : 'Sell';
+        const isJunk = item.category === 'junk';
         const row = document.createElement('div');
         row.className = 'fish-inv-row';
         row.innerHTML = `
@@ -492,17 +507,80 @@ export class UIManager {
             <img src="${sprUrl}" alt="" />
             <div>
               <div class="fish-inv-title">[${item.sizeShort}] ${item.name}</div>
-              <div class="fish-inv-sub">${item.rarityName} • ${item.weightKg} kg</div>
+              <div class="fish-inv-sub">${item.rarityName} • ${item.weightKg} kg ${isJunk ? `• ${item.scrapYield || 2} Scrap` : ''}</div>
             </div>
           </div>
-          <button class="wood-action-btn accent">${actionVerb} +${item.goldValue}g</button>
+          <button class="wood-action-btn accent">Sell +${item.goldValue}g</button>
         `;
         row.querySelector('button').addEventListener('click', () => this.cb.onSellOne(item.uid));
         invList.appendChild(row);
       });
     }
 
-    // 4. Bestiary & Relics Codex Tab (All Sliced Sheet 1 Items!)
+    // 4. Chests & Workbench Tab (Sheet 1 Locked Chests + Keys + Scrap Workbench!)
+    const chests = state.lockedChests || [];
+    document.getElementById('shop-chest-count').textContent = `${chests.length}`;
+    document.getElementById('workbench-resources-bar').innerHTML = `
+      <span>Chest Keys: <strong>${state.keys || 0}</strong></span>
+      <span>Scrap Parts: <strong>${state.scrap || 0}</strong></span>
+      <span>Winch Gear Kits: <strong>${state.winchTokens || 0}</strong></span>
+      <span>Junk in Basket: <strong>${junkItems.length}</strong></span>
+    `;
+
+    const chestList = document.getElementById('chest-vault-list');
+    chestList.innerHTML = '';
+    if (chests.length === 0) {
+      chestList.innerHTML = `<div class="empty-state-box">No locked chests right now. Fish in deep shelves, Treasure Whirlpools, or deploy a Crimson Relic Drone!</div>`;
+    } else {
+      chests.forEach((ch) => {
+        const entry = pool.find((p) => p.id === ch.itemId) || pool[pool.length - 1];
+        const canOpen = (state.keys || 0) >= 1;
+        const row = document.createElement('div');
+        row.className = 'fish-inv-row';
+        row.innerHTML = `
+          <div class="fish-inv-left">
+            <img src="${entry ? entry.sprite.dataUrl : ''}" alt="" />
+            <div>
+              <div class="fish-inv-title">${ch.name}</div>
+              <div class="fish-inv-sub">Contains Gold, Scrap &amp; Rare Tackle</div>
+            </div>
+          </div>
+          <button class="wood-action-btn ${canOpen ? 'accent' : ''}" ${!canOpen ? 'disabled' : ''}>
+            ${canOpen ? 'Unlock (1 Key)' : 'Need 1 Key'}
+          </button>
+        `;
+        if (canOpen) {
+          row.querySelector('button').addEventListener('click', () => this.cb.onUnlockChest(ch.uid));
+        }
+        chestList.appendChild(row);
+      });
+    }
+
+    const recipeGrid = document.getElementById('workbench-recipes-list');
+    recipeGrid.innerHTML = '';
+    WORKBENCH_RECIPES.forEach((rec) => {
+      const canCraft = (state.scrap || 0) >= rec.scrapCost;
+      const card = document.createElement('div');
+      card.className = 'upgrade-card';
+      card.innerHTML = `
+        <div class="upgrade-info">
+          <h3>${rec.name}</h3>
+          <p>${rec.desc}</p>
+        </div>
+        <div class="upgrade-card-bottom">
+          <span class="upgrade-lvl-stat">Cost: ${rec.scrapCost} Scrap</span>
+          <button class="wood-action-btn ${canCraft ? 'accent' : ''}" ${!canCraft ? 'disabled' : ''}>
+            Craft
+          </button>
+        </div>
+      `;
+      if (canCraft) {
+        card.querySelector('button').addEventListener('click', () => this.cb.onCraftRecipe(rec.id));
+      }
+      recipeGrid.appendChild(card);
+    });
+
+    // 5. Bestiary Codex Tab
     const caughtCount = Object.keys(state.caughtSpecies).length;
     document.getElementById('shop-codex-count').textContent = `${caughtCount}/${pool.length}`;
     const codexGrid = document.getElementById('codex-species-grid');
@@ -521,7 +599,108 @@ export class UIManager {
       codexGrid.appendChild(card);
     });
 
-    // 5. Trophy & Artifact Museum Board Modal
+    // 6. Individual Pier / Shore Winch Slot Builder & Drone Specialization Modal!
+    const slotDef = WINCH_SLOT_DEFS[this.activeWinchSlotId] || WINCH_SLOT_DEFS[0];
+    const slotState = state.winchSlots[this.activeWinchSlotId] || { built: false, tier: 1, mode: 'speed' };
+    document.getElementById('winch-modal-title').textContent = slotDef.name;
+    const winchBody = document.getElementById('winch-modal-body');
+
+    if (!slotState.built) {
+      const hasToken = (state.winchTokens || 0) > 0;
+      const canBuild = hasToken || state.gold >= slotDef.buildCost;
+      winchBody.innerHTML = `
+        <div style="display:flex;align-items:center;gap:14px;padding:12px;background:var(--parchment-card);border:2px solid var(--wood-border)">
+          <img src="${s2.autoFisher.winchRigs[0].dataUrl}" style="width:52px;height:52px;object-fit:contain" alt="" />
+          <div style="flex:1">
+            <h3 style="font-size:12px;margin-bottom:4px">Construct Autonomous Winch</h3>
+            <p style="font-size:10px;color:#593826;line-height:1.4">
+              Anchors a mechanical winch &amp; hovering drone at <strong>${slotDef.name}</strong>, depositing idle catches into the Dock Crate.
+            </p>
+          </div>
+          <button id="btn-build-winch-now" class="wood-action-btn ${canBuild ? 'accent' : ''}" ${!canBuild ? 'disabled' : ''}>
+            ${hasToken ? 'Build (Use 1 Gear Kit)' : `Build (${slotDef.buildCost}g)`}
+          </button>
+        </div>
+      `;
+      if (canBuild) {
+        document.getElementById('btn-build-winch-now').addEventListener('click', () => {
+          this.cb.onBuildWinchSlot(this.activeWinchSlotId);
+        });
+      }
+    } else {
+      const tier = slotState.tier || 1;
+      const isMaxTier = tier >= 3;
+      const upgCost = tier === 1 ? 85 : 190;
+      const hasToken = (state.winchTokens || 0) > 0;
+      const canUpg = !isMaxTier && (hasToken || state.gold >= upgCost);
+      const rigSpr = s2.autoFisher.winchRigs[Math.min(2, tier - 1)];
+
+      winchBody.innerHTML = `
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;background:var(--parchment-card);border:2px solid var(--wood-border);margin-bottom:12px">
+          <div style="display:flex;align-items:center;gap:12px">
+            <img src="${rigSpr.dataUrl}" style="width:48px;height:48px;object-fit:contain" alt="" />
+            <div>
+              <div style="font-size:12px;font-weight:700">Winch Mechanism — Tier ${tier}/3</div>
+              <div style="font-size:10px;color:#593826">Each tier boosts cast speed &amp; deeper shelf reach</div>
+            </div>
+          </div>
+          <button id="btn-upg-winch-tier" class="wood-action-btn ${canUpg ? 'accent' : ''}" ${!canUpg ? 'disabled' : ''}>
+            ${isMaxTier ? 'MAX TIER' : hasToken ? 'Upgrade (1 Gear Kit)' : `Upgrade (${upgCost}g)`}
+          </button>
+        </div>
+        <div style="font-size:11px;font-weight:700;margin-bottom:4px">Select Hovering Drone Specialization:</div>
+        <div class="drone-modes-row" id="winch-drone-modes"></div>
+      `;
+      if (canUpg) {
+        document.getElementById('btn-upg-winch-tier').addEventListener('click', () => {
+          this.cb.onUpgradeWinchSlot(this.activeWinchSlotId);
+        });
+      }
+      const modesWrap = document.getElementById('winch-drone-modes');
+      DRONE_MODES.forEach((dm) => {
+        const dSpr = s2.autoFisher.drones[Math.min(s2.autoFisher.drones.length - 1, dm.droneSpriteIdx)];
+        const b = document.createElement('button');
+        b.className = `drone-mode-btn ${slotState.mode === dm.id ? 'active' : ''}`;
+        b.innerHTML = `
+          <img src="${dSpr ? dSpr.dataUrl : ''}" alt="" />
+          <strong>${dm.name}</strong>
+          <span style="color:#593826;line-height:1.3">${dm.desc}</span>
+        `;
+        b.addEventListener('click', () => this.cb.onSetWinchMode(this.activeWinchSlotId, dm.id));
+        modesWrap.appendChild(b);
+      });
+    }
+
+    // 7. Village Quest Board Modal!
+    const qStack = document.getElementById('quest-cards-stack');
+    qStack.innerHTML = '';
+    (state.activeQuests || []).forEach((q) => {
+      const done = q.progress >= q.target;
+      const rewardParts = [`+${q.rewardGold}g`];
+      if (q.rewardScrap > 0) rewardParts.push(`+${q.rewardScrap} Scrap`);
+      if (q.rewardKeys > 0) rewardParts.push(`+${q.rewardKeys} Key`);
+
+      const div = document.createElement('div');
+      div.className = 'quest-card';
+      div.innerHTML = `
+        <div>
+          <div style="font-size:12px;font-weight:700;margin-bottom:3px">${q.title}</div>
+          <div style="font-size:10px;color:#593826;margin-bottom:4px">${q.desc}</div>
+          <div style="font-size:10px;color:#1f6e46;font-weight:700">
+            Progress: ${Math.min(q.progress, q.target)}/${q.target} • Reward: ${rewardParts.join(' • ')}
+          </div>
+        </div>
+        <button class="wood-action-btn ${done ? 'accent' : ''}" ${!done ? 'disabled' : ''}>
+          ${done ? 'Claim Reward' : 'In Progress'}
+        </button>
+      `;
+      if (done) {
+        div.querySelector('button').addEventListener('click', () => this.cb.onClaimQuest(q.id));
+      }
+      qStack.appendChild(div);
+    });
+
+    // 8. Trophy Board & Rift Portal Modals
     const buffs = this.cb.getTrophyBuffs();
     document.getElementById('trophy-active-buffs').innerHTML = `
       <span>Museum Buffs:</span>
@@ -551,7 +730,6 @@ export class UIManager {
       plaqueGrid.appendChild(div);
     });
 
-    // 6. Rift Portal Modal
     const portalGrid = document.getElementById('portal-biomes-grid');
     portalGrid.innerHTML = '';
     BIOMES.forEach((b) => {
@@ -595,7 +773,7 @@ export class UIManager {
     };
   }
 
-  updateDynamicOverlays(dt, camera, player, nearestLandmark, state) {
+  updateDynamicOverlays(dt, camera, player, nearestInteract, state) {
     if (this.catchBannerTimer > 0) {
       this.catchBannerTimer -= dt;
       if (this.catchBannerTimer <= 0) this.elCatchBanner.classList.add('hidden');
@@ -607,12 +785,12 @@ export class UIManager {
 
     const s3ui = this.catalog?.sheet3?.ui;
 
-    // 1. Sheet 3 Spacebar/E Interaction Prompt Badge + Hand Cursor
-    if (nearestLandmark && !this.isAnyModalOpen() && (player.state === FISHING_STATES.IDLE || player.state === FISHING_STATES.WALKING)) {
+    // 1. Contextual Walk-Up / Rowboat [Spacebar/E] Prompt Badge
+    if (nearestInteract && !this.isAnyModalOpen() && (player.state === FISHING_STATES.IDLE || player.state === FISHING_STATES.WALKING)) {
       const { sx, sy } = this.projectToScreen(player.x, player.y + 2.15, player.z, camera);
       this.elPrompt.style.left = `${sx}px`;
       this.elPrompt.style.top = `${sy}px`;
-      this.elPromptLabel.textContent = nearestLandmark.label;
+      this.elPromptLabel.textContent = nearestInteract.label;
       this.elPrompt.classList.remove('hidden');
     } else {
       this.elPrompt.classList.add('hidden');
@@ -626,8 +804,10 @@ export class UIManager {
       this.elCastFill.style.width = `${Math.round(player.castPower * 100)}%`;
 
       const maxDist = player.getMaxCastDistance(state.upgrades, this.cb.getTrophyBuffs());
-      const estX = player.x + 2.4 + (maxDist - 2.4) * player.castPower;
-      const zone = player.lake.getDepthZone(estX, player.z);
+      const dist = (player.inBoat ? 1.8 : 2.4) + (maxDist - 2.4) * player.castPower;
+      const estX = player.x + player.castDirX * dist;
+      const estZ = player.z + player.castDirZ * dist;
+      const zone = player.lake.getDepthZone(estX, estZ);
       const zoneNames = ['Shallows', 'Mid Waters', 'Deep Shelf', 'Abyssal Trench'];
       const zoneCols = ['#52d681', '#4bb3fd', '#ffb627', '#c76dff'];
       this.elCastZone.textContent = zoneNames[zone];
@@ -637,7 +817,7 @@ export class UIManager {
       this.elCastWrap.classList.add('hidden');
     }
 
-    // 3. Sheet 3 Exclamation (! + HIT!) Bite Popup over Bobber
+    // 3. Bite (! + HIT!) Popup
     if (player.state === FISHING_STATES.NIBBLING && player.nibbleStage === 'BITE_ACTIVE' && s3ui) {
       const { sx, sy } = this.projectToScreen(player.bobber.x, player.bobber.y + 0.55, player.bobber.z, camera);
       this.elBite.style.left = `${sx}px`;
@@ -650,16 +830,19 @@ export class UIManager {
       this.elBite.classList.add('hidden');
     }
 
-    // 4. Sheet 3 Horizontal Tension Bar Minigame Overlay
+    // 4. Horizontal Tension Bar + Two-Phase Boss Thrash Warning!
     if (player.state === FISHING_STATES.FIGHTING && player.pendingCatch && s3ui) {
       this.elMinigame.classList.remove('hidden');
       const item = player.pendingCatch;
       const isBoss = item.rarityIndex >= 6;
-      this.elReelPanel.classList.toggle('boss-fight', isBoss);
+      const thrashing = player.reel.thrashing;
+
+      this.elReelPanel.classList.toggle('boss-fight', isBoss && !thrashing);
+      this.elReelPanel.classList.toggle('thrash-alert', thrashing);
+
       this.elReelRarity.textContent = `${item.rarityName.toUpperCase()} (${item.sizeShort})`;
       this.elReelRarity.style.color = item.rarityColor;
 
-      // Position Green Safe Zone & Swimming Fish Cursor horizontally (0..100%)
       this.elSafeZone.style.left = `${player.reel.barPos * 100}%`;
       this.elSafeZone.style.width = `${player.reel.barWidth * 100}%`;
       this.elFishMarker.style.left = `${player.reel.fishPos * 100}%`;
@@ -668,18 +851,24 @@ export class UIManager {
         player.reel.fishPos >= player.reel.barPos - 0.03 &&
         player.reel.fishPos <= player.reel.barPos + player.reel.barWidth + 0.03;
 
-      this.elSafeZone.classList.toggle('slipping', !inZone);
-      this.elDangerIcon.classList.toggle('active', !inZone || player.reel.progress < 0.25);
+      this.elSafeZone.classList.toggle('slipping', !inZone || thrashing);
+      this.elDangerIcon.classList.toggle('active', thrashing || !inZone || player.reel.progress < 0.25);
 
-      // Show Sheet 3 PULL! badge when inside safe zone, or HOLD! badge when fish is to the right!
-      const needHold = player.reel.fishPos > player.reel.barPos + player.reel.barWidth * 0.5;
-      this.elTensionCue.src = (inZone ? s3ui.badgePull : (needHold ? s3ui.badgeHold : s3ui.alertBlue)).dataUrl;
+      if (thrashing) {
+        this.elTensionCue.src = s3ui.alertRed.dataUrl;
+        this.elReelTopHint.textContent = 'RELEASE SPACE!';
+        this.elReelStatus.textContent = 'FISH THRASHING — Release line to absorb strain!';
+      } else {
+        const needHold = player.reel.fishPos > player.reel.barPos + player.reel.barWidth * 0.5;
+        this.elTensionCue.src = (inZone ? s3ui.badgePull : (needHold ? s3ui.badgeHold : s3ui.alertBlue)).dataUrl;
+        this.elReelTopHint.textContent = 'Hold SPACE / LMB';
+        this.elReelStatus.textContent = inZone ? 'Reeling in steadily!' : 'Keep fish cursor inside green zone!';
+      }
 
       this.elProgressFill.style.height = `${Math.round(player.reel.progress * 100)}%`;
-      this.elProgressFill.style.background = inZone ? '#58d87e' : '#e36444';
-      this.elReelStatus.textContent = inZone ? 'Reeling in steadily!' : 'Keep fish cursor inside green zone!';
+      this.elProgressFill.style.background = thrashing ? '#ff5252' : (inZone ? '#58d87e' : '#e36444');
 
-      if (inZone) {
+      if (inZone && !thrashing) {
         this.crankAngle = (this.crankAngle + dt * 520) % 360;
         this.elReelCrank.style.transform = `rotate(${Math.round(this.crankAngle / 30) * 30}deg)`;
       }

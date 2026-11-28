@@ -1,6 +1,13 @@
 import * as THREE from 'three';
-import { UPGRADE_TRACKS, getUpgradeCost } from '../data/gameData.js';
+import { DRONE_MODES } from '../data/gameData.js';
 import { getShoreX } from '../world/WorldBuilder.js';
+
+export const WINCH_SLOT_DEFS = [
+  { id: 0, name: 'North Pier Winch',  fixedX: 3.25, z: -2.05, standX: 3.15, standZ: -1.15, reachX: 5.55, buildCost: 0 },
+  { id: 1, name: 'South Pier Winch',  fixedX: 3.25, z:  3.55, standX: 3.15, standZ:  2.35, reachX: 5.55, buildCost: 65 },
+  { id: 2, name: 'North Cove Shore',  fixedX: null, z: -4.25, standX: 2.10, standZ: -3.55, reachOffset: 2.35, buildCost: 130 },
+  { id: 3, name: 'South Reed Bank',   fixedX: null, z:  5.45, standX: 1.55, standZ:  5.10, reachOffset: 2.35, buildCost: 220 },
+];
 
 export class AutoFisherSystem {
   constructor(scene, catalog, lake, particles, sfx) {
@@ -13,14 +20,6 @@ export class AutoFisherSystem {
     this.group = new THREE.Group();
     this.scene.add(this.group);
 
-    // 4 Pier & Shore Winch Slots (2 on North/South Pier Catwalk Wings + 2 along Upper/Lower Coves)
-    this.slotDefs = [
-      { id: 0, fixedX: 3.25, z: -2.05, reachX: 5.55, minLvl: 1 },
-      { id: 1, fixedX: 3.25, z:  3.55, reachX: 5.55, minLvl: 1 },
-      { id: 2, fixedX: null, z: -4.45, reachOffset: 2.35, minLvl: 3 },
-      { id: 3, fixedX: null, z:  5.75, reachOffset: 2.35, minLvl: 6 },
-    ];
-
     this.rigs = [];
     this.crateItems = [];
     this.onAutoCatchStored = null;
@@ -31,26 +30,12 @@ export class AutoFisherSystem {
     this.buildRigs();
   }
 
-  getActiveRigCount(autoLevel = 1) {
-    if (autoLevel >= 6) return 4;
-    if (autoLevel >= 3) return 3;
-    return 2;
-  }
-
-  getRigTierIndex(autoLevel = 1) {
-    if (autoLevel >= 7) return 2; // Tier 3 Heavy Iron Winch + Red Drone
-    if (autoLevel >= 4) return 1; // Tier 2 Reinforced Winch + Blue Drone
-    return 0;                     // Tier 1 Wooden Winch + Bronze Drone
-  }
-
   getCrateCapacity(autoLevel = 1) {
     return 15 + (autoLevel - 1) * 8;
   }
 
-  getCycleSeconds(autoLevel = 1, trophyBuffs = {}) {
-    const base = Math.max(2.6, 7.6 - (autoLevel - 1) * 0.54);
-    const speedBonus = 1 + (trophyBuffs.autoSpeed || 0);
-    return base / speedBonus;
+  getSlotUpgradeCost(currentTier) {
+    return currentTier === 1 ? 85 : 190;
   }
 
   buildRigs() {
@@ -60,6 +45,7 @@ export class AutoFisherSystem {
     this.rigs = [];
 
     const af = this.catalog?.sheet2?.autoFisher;
+    const stakeSpr = this.catalog?.custom?.buildStake;
     const overlays = this.catalog?.sheet3?.upgrades?.autoOverlays || [];
     if (!af) return;
 
@@ -67,16 +53,30 @@ export class AutoFisherSystem {
     const buoySpr = af.buoys[0] || af.smallBobbers[0];
     const droneSpr = af.drones[0] || buoySpr;
 
-    this.slotDefs.forEach((def, idx) => {
+    WINCH_SLOT_DEFS.forEach((def, idx) => {
       const shoreX = getShoreX(def.z);
-      const rigX = def.fixedX !== null ? def.fixedX : shoreX - 0.15;
+      const rigX = def.fixedX !== null ? def.fixedX : shoreX - 0.18;
       const rigY = 0.30;
       const rigZ = def.z;
       const bobX = def.reachX !== undefined ? def.reachX : shoreX + def.reachOffset;
       const bobZ = def.z + 0.1;
 
-      // 1. Pier Winch Rig Billboard (Layer 4)
-      const rigMat = new THREE.SpriteMaterial({ map: winchSpr.texture, transparent: true });
+      // 0. Wooden Build-Site Stake when unbuilt!
+      const stakeMat = new THREE.SpriteMaterial({
+        map: stakeSpr ? stakeSpr.texture : winchSpr.texture,
+        transparent: true,
+        depthTest: false,
+        depthWrite: false,
+      });
+      const stakeSprite = new THREE.Sprite(stakeMat);
+      stakeSprite.center.set(0.5, 0.04);
+      stakeSprite.scale.set(1.05, 1.15, 1);
+      stakeSprite.position.set(rigX, rigY, rigZ);
+      stakeSprite.renderOrder = 100 + Math.round((rigZ + 20) * 10);
+      this.group.add(stakeSprite);
+
+      // 1. Pier Winch Rig Billboard
+      const rigMat = new THREE.SpriteMaterial({ map: winchSpr.texture, transparent: true, depthTest: false, depthWrite: false });
       const rigSprite = new THREE.Sprite(rigMat);
       rigSprite.center.set(0.5, 0.04);
       const rigAspect = winchSpr.width / Math.max(1, winchSpr.height);
@@ -85,7 +85,7 @@ export class AutoFisherSystem {
       rigSprite.renderOrder = 100 + Math.round((rigZ + 20) * 10);
       this.group.add(rigSprite);
 
-      // 2. Floating Water Buoy Bobber (Sheet 2)
+      // 2. Floating Water Buoy Bobber
       const buoyMat = new THREE.SpriteMaterial({ map: buoySpr.texture, transparent: true });
       const buoySprite = new THREE.Sprite(buoyMat);
       buoySprite.scale.set(0.68, 0.74, 1);
@@ -93,7 +93,7 @@ export class AutoFisherSystem {
       buoySprite.renderOrder = 100 + Math.round((bobZ + 20) * 10);
       this.group.add(buoySprite);
 
-      // 3. Hovering Mechanical Fishing Drone above Water (Sheet 2 bronze/blue/red drones!)
+      // 3. Specialized Hovering Drone (Bronze Speed / Blue Deep / Red Treasure!)
       const droneMat = new THREE.SpriteMaterial({ map: droneSpr.texture, transparent: true });
       const droneSprite = new THREE.Sprite(droneMat);
       const dAspect = droneSpr.width / Math.max(1, droneSpr.height);
@@ -102,7 +102,7 @@ export class AutoFisherSystem {
       droneSprite.renderOrder = 100 + Math.round((bobZ + 20) * 10) + 2;
       this.group.add(droneSprite);
 
-      // 4. Curved 3D Line from Winch Rig to Buoy
+      // 4. Curved 3D Fishing Line
       const segs = 12;
       const pts = new Float32Array(segs * 3);
       const lineGeo = new THREE.BufferGeometry();
@@ -113,19 +113,19 @@ export class AutoFisherSystem {
       line.renderOrder = 300;
       this.group.add(line);
 
-      // 5. Floating Status Icon above Winch Rig (Layer 5: y = 1.55 — Sheet 3 Zzz / Box / Green Upgrade Arrow!)
+      // 5. Floating Status Icon
       const statusMat = new THREE.SpriteMaterial({
         map: overlays[0] ? overlays[0].texture : winchSpr.texture,
         transparent: true,
         depthWrite: false,
       });
       const statusSprite = new THREE.Sprite(statusMat);
-      statusSprite.scale.set(0.62, 0.62, 1);
+      statusSprite.scale.set(0.58, 0.58, 1);
       statusSprite.position.set(rigX, 1.95, rigZ);
       statusSprite.renderOrder = 410;
       this.group.add(statusSprite);
 
-      // 6. Flying Caught Sprite from Sheet 1 when hauling in an autonomous catch
+      // 6. Flying Caught Sprite
       const haulMat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false });
       const haulSprite = new THREE.Sprite(haulMat);
       haulSprite.scale.set(0.78, 0.58, 1);
@@ -140,6 +140,7 @@ export class AutoFisherSystem {
         rigZ,
         bobX,
         bobZ,
+        stakeSprite,
         rigSprite,
         rigMat,
         buoySprite,
@@ -152,9 +153,10 @@ export class AutoFisherSystem {
         lineGeo,
         haulSprite,
         haulMat,
-        timer: 2.1 + idx * 1.9,
+        timer: 2.2 + idx * 1.8,
         pullAnimT: -1,
         appliedTier: -1,
+        appliedMode: '',
       });
     });
   }
@@ -162,10 +164,25 @@ export class AutoFisherSystem {
   refreshShorePositions() {
     for (const r of this.rigs) {
       const shoreX = getShoreX(r.def.z);
-      r.rigX = r.def.fixedX !== null ? r.def.fixedX : shoreX - 0.15;
+      r.rigX = r.def.fixedX !== null ? r.def.fixedX : shoreX - 0.18;
       r.bobX = r.def.reachX !== undefined ? r.def.reachX : shoreX + r.def.reachOffset;
+      r.stakeSprite.position.set(r.rigX, r.rigY, r.rigZ);
       r.rigSprite.position.set(r.rigX, r.rigY, r.rigZ);
+      r.statusSprite.position.set(r.rigX, 1.95, r.rigZ);
     }
+  }
+
+  getNearestWinchSlot(px, pz) {
+    let best = null;
+    let bestDist = Infinity;
+    for (const r of this.rigs) {
+      const d = Math.hypot(px - r.rigX, pz - r.rigZ);
+      if (d <= 2.15 && d < bestDist) {
+        bestDist = d;
+        best = r.def;
+      }
+    }
+    return best;
   }
 
   updateRigLine(rig, buoyY) {
@@ -188,67 +205,71 @@ export class AutoFisherSystem {
     const overlays = this.catalog?.sheet3?.upgrades?.autoOverlays || [];
     if (!af) return;
 
-    const { upgrades, selectedBaitId, trophyBuffs, gold } = gameContext;
+    const { upgrades, winchSlots, selectedBaitId, trophyBuffs, envState } = gameContext;
     const autoLvl = upgrades.autoEfficiency || 1;
-    const activeCount = this.getActiveRigCount(autoLvl);
-    const tierIdx = this.getRigTierIndex(autoLvl);
     const maxCap = this.getCrateCapacity(autoLvl);
-    const cycleSec = this.getCycleSeconds(autoLvl, trophyBuffs);
-
-    const autoTrack = UPGRADE_TRACKS.find((t) => t.id === 'autoEfficiency');
-    const canUpgradeAuto = autoLvl < autoTrack.maxLevel && gold >= getUpgradeCost(autoTrack, autoLvl);
     const crateFull = this.crateItems.length >= maxCap;
+    const globalDroneSpeed = (1 + (autoLvl - 1) * 0.10) * (1 + (trophyBuffs.autoSpeed || 0));
 
-    // Sheet 3 Band 3 Auto-Fisher Status Overlay sprites:
-    // [0]=Supply Box, [1]=Gear, [2]=Green Upgrade Arrow, [3]=Zzz Orange, [4]=Zzz Blue
     const sprBox = overlays[0];
     const sprGear = overlays[1] || overlays[0];
     const sprArrow = overlays[2] || overlays[0];
     const sprZzz = overlays[3] || overlays[4] || overlays[0];
 
     this.rigs.forEach((rig, idx) => {
-      const unlocked = idx < activeCount;
-      rig.rigSprite.visible = unlocked;
-      rig.buoySprite.visible = unlocked;
-      rig.droneSprite.visible = unlocked;
-      rig.line.visible = unlocked;
-      rig.statusSprite.visible = unlocked;
-      if (!unlocked) {
+      const slotState = winchSlots[idx] || { built: idx === 0, tier: 1, mode: 'speed' };
+      const built = Boolean(slotState.built);
+
+      rig.stakeSprite.visible = !built;
+      rig.rigSprite.visible = built;
+      rig.buoySprite.visible = built;
+      rig.droneSprite.visible = built;
+      rig.line.visible = built;
+
+      if (!built) {
         rig.haulSprite.visible = false;
+        // Float subtle green build arrow above unbuilt stakes!
+        if (sprArrow) {
+          rig.statusSprite.visible = true;
+          if (rig.statusMat.map !== sprArrow.texture) {
+            rig.statusMat.map = sprArrow.texture;
+            rig.statusMat.needsUpdate = true;
+          }
+          rig.statusSprite.position.set(rig.rigX, 1.48 + Math.sin(elapsedTime * 3.2 + idx) * 0.08, rig.rigZ);
+        } else {
+          rig.statusSprite.visible = false;
+        }
         return;
       }
 
-      // Sync Winch Rig, Buoy & Hovering Drone sprites to current upgrade tier!
-      if (rig.appliedTier !== tierIdx) {
+      rig.statusSprite.visible = true;
+      const tierIdx = Math.max(0, Math.min(2, (slotState.tier || 1) - 1));
+      const modeObj = DRONE_MODES.find((m) => m.id === slotState.mode) || DRONE_MODES[0];
+
+      if (rig.appliedTier !== tierIdx || rig.appliedMode !== modeObj.id) {
         rig.appliedTier = tierIdx;
+        rig.appliedMode = modeObj.id;
         const wSpr = af.winchRigs[Math.min(af.winchRigs.length - 1, tierIdx)];
         const bSpr = af.buoys[Math.min(af.buoys.length - 1, tierIdx)];
-        const dSpr = af.drones[Math.min(af.drones.length - 1, tierIdx)];
+        const dSpr = af.drones[Math.min(af.drones.length - 1, modeObj.droneSpriteIdx)];
         if (wSpr) { rig.rigMat.map = wSpr.texture; rig.rigMat.needsUpdate = true; }
         if (bSpr) { rig.buoyMat.map = bSpr.texture; rig.buoyMat.needsUpdate = true; }
         if (dSpr) { rig.droneMat.map = dSpr.texture; rig.droneMat.needsUpdate = true; }
       }
 
-      // Bobbing Buoy & Hovering Drone Motion
       const buoyY = 0.22 + Math.sin(elapsedTime * 3.5 + idx * 1.6) * 0.04;
       const droneY = 1.12 + Math.sin(elapsedTime * 4.8 + idx * 2.1) * 0.09;
       rig.buoySprite.position.set(rig.bobX, buoyY, rig.bobZ);
       rig.droneSprite.position.set(rig.bobX, droneY, rig.bobZ - 0.02);
       this.updateRigLine(rig, buoyY + 0.08);
 
-      // Update Floating Layer 5 Status Overlay (`Zzz` if crate full, `Green Arrow` if upgradeable, `Box` if crate has fish, `Gear` otherwise)
-      let desiredOverlay = sprGear;
-      if (crateFull) desiredOverlay = sprZzz;
-      else if (canUpgradeAuto && idx === 0) desiredOverlay = sprArrow;
-      else if (this.crateItems.length > 0 && idx === 1) desiredOverlay = sprBox;
-
+      const desiredOverlay = crateFull ? sprZzz : (this.crateItems.length > 0 && idx === 0 ? sprBox : sprGear);
       if (desiredOverlay && rig.statusMat.map !== desiredOverlay.texture) {
         rig.statusMat.map = desiredOverlay.texture;
         rig.statusMat.needsUpdate = true;
       }
-      rig.statusSprite.position.y = 2.0 + Math.sin(elapsedTime * 3.0 + idx) * 0.08;
+      rig.statusSprite.position.set(rig.rigX, 2.0 + Math.sin(elapsedTime * 3.0 + idx) * 0.08, rig.rigZ);
 
-      // Autonomous Pull Haul Animation
       if (rig.pullAnimT >= 0) {
         rig.pullAnimT += dt * 2.1;
         if (rig.pullAnimT >= 1) {
@@ -264,18 +285,24 @@ export class AutoFisherSystem {
         }
       }
 
-      // Autonomous Catch Cycle
       if (!crateFull) {
+        const tierSpeedMult = 1 + tierIdx * 0.28;
+        const modeSpeedMult = modeObj.id === 'speed' ? 1.35 : 0.95;
+        const cycleSec = 7.4 / (globalDroneSpeed * tierSpeedMult * modeSpeedMult);
+
         rig.timer -= dt;
         if (rig.timer <= 0) {
           rig.timer = cycleSec * (0.88 + Math.random() * 0.24);
-          const depthZone = autoLvl >= 7 ? 1 : 0;
+          const depthZone = modeObj.id === 'deep' ? 2 : tierIdx >= 1 ? 1 : 0;
           const caught = this.lake.rollCatch({
             depthZone,
             upgrades,
             selectedBaitId,
             trophyBuffs,
             isAutoFisher: true,
+            droneMode: modeObj.id,
+            isNight: envState?.phaseName === 'night',
+            isRaining: Boolean(envState?.isRaining),
           });
           if (caught) {
             this.crateItems.push(caught);
