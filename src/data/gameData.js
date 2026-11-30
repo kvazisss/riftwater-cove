@@ -20,10 +20,10 @@ export const RARITY_TIERS = [
 ];
 
 export const FISH_SIZES = [
-  { id: 'tiny',   label: 'Tiny',   short: 'TINY',  chance: 0.22, weightMin: 0.45, weightMax: 0.78, valueMult: 0.75, fightAdd: -0.05 },
+  { id: 'tiny',   label: 'Tiny',   short: 'TINY',  chance: 0.22, weightMin: 0.45, weightMax: 0.78, valueMult: 0.78, fightAdd: -0.05 },
   { id: 'medium', label: 'Medium', short: 'MED',   chance: 0.50, weightMin: 0.85, weightMax: 1.35, valueMult: 1.0,  fightAdd: 0.0 },
-  { id: 'giant',  label: 'Giant',  short: 'GIANT', chance: 0.21, weightMin: 1.65, weightMax: 2.65, valueMult: 2.1,  fightAdd: 0.10 },
-  { id: 'royal',  label: 'Royal',  short: 'ROYAL', chance: 0.07, weightMin: 2.85, weightMax: 4.40, valueMult: 3.8,  fightAdd: 0.20 },
+  { id: 'giant',  label: 'Giant',  short: 'GIANT', chance: 0.21, weightMin: 1.65, weightMax: 2.65, valueMult: 1.75, fightAdd: 0.10 },
+  { id: 'royal',  label: 'Royal',  short: 'ROYAL', chance: 0.07, weightMin: 2.85, weightMax: 4.40, valueMult: 2.90, fightAdd: 0.20 },
 ];
 
 export const BIOMES = [
@@ -36,11 +36,12 @@ export const BIOMES = [
     unlockSpecies: 0,
     unlockBossRarity: -1,
     unlockHint: 'Starter Haven',
+    goldMult: 1.0,
     tint: '#ffffff',
-    waterShallow: '#42d4c6',
-    waterMid: '#219ab2',
-    waterDeep: '#125680',
-    waterAbyss: '#092b4c',
+    waterShallow: '#4fd1c5',
+    waterMid: '#2d99ad',
+    waterDeep: '#1f7491',
+    waterAbyss: '#165272',
     skyBg: '#123242',
   },
   {
@@ -48,47 +49,84 @@ export const BIOMES = [
     index: 1,
     name: 'Mist Marsh',
     swatch: '#47b872',
-    description: 'Lantern-lit weeping bog where auto-fisher winches, rowboats, and mire eels unlock.',
-    unlockSpecies: 3,
+    description: 'Lantern-lit weeping bog with mossy timber, glowing teal mushrooms, and emerald-jade shallows.',
+    unlockSpecies: 6,
     unlockBossRarity: 3,
-    unlockHint: 'Catch 3 Unique Species (completes Starter Tutorial)',
-    tint: '#b8f2d0',
-    waterShallow: '#389e7d',
-    waterMid: '#21705d',
-    waterDeep: '#134742',
-    waterAbyss: '#092626',
+    unlockHint: 'Catch 6 Unique Species',
+    goldMult: 1.25,
+    tint: '#c8f0d4',
+    waterShallow: '#39b385',
+    waterMid: '#21785e',
+    waterDeep: '#134d42',
+    waterAbyss: '#0a2b29',
     skyBg: '#102422',
   },
   {
-    id: 'chasm',
+    id: 'fjord',
     index: 2,
+    name: 'Frostbite Fjord',
+    swatch: '#7cd4ff',
+    description: 'Snow-blanketed Nordic cove with frosted pines, drifting ice floes, and glacial cobalt waters.',
+    unlockSpecies: 16,
+    unlockBossRarity: 4,
+    unlockHint: 'Log 16 Unique Catches (or 1 Epic+ fish)',
+    goldMult: 1.55,
+    tint: '#e2f4ff',
+    waterShallow: '#68c8f5',
+    waterMid: '#2e7ab8',
+    waterDeep: '#1b4f85',
+    waterAbyss: '#0e2d54',
+    skyBg: '#102238',
+  },
+  {
+    id: 'atoll',
+    index: 3,
+    name: 'Coral Atoll',
+    swatch: '#34e8d8',
+    description: 'Golden-sand tropical beach framed by palms and hibiscus beside a vibrant coral reef lagoon.',
+    unlockSpecies: 28,
+    unlockBossRarity: 6,
+    unlockHint: 'Log 28 Unique Catches (or 1 Legendary+ fish)',
+    goldMult: 1.95,
+    tint: '#fff6de',
+    waterShallow: '#4ef2de',
+    waterMid: '#1db0b8',
+    waterDeep: '#146e8c',
+    waterAbyss: '#0c3f5e',
+    skyBg: '#113a4a',
+  },
+  {
+    id: 'chasm',
+    index: 4,
     name: 'Molten Chasm',
     swatch: '#e06b2f',
-    description: 'Scorched basalt terrace beside a geothermal lagoon teeming with crimson dragon-carp and amber crystals.',
-    unlockSpecies: 14,
+    description: 'Scorched basalt terrace beside a steaming geothermal lagoon glowing with amber crystals and fire braziers.',
+    unlockSpecies: 42,
     unlockBossRarity: 6,
-    unlockHint: 'Log 14 Unique Catches (or 1 Legendary+ specimen)',
-    tint: '#ffb899',
-    waterShallow: '#cf7436',
-    waterMid: '#993d24',
-    waterDeep: '#5e1d1b',
-    waterAbyss: '#300c11',
+    unlockHint: 'Log 42 Unique Catches (or 1 Legendary+ fish)',
+    goldMult: 2.45,
+    tint: '#ffd2b8',
+    waterShallow: '#d97630',
+    waterMid: '#96391e',
+    waterDeep: '#5e1a16',
+    waterAbyss: '#330c0e',
     skyBg: '#210e11',
   },
   {
     id: 'void',
-    index: 3,
+    index: 5,
     name: 'Abyssal Void',
     swatch: '#8c52ff',
-    description: 'Starlit runic sanctuary where spectral relics, fossil leviathans, and 6-eyed sea serpents glide below.',
-    unlockSpecies: 24,
+    description: 'Starlit runic sanctuary beside a cosmic indigo sea where amethyst crystals and astral leviathans gleam.',
+    unlockSpecies: 58,
     unlockBossRarity: 7,
-    unlockHint: 'Log 24 Unique Catches (or 1 Mythic+ specimen)',
-    tint: '#cbb8ff',
-    waterShallow: '#5874d6',
-    waterMid: '#3c3ca3',
-    waterDeep: '#221c69',
-    waterAbyss: '#100b38',
+    unlockHint: 'Log 58 Unique Catches (or 1 Mythic+ fish)',
+    goldMult: 3.10,
+    tint: '#d9caff',
+    waterShallow: '#5878d9',
+    waterMid: '#3a3299',
+    waterDeep: '#201861',
+    waterAbyss: '#0d092e',
     skyBg: '#0c0824',
   },
 ];
@@ -181,6 +219,26 @@ export const SHEET1_BAND5_JUNK_NAMES = [
   ['Tattered Dock Rag', 0.7, 5, 2],
 ];
 
+// 15 Grounded Low-Level Coastal Relics (sliced from public/low_relics_sheet.jpeg -> public/assets/relics/)
+// [spriteKey, name, baseWeight, baseGold, artifactRole: 'key' | 'map' | 'treasure']
+export const LOW_LEVEL_RELICS_LOOT = [
+  ['relic_bronze_coin',     'Tarnished Bronze Coin',    0.15, 28, 'treasure'],
+  ['relic_iron_key',        'Rusted Iron Key',          0.35, 45, 'key'],
+  ['relic_brass_compass',   'Weathered Brass Compass',  0.55, 52, 'treasure'],
+  ['relic_glass_bottle',    'Corked Drift Bottle',      0.70, 58, 'map'],
+  ['relic_amphora_shard',   'Barnacle Amphora Shard',   1.40, 34, 'treasure'],
+  ['relic_sailor_pipe',     'Carved Sailor Pipe',       0.25, 38, 'treasure'],
+  ['relic_brass_button',    'Tarnished Coat Button',    0.10, 22, 'treasure'],
+  ['relic_silver_ring',     'Dull Silver Band',         0.12, 48, 'treasure'],
+  ['relic_boat_cleat',      'Iron Mooring Cleat',       1.85, 36, 'treasure'],
+  ['relic_copper_bell',     'Patina Harbor Bell',       1.15, 55, 'treasure'],
+  ['relic_snail_shell',     'Spiral Sea-Snail Shell',   0.30, 26, 'treasure'],
+  ['relic_seaglass_pebble', 'Frosted Sea-Glass Pebble', 0.20, 30, 'treasure'],
+  ['relic_pocket_watch',    'Cracked Pocket Watch',     0.45, 62, 'treasure'],
+  ['relic_clay_jug',        'Sunken Clay Jug',          2.20, 44, 'treasure'],
+  ['relic_coin_pouch',      'Waterlogged Coin Pouch',   0.90, 50, 'treasure'],
+];
+
 // [name, baseWeight, baseGold, artifactRole: 'key' | 'chest' | 'map' | 'treasure']
 export const SHEET1_ARTIFACTS_NAMES = [
   // Row 6 (10 items)
@@ -257,14 +315,14 @@ export const BIOME_UNIQUE_FISH_LOOT = [
 
 // 16 Cursed Relics & Sunken Artifacts [spriteKey, name, baseWeight, baseGold, rarityId, artifactRole]
 export const CURSED_RELICS_LOOT = [
-  ['rel_rune_compass',     'Runic Mariner Compass',    0.7, 165,  'artifact',  'treasure'],
-  ['rel_ghost_bottle',     'Ghost Galleon in Bottle',  1.2, 220,  'artifact',  'map'],
-  ['rel_emerald_spyglass', 'Kelp-Wrapped Spyglass',    1.1, 185,  'artifact',  'treasure'],
-  ['rel_diving_helmet',    'Abyssal Pearl Helmet',     9.4, 260,  'artifact',  'treasure'],
+  ['rel_rune_compass',     'Runic Mariner Compass',    0.7, 165,  'relic',     'treasure'],
+  ['rel_ghost_bottle',     'Ghost Galleon in Bottle',  1.2, 220,  'relic',     'map'],
+  ['rel_emerald_spyglass', 'Kelp-Wrapped Spyglass',    1.1, 185,  'relic',     'treasure'],
+  ['rel_diving_helmet',    'Abyssal Pearl Helmet',     9.4, 260,  'relic',     'treasure'],
   ['rel_kraken_crown',     'Sapphire Kraken Crown',    2.8, 340,  'legendary', 'treasure'],
-  ['rel_pearl_goblet',     'Emerald Pearl Chalice',    2.2, 290,  'artifact',  'treasure'],
+  ['rel_pearl_goblet',     'Emerald Pearl Chalice',    2.2, 290,  'relic',     'treasure'],
   ['rel_serpent_ring',     'Cursed Serpent Signet',    0.2, 310,  'legendary', 'treasure'],
-  ['rel_jade_idol',        'Carved Sea-Deity Idol',    4.5, 275,  'artifact',  'treasure'],
+  ['rel_jade_idol',        'Carved Sea-Deity Idol',    4.5, 275,  'relic',     'treasure'],
   ['rel_arcane_grimoire',  'Chained Abyssal Grimoire', 3.4, 420,  'mythic',    'treasure'],
   ['rel_caged_prism',      'Gilded Crystal Cage',      1.9, 390,  'relic',     'treasure'],
   ['rel_leviathan_tooth',  'Amber Leviathan Fang',     2.6, 360,  'relic',     'treasure'],
@@ -380,7 +438,7 @@ export const QUEST_TEMPLATES = [
   {
     type: 'cleanup_junk',
     title: 'Cove Shoreline Cleanup',
-    desc: 'Haul out 2 pieces of sunken Junk for recycling.',
+    desc: 'Haul out 2 pieces of sunken Junk from the cove.',
     target: 2,
     rewardGold: 75,
     rewardScrap: 6,
@@ -400,7 +458,7 @@ export const QUEST_TEMPLATES = [
   {
     type: 'artifact_hunt',
     title: 'Antiquarian Request',
-    desc: 'Recover 1 Sunken Artifact, Key, Map, or Chest.',
+    desc: 'Recover 1 Sunken Artifact or Relic from the water.',
     target: 1,
     rewardGold: 185,
     rewardScrap: 5,
@@ -415,8 +473,8 @@ export const UPGRADE_TRACKS = [
     name: 'Rod, Reel & Line Tier',
     equipCategory: 'rod',
     maxLevel: 10,
-    baseCost: 25,
-    costScale: 1.72,
+    baseCost: 40,
+    costScale: 1.82,
     description: 'Widens the green safe-tension zone, absorbs Boss Thrash bursts, and unlocks heavy trench leviathans.',
     statFormat: (lvl) => `Safe Zone +${(lvl - 1) * 9}% • Pull +${(lvl - 1) * 14}%`,
   },
@@ -425,8 +483,8 @@ export const UPGRADE_TRACKS = [
     name: 'Hook & Casting Reach',
     equipCategory: 'hook',
     maxLevel: 10,
-    baseCost: 30,
-    costScale: 1.75,
+    baseCost: 45,
+    costScale: 1.82,
     description: 'Extends cast distance across Mid, Deep, and Abyssal zones (both from shore and aboard your Rowboat!).',
     statFormat: (lvl) => {
       const zone = lvl >= 6 ? 'Abyssal Trench' : lvl >= 4 ? 'Deep Shelf' : lvl >= 2 ? 'Mid Waters' : 'Shallows';
@@ -438,23 +496,23 @@ export const UPGRADE_TRACKS = [
     name: 'Baits & Lures Mastery',
     equipCategory: 'bait',
     maxLevel: 10,
-    baseCost: 35,
-    costScale: 1.80,
+    baseCost: 55,
+    costScale: 1.85,
     description: 'Unlocks rare lures (Firefly, Feathers, Spoons) and shifts spawn chances toward Epic, Chests, Mythic & Relic pools.',
     statFormat: (lvl) => `Rare Luck x${(1 + (lvl - 1) * 0.45).toFixed(2)} • Bite +${(lvl - 1) * 10}%`,
   },
   {
     id: 'autoEfficiency',
-    name: 'Dock Crate & Drone Tech',
+    name: 'Dock Crate & Auto-Rod Tech',
     equipCategory: 'autofisher',
     maxLevel: 10,
-    baseCost: 40,
-    costScale: 1.75,
-    description: 'Expands Dock Autocatch Crate capacity and accelerates all built Pier & Shore Winch drones.',
+    baseCost: 65,
+    costScale: 1.85,
+    description: 'Expands auto-catch storage capacity and accelerates Shore Auto-Rods toward their 1 fish/min cap.',
     statFormat: (lvl) => {
       const cap = 15 + (lvl - 1) * 8;
       const spd = (lvl - 1) * 10;
-      return `Crate Cap: ${cap} • Global Drone Speed +${spd}%`;
+      return `Crate Cap: ${cap} • Auto Speed +${spd}%`;
     },
   },
 ];
@@ -533,6 +591,647 @@ export const TROPHY_PLAQUES = [
     check: (item) => item.rarityId === 'relic',
   },
 ];
+
+export const UNIQUE_RODS = [
+  // Row 1 — Craftable Progression Rods (1-5)
+  {
+    id: 'rod_01_driftwood',
+    tier: 'common',
+    color: '#b8c7d4',
+    source: 'shop',
+    price: 0,
+    recipe: null,
+    bonuses: {},
+  },
+  {
+    id: 'rod_02_bamboo',
+    tier: 'common',
+    color: '#52d681',
+    source: 'shop',
+    price: 320,
+    recipe: {
+      gold: 320,
+      items: [
+        { name: 'Yellow Perch', count: 1 },
+        { name: 'Brook Trout', count: 1 },
+        { name: 'Silver Bream', count: 1 },
+        { name: 'Tarnished Bronze Coin', count: 1 },
+      ],
+    },
+    bonuses: { biteSpeed: 0.14, castBonus: 0.6 },
+  },
+  {
+    id: 'rod_03_fiberglass',
+    tier: 'uncommon',
+    color: '#52d681',
+    source: 'shop',
+    price: 1250,
+    recipe: {
+      gold: 1250,
+      items: [
+        { name: 'Striped Sun-Bass', count: 1 },
+        { name: 'Mirror Carp', count: 1 },
+        { name: 'Whiskered Bull-Catfish', count: 1 },
+        { name: 'Weathered Brass Compass', count: 1 },
+      ],
+    },
+    bonuses: { safeZone: 0.10, fishSlow: 0.08, castBonus: 1.2 },
+  },
+  {
+    id: 'rod_04_brass',
+    tier: 'rare',
+    color: '#4bb3fd',
+    source: 'shop',
+    price: 3800,
+    recipe: {
+      gold: 3800,
+      items: [
+        { name: 'Pumpkinseed Sunfish', count: 1 },
+        { name: 'Sapphire Discus', count: 1 },
+        { name: 'Shore Rock-Crab', count: 1 },
+        { name: 'Patina Harbor Bell', count: 1 },
+      ],
+    },
+    bonuses: { goldMult: 0.16, artifactBonus: 0.35, luckBonus: 0.12 },
+  },
+  {
+    id: 'rod_05_steel',
+    tier: 'rare',
+    color: '#4bb3fd',
+    source: 'shop',
+    price: 11500,
+    recipe: {
+      gold: 11500,
+      items: [
+        { name: 'Gilded Scale-Carp', count: 1 },
+        { name: 'Spectral Glow-Angel', count: 1 },
+        { name: 'Trench Striped Bass', count: 1 },
+        { name: 'Cracked Pocket Watch', count: 1 },
+      ],
+    },
+    bonuses: { safeZone: 0.16, fishSlow: 0.14, giantBonus: 0.25, castBonus: 1.8 },
+  },
+  // Row 2 — Bestiary Milestones (6-10) — Rebalanced for steady multi-biome progression!
+  {
+    id: 'rod_06_marsh',
+    tier: 'uncommon',
+    color: '#47b872',
+    source: 'bestiary',
+    bestiaryReq: 18,
+    bonuses: { rainLuck: 0.28, biteSpeed: 0.10, luckBonus: 0.08 },
+  },
+  {
+    id: 'rod_07_fjord',
+    tier: 'rare',
+    color: '#7cd4ff',
+    source: 'bestiary',
+    bestiaryReq: 32,
+    bonuses: { fishSlow: 0.14, safeZone: 0.12, luckBonus: 0.12 },
+  },
+  {
+    id: 'rod_08_atoll',
+    tier: 'epic',
+    color: '#34e8d8',
+    source: 'bestiary',
+    bestiaryReq: 48,
+    bonuses: { goldMult: 0.16, luckBonus: 0.18, biteSpeed: 0.12 },
+  },
+  {
+    id: 'rod_09_chasm',
+    tier: 'epic',
+    color: '#e06b2f',
+    source: 'bestiary',
+    bestiaryReq: 66,
+    bonuses: { giantBonus: 0.38, safeZone: 0.16, castBonus: 1.8, luckBonus: 0.24 },
+  },
+  {
+    id: 'rod_10_void',
+    tier: 'legendary',
+    color: '#c76dff',
+    source: 'bestiary',
+    bestiaryReq: 85,
+    bonuses: { nightLuck: 0.48, rarityBoost: 0.24, castBonus: 2.2, luckBonus: 0.30 },
+  },
+  // Row 3 — Fished-Up Ultra-Rare Drops (11-15)
+  {
+    id: 'rod_11_shipwreck',
+    tier: 'rare',
+    color: '#c99b66',
+    source: 'drop',
+    dropRule: { kind: 'shallows', chance: 0.0045 },
+    bonuses: { artifactBonus: 0.55, goldMult: 0.14, luckBonus: 0.12 },
+  },
+  {
+    id: 'rod_12_captain',
+    tier: 'epic',
+    color: '#ffd166',
+    source: 'npc',
+    npcDropChance: 0.04,
+    bonuses: { goldMult: 0.30, artifactBonus: 0.65, luckBonus: 0.24 },
+  },
+  {
+    id: 'rod_13_angler',
+    tier: 'epic',
+    color: '#52e3ff',
+    source: 'drop',
+    dropRule: { kind: 'night', chance: 0.004 },
+    bonuses: { nightLuck: 0.75, biteSpeed: 0.22, luckBonus: 0.26 },
+  },
+  {
+    id: 'rod_14_bone',
+    tier: 'legendary',
+    color: '#e8e2d0',
+    source: 'drop',
+    dropRule: { kind: 'deep', minZone: 2, chance: 0.0025 },
+    bonuses: { giantBonus: 0.65, fishSlow: 0.18, safeZone: 0.18 },
+  },
+  {
+    id: 'rod_15_clockwork',
+    tier: 'legendary',
+    color: '#ffb627',
+    source: 'npc',
+    npcDropChance: 0.02,
+    bonuses: { biteSpeed: 0.32, safeZone: 0.22, fishSlow: 0.16 },
+  },
+  // Row 4 — Endgame Prestige, Bestiary Masters & Abyssal Drop (16-20)
+  {
+    id: 'rod_16_royal',
+    tier: 'legendary',
+    color: '#ffb627',
+    source: 'shop',
+    price: 48000,
+    recipe: {
+      gold: 48000,
+      items: [
+        { name: 'Nebula Stripe-Discus', count: 1 },
+        { name: 'Ember-Rune Sunfish', count: 1 },
+        { name: 'Abyssal Shadow-Shark', count: 1 },
+        { name: 'Dull Silver Band', count: 1 },
+      ],
+    },
+    bonuses: { goldMult: 0.32, giantBonus: 0.42, luckBonus: 0.28 },
+  },
+  {
+    id: 'rod_17_celestial',
+    tier: 'mythic',
+    color: '#ffe57f',
+    source: 'bestiary',
+    bestiaryReq: 108,
+    bonuses: { luckBonus: 0.42, rarityBoost: 0.34, goldMult: 0.26, safeZone: 0.18 },
+  },
+  {
+    id: 'rod_18_chrono',
+    tier: 'chrono',
+    color: '#6ef0e8',
+    source: 'bestiary',
+    bestiaryReq: 128,
+    bonuses: { fishSlow: 0.26, biteSpeed: 0.28, safeZone: 0.20, luckBonus: 0.40 },
+  },
+  {
+    id: 'rod_19_eldritch',
+    tier: 'eldritch',
+    color: '#b86bff',
+    source: 'drop',
+    dropRule: { kind: 'abyss', minZone: 3, chance: 0.0012 },
+    bonuses: { rarityBoost: 0.48, luckBonus: 0.50, nightLuck: 0.45, castBonus: 2.8 },
+  },
+  {
+    id: 'rod_20_singularity',
+    tier: 'singularity',
+    color: '#ffffff',
+    source: 'shop',
+    price: 165000,
+    recipe: {
+      gold: 165000,
+      items: [
+        { name: 'Blazing Phoenix-Carp', count: 1 },
+        { name: 'Runic Amethyst-Shark', count: 1 },
+        { name: 'Spectral Rib-Catfish', count: 1 },
+        { name: 'Prehistoric Bone-Fossil', count: 1 },
+      ],
+    },
+    bonuses: { luckBonus: 0.58, goldMult: 0.42, safeZone: 0.24, fishSlow: 0.20, castBonus: 3.2, rarityBoost: 0.45 },
+  },
+];
+
+// =========================================================================
+// CRAFTABLE TACKLE GEAR (Reels, Fishing Lines, Baits & Lures)
+// Crafted at the Workbench from specific fish species + trophies + gold!
+// =========================================================================
+export const CRAFTABLE_REELS = [
+  {
+    id: 'reel_1',
+    tier: 1,
+    color: '#b8c7d4',
+    equivLvl: 1,
+    spriteIdx: 0,
+    recipe: null,
+    bonuses: {},
+  },
+  {
+    id: 'reel_2',
+    tier: 2,
+    color: '#52d681',
+    equivLvl: 3,
+    spriteIdx: 1,
+    recipe: {
+      gold: 280,
+      items: [
+        { name: 'River Darter', count: 1 },
+        { name: 'Spotted Chub', count: 1 },
+        { name: 'Olive Smallmouth', count: 1 },
+        { name: 'Iron Mooring Cleat', count: 1 },
+      ],
+    },
+    bonuses: { safeZone: 0.14, reelPower: 0.18 },
+  },
+  {
+    id: 'reel_3',
+    tier: 3,
+    color: '#4bb3fd',
+    equivLvl: 5,
+    spriteIdx: 2,
+    recipe: {
+      gold: 1350,
+      items: [
+        { name: 'Largemouth Bass', count: 1 },
+        { name: 'Bronze Tench', count: 1 },
+        { name: 'Emerald Shiner', count: 1 },
+        { name: 'Barnacle Amphora Shard', count: 1 },
+      ],
+    },
+    bonuses: { safeZone: 0.26, reelPower: 0.36, fishSlow: 0.08 },
+  },
+  {
+    id: 'reel_4',
+    tier: 4,
+    color: '#c76dff',
+    equivLvl: 7,
+    spriteIdx: 3,
+    recipe: {
+      gold: 5200,
+      items: [
+        { name: 'Turquoise Gill', count: 1 },
+        { name: 'Banded Crappie', count: 1 },
+        { name: 'Emerald Moray Eel', count: 1 },
+        { name: 'Rusted Iron Key', count: 1 },
+      ],
+    },
+    bonuses: { safeZone: 0.38, reelPower: 0.56, fishSlow: 0.16 },
+  },
+  {
+    id: 'reel_5',
+    tier: 5,
+    color: '#ffb627',
+    equivLvl: 10,
+    spriteIdx: 4,
+    recipe: {
+      gold: 19500,
+      items: [
+        { name: 'Ancient Olive Bream', count: 1 },
+        { name: 'Sunfire Bluegill', count: 1 },
+        { name: 'Deep Channel Leviathan', count: 1 },
+        { name: 'Waterlogged Coin Pouch', count: 1 },
+      ],
+    },
+    bonuses: { safeZone: 0.52, reelPower: 0.80, fishSlow: 0.24 },
+  },
+];
+
+export const CRAFTABLE_LINES = [
+  {
+    id: 'line_1',
+    tier: 1,
+    color: '#b8c7d4',
+    equivLvl: 1,
+    spriteIdx: 0,
+    recipe: null,
+    bonuses: {},
+  },
+  {
+    id: 'line_2',
+    tier: 2,
+    color: '#52d681',
+    equivLvl: 3,
+    spriteIdx: 1,
+    recipe: {
+      gold: 240,
+      items: [
+        { name: 'Pond Rudd', count: 1 },
+        { name: 'Silver Creek Trout', count: 1 },
+        { name: 'Tiny Golden Fry', count: 1 },
+        { name: 'Spiral Sea-Snail Shell', count: 1 },
+      ],
+    },
+    bonuses: { castBonus: 2.6, lineStrength: 0.20 },
+  },
+  {
+    id: 'line_3',
+    tier: 3,
+    color: '#4bb3fd',
+    equivLvl: 5,
+    spriteIdx: 2,
+    recipe: {
+      gold: 1150,
+      items: [
+        { name: 'Marbled Loach', count: 1 },
+        { name: 'Wild Mud-Carp', count: 1 },
+        { name: 'Rainbow Dace', count: 1 },
+        { name: 'Carved Sailor Pipe', count: 1 },
+      ],
+    },
+    bonuses: { castBonus: 5.5, lineStrength: 0.40 },
+  },
+  {
+    id: 'line_4',
+    tier: 4,
+    color: '#c76dff',
+    equivLvl: 7,
+    spriteIdx: 3,
+    recipe: {
+      gold: 4600,
+      items: [
+        { name: 'Neon Azure Tetra', count: 1 },
+        { name: 'Silt Ribbon-Eel', count: 1 },
+        { name: 'Crimson Reef-Crab', count: 1 },
+        { name: 'Frosted Sea-Glass Pebble', count: 1 },
+      ],
+    },
+    bonuses: { castBonus: 8.6, lineStrength: 0.60 },
+  },
+  {
+    id: 'line_5',
+    tier: 5,
+    color: '#ffb627',
+    equivLvl: 10,
+    spriteIdx: 4,
+    recipe: {
+      gold: 17500,
+      items: [
+        { name: 'Moss-Crowned Bass', count: 1 },
+        { name: 'Jade Prism-Perch', count: 1 },
+        { name: 'Elder Slate-Carp', count: 1 },
+        { name: 'Sunken Clay Jug', count: 1 },
+      ],
+    },
+    bonuses: { castBonus: 12.2, lineStrength: 0.85 },
+  },
+];
+
+export const CRAFTABLE_BAITS = [
+  {
+    id: 'worm',
+    tier: 1,
+    color: '#b8c7d4',
+    equivLvl: 1,
+    baitIndex: 0,
+    recipe: null,
+    bonuses: {},
+  },
+  {
+    id: 'grub',
+    tier: 2,
+    color: '#52d681',
+    equivLvl: 3,
+    baitIndex: 1,
+    recipe: {
+      gold: 260,
+      items: [
+        { name: 'Yellow Perch', count: 1 },
+        { name: 'Pond Rudd', count: 1 },
+        { name: 'Tiny Silver Fry', count: 1 },
+        { name: 'Tarnished Coat Button', count: 1 },
+      ],
+    },
+    bonuses: { luckBonus: 0.35, biteSpeed: 0.25 },
+  },
+  {
+    id: 'spinner',
+    tier: 3,
+    color: '#4bb3fd',
+    equivLvl: 5,
+    baitIndex: 2,
+    recipe: {
+      gold: 1200,
+      items: [
+        { name: 'Silver Bait-Minnow', count: 1 },
+        { name: 'Dusky Creek-Perch', count: 1 },
+        { name: 'Bronze Tench', count: 1 },
+        { name: 'Spiral Sea-Snail Shell', count: 1 },
+      ],
+    },
+    bonuses: { luckBonus: 0.85, biteSpeed: 0.50, artifactBonus: 0.25 },
+  },
+  {
+    id: 'deep_lure',
+    tier: 4,
+    color: '#c76dff',
+    equivLvl: 7,
+    baitIndex: 3,
+    recipe: {
+      gold: 4900,
+      items: [
+        { name: 'Reed Mudskipper', count: 1 },
+        { name: 'Dusk Tadpole-Loach', count: 1 },
+        { name: 'Sapphire Discus', count: 1 },
+        { name: 'Tarnished Bronze Coin', count: 1 },
+      ],
+    },
+    bonuses: { luckBonus: 1.50, biteSpeed: 0.85, artifactBonus: 0.45 },
+  },
+  {
+    id: 'star_bait',
+    tier: 5,
+    color: '#ffb627',
+    equivLvl: 10,
+    baitIndex: 4,
+    recipe: {
+      gold: 18500,
+      items: [
+        { name: 'Amethyst Fin-Dancer', count: 1 },
+        { name: 'Bioluminescent Lure-Dart', count: 1 },
+        { name: 'Constellation Void-Manta', count: 1 },
+        { name: 'Cracked Pocket Watch', count: 1 },
+      ],
+    },
+    bonuses: { luckBonus: 2.40, biteSpeed: 1.30, rarityBoost: 0.35 },
+  },
+];
+
+export function evaluateCraftRecipe(state, recipe) {
+  if (!recipe) {
+    return { canCraft: true, goldHave: state.gold || 0, goldNeed: 0, itemChecks: [] };
+  }
+  const inv = Array.isArray(state.inventory) ? state.inventory : [];
+  const goldHave = state.gold || 0;
+  const goldNeed = recipe.gold || 0;
+  const reqItems = Array.isArray(recipe.items) ? recipe.items : [];
+
+  const itemChecks = reqItems.map((req) => {
+    const have = inv.filter((it) => it.name === req.name).length;
+    return {
+      name: req.name,
+      need: req.count || 1,
+      have,
+      met: have >= (req.count || 1),
+    };
+  });
+
+  const allItemsMet = itemChecks.every((c) => c.met);
+  return {
+    canCraft: goldHave >= goldNeed && allItemsMet,
+    goldHave,
+    goldNeed,
+    itemChecks,
+  };
+}
+
+export function getWorkbenchStatus(state) {
+  const neededNames = new Set();
+  let readyCount = 0;
+  const checkList = [
+    { list: UNIQUE_RODS.filter((r) => r.source === 'shop' && r.recipe), owned: state.unlockedRods || ['rod_01_driftwood'] },
+    { list: CRAFTABLE_REELS.filter((r) => r.recipe), owned: state.unlockedReels || ['reel_1'] },
+    { list: CRAFTABLE_LINES.filter((l) => l.recipe), owned: state.unlockedLines || ['line_1'] },
+    { list: CRAFTABLE_BAITS.filter((b) => b.recipe), owned: state.unlockedBaits || ['worm'] },
+  ];
+  for (const group of checkList) {
+    for (const item of group.list) {
+      if (group.owned.includes(item.id)) continue;
+      const ev = evaluateCraftRecipe(state, item.recipe);
+      if (ev.canCraft) readyCount += 1;
+      for (const req of item.recipe.items || []) {
+        neededNames.add(req.name);
+      }
+    }
+  }
+  return { neededNames, readyCount };
+}
+
+// Strict Exclusive Biome Assignment for every fish species across all 6 locations!
+export const FISH_BIOME_EXACT = {
+  // 1. Sunlit Peninsula (Starter Haven — includes all T2 Workbench starter fish!)
+  'River Darter': 'peninsula',
+  'Yellow Perch': 'peninsula',
+  'Brook Trout': 'peninsula',
+  'Silver Creek Trout': 'peninsula',
+  'Spotted Chub': 'peninsula',
+  'Olive Smallmouth': 'peninsula',
+  'Pond Rudd': 'peninsula',
+  'Silver Bream': 'peninsula',
+  'Tiny Golden Fry': 'peninsula',
+  'Tiny Silver Fry': 'peninsula',
+  'Striped Sun-Bass': 'peninsula',
+  'Pumpkinseed Sunfish': 'peninsula',
+  'Gilded Scale-Carp': 'peninsula',
+  'Royal Ribbon-Koi': 'peninsula',
+  'Prehistoric Bone-Fossil': 'peninsula',
+
+  // 2. Mist Marsh (Bog, Catfish, Eels, Moss & Spores)
+  'Bronze Tench': 'marsh',
+  'Marbled Loach': 'marsh',
+  'Mirror Carp': 'marsh',
+  'Wild Mud-Carp': 'marsh',
+  'Whiskered Bull-Catfish': 'marsh',
+  'Reed Mudskipper': 'marsh',
+  'Silt Ribbon-Eel': 'marsh',
+  'Dusk Tadpole-Loach': 'marsh',
+  'Moss-Crowned Bass': 'marsh',
+  'Ancient Olive Bream': 'marsh',
+  'Sporeback Alligator-Gar': 'marsh',
+  'Wisp-Lantern Catfish': 'marsh',
+  'Fern-Fin Bog-Eel': 'marsh',
+  'Moss-Shell Turtle-Carp': 'marsh',
+
+  // 3. Frostbite Fjord (Cold Glacial, Silver, Deep Trench & Chrono)
+  'Largemouth Bass': 'fjord',
+  'Silver Bait-Minnow': 'fjord',
+  'Emerald Shiner': 'fjord',
+  'Rainbow Dace': 'fjord',
+  'Dusky Creek-Perch': 'fjord',
+  'Banded Crappie': 'fjord',
+  'Turquoise Gill': 'fjord',
+  'Jade Prism-Perch': 'fjord',
+  'Trench Striped Bass': 'fjord',
+  'Deep Channel Leviathan': 'fjord',
+  'Elder Slate-Carp': 'fjord',
+  'Runic Glacial Whale': 'fjord',
+
+  // 4. Coral Atoll (Tropical Reef, Crabs, Discus & Celestial)
+  'Neon Azure Tetra': 'atoll',
+  'Sapphire Discus': 'atoll',
+  'Emerald Moray Eel': 'atoll',
+  'Shore Rock-Crab': 'atoll',
+  'Crimson Reef-Crab': 'atoll',
+  'Anemone Coral-Lionfish': 'atoll',
+  'Sea-Glass Angelfish': 'atoll',
+  'Crowned Sun-Puffer': 'atoll',
+  'Emerald Reef-Dragon': 'atoll',
+  'Galleon-Back Dreadcrab': 'atoll',
+
+  // 5. Molten Chasm (Volcanic, Magma, Flame, Furnace & Paradox)
+  'Sunfire Bluegill': 'chasm',
+  'Ember-Rune Sunfish': 'chasm',
+  'Obsidian Magma-Bass': 'chasm',
+  'Flame-Crest Amberhorse': 'chasm',
+  'Furnace Coelacanth': 'chasm',
+  'Blazing Phoenix-Carp': 'chasm',
+  'Obsidian Magma-Leviathan': 'chasm',
+  'Brass Furnace-Kraken': 'chasm',
+  'Tri-Headed Basalt Hydra': 'chasm',
+  'Six-Winged Sun-Leviathan': 'chasm',
+
+  // 6. Abyssal Void (Spectral, Nebula, Eldritch & Singularity)
+  'Spectral Glow-Angel': 'void',
+  'Nebula Stripe-Discus': 'void',
+  'Amethyst Fin-Dancer': 'void',
+  'Bioluminescent Lure-Dart': 'void',
+  'Abyssal Shadow-Shark': 'void',
+  'Spectral Rib-Catfish': 'void',
+  'Abyssal Lantern-Maw': 'void',
+  'Constellation Void-Manta': 'void',
+  'Runic Amethyst-Shark': 'void',
+  'Tri-Eye Phantom Oarfish': 'void',
+  'Obsidian Void-Nautilus': 'void',
+  'Cathedral Abyssal Jelly': 'void',
+};
+
+// 18 Bespoke Biome-Themed Fish (3 per biome: Common, Uncommon, Rare) from public/assets/biome_fish/
+// [spriteKey, name, baseWeight, baseGold, rarityId, biomeId, rainBoost, nightBoost]
+export const BIOME_THEMED_FISH_LOOT = [
+  // Row 1 — Common (1 per biome)
+  ['bf_amber_roach',          'Amber Roach',          0.85, 11, 'common',   'peninsula', false, false],
+  ['bf_peat_loach',           'Peat Loach',           1.10, 14, 'common',   'marsh',     true,  false],
+  ['bf_frost_smelt',          'Frost Smelt',          0.75, 16, 'common',   'fjord',     false, false],
+  ['bf_reef_clownfish',       'Reef Clownfish',       0.65, 19, 'common',   'atoll',     false, false],
+  ['bf_ash_goby',             'Ash Goby',             1.25, 24, 'common',   'chasm',     false, false],
+  ['bf_moon_minnow',          'Moon Minnow',          0.55, 28, 'common',   'void',      false, true ],
+  // Row 2 — Uncommon (1 per biome)
+  ['bf_pine_grayling',        'Pine Grayling',        1.75, 22, 'uncommon', 'peninsula', false, false],
+  ['bf_mushroom_carp',        'Mushroom Carp',        2.60, 28, 'uncommon', 'marsh',     true,  false],
+  ['bf_glacial_burbot',       'Glacial Burbot',       2.90, 34, 'uncommon', 'fjord',     false, true ],
+  ['bf_pearl_butterflyfish',  'Pearl Butterflyfish',  1.45, 40, 'uncommon', 'atoll',     false, false],
+  ['bf_cinder_perch',         'Cinder Perch',         2.35, 48, 'uncommon', 'chasm',     false, false],
+  ['bf_dusk_herring',         'Dusk Herring',         1.80, 56, 'uncommon', 'void',      false, true ],
+  // Row 3 — Rare (1 per biome)
+  ['bf_coastal_flounder',     'Coastal Flounder',     2.80, 42, 'rare',     'peninsula', false, false],
+  ['bf_bog_ghost_pike',       'Bog Ghost-Pike',       4.60, 54, 'rare',     'marsh',     true,  true ],
+  ['bf_northern_crystaltail', 'Northern Crystal-Tail',3.90, 68, 'rare',     'fjord',     false, false],
+  ['bf_azure_stingray',       'Azure Stingray',       5.40, 82, 'rare',     'atoll',     false, false],
+  ['bf_sulfur_lava_eel',      'Sulfur Lava-Eel',      4.80, 98, 'rare',     'chasm',     false, false],
+  ['bf_rift_rune_perch',      'Rift Rune-Perch',      4.20, 118,'rare',     'void',      false, true ],
+];
+
+export function getFishBiomeId(item) {
+  if (!item || item.category !== 'fish') return null;
+  if (FISH_BIOME_EXACT[item.name]) return FISH_BIOME_EXACT[item.name];
+  const rId = item.rarityId || '';
+  if (rId === 'chrono') return 'fjord';
+  if (rId === 'celestial') return 'atoll';
+  if (rId === 'paradox') return 'chasm';
+  if (rId === 'eldritch' || rId === 'singularity') return 'void';
+  return 'peninsula';
+}
 
 export function getUpgradeCost(track, currentLevel) {
   return Math.round(track.baseCost * Math.pow(track.costScale, currentLevel - 1));

@@ -10,10 +10,17 @@ import {
   SHEET1_BAND4_FRY_NAMES,
   SHEET1_BAND5_JUNK_NAMES,
   SHEET1_ARTIFACTS_NAMES,
+  LOW_LEVEL_RELICS_LOOT,
   COSMIC_TRANSCENDENT_LOOT,
   BIOME_UNIQUE_FISH_LOOT,
   CURSED_RELICS_LOOT,
   BOSS_LEVIATHANS_LOOT,
+  UNIQUE_RODS,
+  CRAFTABLE_REELS,
+  CRAFTABLE_LINES,
+  CRAFTABLE_BAITS,
+  BIOME_THEMED_FISH_LOOT,
+  getFishBiomeId,
 } from '../data/gameData.js';
 
 export class SheetAssetCatalog {
@@ -24,6 +31,12 @@ export class SheetAssetCatalog {
     this.sheet3 = null;
     this.extra = {};           // Clean zero-halo PNG sprites sliced from the 5 village/pond/biome sheets
     this.cosmic = {};          // Clean zero-halo PNG sprites sliced from the 5 cosmic/boss/relic/gear sheets
+    this.cabin = {};           // Fisherman's Cabin Interior room & furniture PNG sprites
+    this.lowRelics = {};       // 15 Grounded Low-Level Coastal Relic PNG sprites
+    this.biomes = {};          // 40 Biome Architecture, Pier, Boat, Tree & Prop PNG sprites
+    this.rods = {};            // 20 Unique Collectible & Specialized Fishing Rod PNG sprites
+    this.tackle = {};          // 15 HD Craftable Tackle PNG sprites (5 Reels, 5 Lines, 5 Baits)
+    this.biomeFish = {};       // 18 Bespoke Biome-Themed Fish PNG sprites (3 per biome)
     this.smoothPlayer = null; // 32-bit HD Stardew-smooth multi-frame LPC fisherman animations
     this.lootCatalog = []; // Complete list of catchable fish, bosses, junk, and artifacts
   }
@@ -88,6 +101,72 @@ export class SheetAssetCatalog {
     return map;
   }
 
+  async loadCabinSprites() {
+    const names = [
+      'cabin_room_bg',
+      'cabin_fireplace',
+      'cabin_window',
+      'cabin_clock',
+      'cabin_aquarium',
+      'cabin_rod_rack',
+      'cabin_bed',
+      'cabin_tv_radio',
+      'cabin_bestiary_desk',
+      'cabin_workbench',
+      'cabin_rug',
+      'cabin_painting',
+      'cabin_dried_fish',
+      'cabin_ship_wheel',
+      'cabin_cobweb',
+      'cabin_grand_clock',
+      'cabin_firewood',
+      'cabin_barrel',
+      'cabin_rod_bucket',
+      'cabin_rope',
+      'cabin_blueprints',
+      'cabin_plant_1',
+      'cabin_plant_2',
+      'cabin_boots',
+      'cabin_slippers',
+      'cabin_trash_bin',
+      'cabin_bed_horiz',
+      'cabin_workbench_vert',
+      'cabin_desk_right',
+      'cabin_chair_right',
+      'cabin_fireplace_tall',
+      'cabin_fireplace_side',
+    ];
+    const loadOne = (name) =>
+      new Promise((resolve) => {
+        const img = new Image();
+        img.decoding = 'async';
+        img.onload = () => {
+          const c = document.createElement('canvas');
+          c.width = img.naturalWidth || img.width;
+          c.height = img.naturalHeight || img.height;
+          const ctx = c.getContext('2d');
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(img, 0, 0);
+          resolve([name, {
+            canvas: c,
+            texture: canvasToPixelTexture(c, 1, 1, false),
+            width: c.width,
+            height: c.height,
+            dataUrl: `./assets/cabin/${name}.png`,
+          }]);
+        };
+        img.onerror = () => resolve([name, null]);
+        img.src = `./assets/cabin/${name}.png`;
+      });
+
+    const entries = await Promise.all(names.map(loadOne));
+    const map = {};
+    for (const [k, v] of entries) {
+      if (v) map[k] = v;
+    }
+    return map;
+  }
+
   async loadCosmicSprites() {
     const names = [
       // 15 Transcendent Creatures (Celestial / Chrono / Eldritch / Paradox / Singularity)
@@ -136,18 +215,208 @@ export class SheetAssetCatalog {
     return map;
   }
 
+  async loadLowRelicSprites() {
+    const names = LOW_LEVEL_RELICS_LOOT.map((r) => r[0]);
+    const loadOne = (name) =>
+      new Promise((resolve) => {
+        const img = new Image();
+        img.decoding = 'async';
+        img.onload = () => {
+          const c = document.createElement('canvas');
+          c.width = img.naturalWidth || img.width;
+          c.height = img.naturalHeight || img.height;
+          const ctx = c.getContext('2d');
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(img, 0, 0);
+          resolve([name, {
+            canvas: c,
+            texture: canvasToPixelTexture(c, 1, 1, false),
+            width: c.width,
+            height: c.height,
+            dataUrl: `./assets/relics/${name}.png`,
+          }]);
+        };
+        img.onerror = () => resolve([name, null]);
+        img.src = `./assets/relics/${name}.png`;
+      });
+
+    const entries = await Promise.all(names.map(loadOne));
+    const map = {};
+    for (const [k, v] of entries) {
+      if (v) map[k] = v;
+    }
+    return map;
+  }
+
+  async loadBiomeSprites() {
+    const names = [
+      'marsh_cabin', 'fjord_cabin', 'atoll_cabin', 'chasm_cabin', 'void_cabin',
+      'marsh_pier',  'fjord_pier',  'atoll_pier',  'chasm_pier',  'void_pier',
+      'peninsula_boat', 'marsh_boat',  'fjord_boat',  'atoll_boat',  'chasm_boat',  'void_boat',
+      'marsh_willow', 'marsh_mushrooms', 'marsh_lantern', 'marsh_log', 'marsh_fern',
+      'fjord_pine_tall', 'fjord_pine_med', 'fjord_bush', 'fjord_ice_floe', 'fjord_lantern',
+      'atoll_palm_l', 'atoll_palm_r', 'atoll_hibiscus', 'atoll_coral', 'atoll_shells',
+      'chasm_tree', 'chasm_crystal', 'chasm_brazier', 'chasm_lava_rock', 'chasm_boulder',
+      'void_pine_purple', 'void_pine_teal', 'void_crystal', 'void_orb_lamp', 'auto_rod_winch',
+    ];
+    const loadOne = (name) =>
+      new Promise((resolve) => {
+        const img = new Image();
+        img.decoding = 'async';
+        img.onload = () => {
+          const c = document.createElement('canvas');
+          c.width = img.naturalWidth || img.width;
+          c.height = img.naturalHeight || img.height;
+          const ctx = c.getContext('2d');
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(img, 0, 0);
+          resolve([name, {
+            canvas: c,
+            texture: canvasToPixelTexture(c, 1, 1, false),
+            width: c.width,
+            height: c.height,
+            dataUrl: `./assets/biomes/${name}.png`,
+          }]);
+        };
+        img.onerror = () => resolve([name, null]);
+        img.src = `./assets/biomes/${name}.png`;
+      });
+
+    const entries = await Promise.all(names.map(loadOne));
+    const map = {};
+    for (const [k, v] of entries) {
+      if (v) map[k] = v;
+    }
+    return map;
+  }
+
+  async loadRodSprites() {
+    const names = UNIQUE_RODS.map((r) => r.id);
+    const loadOne = (name) =>
+      new Promise((resolve) => {
+        const img = new Image();
+        img.decoding = 'async';
+        img.onload = () => {
+          const c = document.createElement('canvas');
+          c.width = img.naturalWidth || img.width;
+          c.height = img.naturalHeight || img.height;
+          const ctx = c.getContext('2d');
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(img, 0, 0);
+          resolve([name, {
+            canvas: c,
+            texture: canvasToPixelTexture(c, 1, 1, false),
+            width: c.width,
+            height: c.height,
+            dataUrl: `./assets/rods/${name}.png`,
+          }]);
+        };
+        img.onerror = () => resolve([name, null]);
+        img.src = `./assets/rods/${name}.png`;
+      });
+
+    const entries = await Promise.all(names.map(loadOne));
+    const map = {};
+    for (const [k, v] of entries) {
+      if (v) map[k] = v;
+    }
+    return map;
+  }
+
+  async loadTackleSprites() {
+    const names = [
+      ...CRAFTABLE_REELS.map((r) => r.id),
+      ...CRAFTABLE_LINES.map((l) => l.id),
+      ...CRAFTABLE_BAITS.map((b) => b.id),
+    ];
+    const loadOne = (name) =>
+      new Promise((resolve) => {
+        const img = new Image();
+        img.decoding = 'async';
+        img.onload = () => {
+          const c = document.createElement('canvas');
+          c.width = img.naturalWidth || img.width;
+          c.height = img.naturalHeight || img.height;
+          const ctx = c.getContext('2d');
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(img, 0, 0);
+          resolve([name, {
+            canvas: c,
+            texture: canvasToPixelTexture(c, 1, 1, false),
+            width: c.width,
+            height: c.height,
+            dataUrl: `./assets/tackle/${name}.png`,
+          }]);
+        };
+        img.onerror = () => resolve([name, null]);
+        img.src = `./assets/tackle/${name}.png`;
+      });
+
+    const entries = await Promise.all(names.map(loadOne));
+    const map = {};
+    for (const [k, v] of entries) {
+      if (v) map[k] = v;
+    }
+    return map;
+  }
+
+  async loadBiomeFishSprites() {
+    const names = BIOME_THEMED_FISH_LOOT.map((row) => row[0]);
+    const loadOne = (name) =>
+      new Promise((resolve) => {
+        const img = new Image();
+        img.decoding = 'async';
+        img.onload = () => {
+          const c = document.createElement('canvas');
+          c.width = img.naturalWidth || img.width;
+          c.height = img.naturalHeight || img.height;
+          const ctx = c.getContext('2d');
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(img, 0, 0);
+          resolve([name, {
+            canvas: c,
+            texture: canvasToPixelTexture(c, 1, 1, false),
+            width: c.width,
+            height: c.height,
+            dataUrl: `./assets/biome_fish/${name}.png`,
+          }]);
+        };
+        img.onerror = () => resolve([name, null]);
+        img.src = `./assets/biome_fish/${name}.png`;
+      });
+
+    const entries = await Promise.all(names.map(loadOne));
+    const map = {};
+    for (const [k, v] of entries) {
+      if (v) map[k] = v;
+    }
+    return map;
+  }
+
   async loadDefaultSheets() {
-    const [img1, img2, img3, smoothPlayer, extra, cosmic] = await Promise.all([
+    const [img1, img2, img3, smoothPlayer, extra, cosmic, cabin, lowRelics, biomes, rods, tackle, biomeFish] = await Promise.all([
       SpriteAtlasSlicer.loadImageWithFallback('1'),
       SpriteAtlasSlicer.loadImageWithFallback('2'),
       SpriteAtlasSlicer.loadImageWithFallback('3'),
       LPCCharacterBuilder.loadSmoothPlayerAnimations('./assets/lpc'),
       this.loadExtraSprites(),
       this.loadCosmicSprites(),
+      this.loadCabinSprites(),
+      this.loadLowRelicSprites(),
+      this.loadBiomeSprites(),
+      this.loadRodSprites(),
+      this.loadTackleSprites(),
+      this.loadBiomeFishSprites(),
     ]);
     this.smoothPlayer = smoothPlayer;
     this.extra = extra || {};
     this.cosmic = cosmic || {};
+    this.cabin = cabin || {};
+    this.lowRelics = lowRelics || {};
+    this.biomes = biomes || {};
+    this.rods = rods || {};
+    this.tackle = tackle || {};
+    this.biomeFish = biomeFish || {};
     if (img1 && img2 && img3) {
       this.processImages(img1, img2, img3);
       return true;
@@ -702,6 +971,7 @@ export class SheetAssetCatalog {
           id: `${category}_${this.lootCatalog.length}_${idx}`,
           name,
           category, // 'fish' | 'junk' | 'artifact'
+          biomeId: category === 'fish' ? getFishBiomeId({ name, category, rarityId }) : null,
           artifactRole: category === 'artifact' ? (fourth || 'treasure') : null, // 'key' | 'chest' | 'map' | 'treasure'
           scrapYield: category === 'junk' ? (fourth || 2) : 0,
           rainBoost: category === 'fish' ? Boolean(fifth) : false,
@@ -722,7 +992,68 @@ export class SheetAssetCatalog {
     registerGroup(this.sheet1.band4Bosses, SHEET1_BAND4_BOSS_NAMES, 'fish', 'legendary');
     registerGroup(this.sheet1.band4Fry, SHEET1_BAND4_FRY_NAMES, 'fish', 'common', true);
     registerGroup(this.sheet1.band5Junk, SHEET1_BAND5_JUNK_NAMES, 'junk', 'junk');
-    registerGroup(this.sheet1.artifacts, SHEET1_ARTIFACTS_NAMES, 'artifact', 'artifact');
+
+    // Register the 15 Grounded Low-Level Coastal Relics as the primary `artifact` (Coastal Find) pool!
+    const lowRelicMap = this.lowRelics || {};
+    const artifactTier = RARITY_TIERS.find((t) => t.id === 'artifact') || RARITY_TIERS[5];
+    const artifactIdx = rarityIdxById('artifact');
+    let registeredLowRelics = 0;
+    LOW_LEVEL_RELICS_LOOT.forEach(([key, name, baseWeight, baseGold, role]) => {
+      const spr = lowRelicMap[key];
+      if (!spr) return;
+      registeredLowRelics++;
+      this.lootCatalog.push({
+        id: `low_${key}`,
+        name,
+        category: 'artifact',
+        artifactRole: role || 'treasure',
+        scrapYield: 0,
+        rainBoost: false,
+        nightBoost: false,
+        rarityId: 'artifact',
+        rarityName: artifactTier.name,
+        rarityColor: artifactTier.color,
+        rarityIndex: artifactIdx,
+        stars: artifactTier.stars,
+        baseWeight,
+        baseGold,
+        forceTiny: false,
+        sprite: spr,
+      });
+    });
+
+    // Fall back to Sheet 1 artifacts ONLY if low-relic PNGs failed to load
+    if (registeredLowRelics === 0) {
+      registerGroup(this.sheet1.artifacts, SHEET1_ARTIFACTS_NAMES, 'artifact', 'artifact');
+    }
+
+    // Register 18 Bespoke Biome-Themed Fish (Common / Uncommon / Rare for each of the 6 biomes)
+    const bfMap = this.biomeFish || {};
+    BIOME_THEMED_FISH_LOOT.forEach(([key, name, baseWeight, baseGold, rarityId, biomeId, rainBoost, nightBoost]) => {
+      const spr = bfMap[key];
+      if (!spr) return;
+      const tier = RARITY_TIERS.find((t) => t.id === rarityId) || RARITY_TIERS[1];
+      const rIdx = RARITY_TIERS.findIndex((t) => t.id === tier.id);
+      this.lootCatalog.push({
+        id: `bf_${key}`,
+        name,
+        category: 'fish',
+        biomeId,
+        artifactRole: null,
+        scrapYield: 0,
+        rainBoost: Boolean(rainBoost),
+        nightBoost: Boolean(nightBoost),
+        rarityId: tier.id,
+        rarityName: tier.name,
+        rarityColor: tier.color,
+        rarityIndex: rIdx >= 0 ? rIdx : 1,
+        stars: tier.stars,
+        baseWeight,
+        baseGold,
+        forceTiny: false,
+        sprite: spr,
+      });
+    });
 
     // Register ALL 56 New Cosmic / Biome / Relic / Boss Catches from `./assets/cosmic/`!
     const cos = this.cosmic || {};
@@ -735,6 +1066,7 @@ export class SheetAssetCatalog {
         id: `cosmic_${key}`,
         name,
         category,
+        biomeId: category === 'fish' ? getFishBiomeId({ name, category, rarityId: tier.id }) : null,
         sprite: spr,
         baseWeight,
         baseGold,

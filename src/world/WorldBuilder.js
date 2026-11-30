@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { canvasToPixelTexture, quantizeSpriteToPPU } from '../gfx/SpriteAtlasSlicer.js';
 import { SheetAssetCatalog } from '../gfx/SheetAssetCatalog.js';
+import { buildCabinInteriorScene } from './CabinInteriorBuilder.js';
+import { t } from '../i18n.js';
 
 // Camera pitch foreshortening factor (camera at y=24, z=+20 -> sin(50.19°) = 0.76822)
 // Dividing flat XZ plane depth by CAM_SIN_PITCH gives exact 1:1 square pixels matching camera-facing sprites!
@@ -44,6 +46,29 @@ export const DOCK_BOUNDS = {
   deckY: 0.30,
 };
 
+// Cozy Top-Right Water Island (3x3 tiles: x = 9.0..12.0, z = -7.0..-4.0) hosting the Biome Auto-Rod!
+export const AUTO_ISLAND = {
+  minTx: 29,
+  maxTx: 31,
+  minTz: 5,
+  maxTz: 7,
+  minX: 9.0,
+  maxX: 12.0,
+  minZ: -7.0,
+  maxZ: -4.0,
+  centerX: 10.5,
+  centerZ: -5.5,
+};
+
+export function isAutoIslandTile(tx, tz) {
+  return (
+    tx >= AUTO_ISLAND.minTx &&
+    tx <= AUTO_ISLAND.maxTx &&
+    tz >= AUTO_ISLAND.minTz &&
+    tz <= AUTO_ISLAND.maxTz
+  );
+}
+
 export function getLandmarksForBiome(biomeId) {
   const base = {
     portal: {
@@ -51,46 +76,117 @@ export function getLandmarksForBiome(biomeId) {
       standX: -8.5, standZ: -2.2,
       interactRadius: 2.9,
       promptHeight: 4.5,
-      label: 'Rift Portal',
+      label: t('lm_portal'),
     },
     shop: {
       x: -1.5, z: -5.2,
       standX: -1.5, standZ: -3.2,
       interactRadius: 2.7,
       promptHeight: 4.8,
-      label: "Angler's Cabin",
+      label: t('lm_shop'),
     },
     chest: {
-      x: 0.35, z: -3.65,
+      x: 0.35, z: -3.57,
       standX: 0.35, standZ: -2.45,
       interactRadius: 2.3,
       promptHeight: 1.65,
-      label: 'Loot Chest',
+      label: t('lm_chest'),
+    },
+    fisherman: {
+      x: -3.35, z: -3.25,
+      standX: -3.35, standZ: -2.05,
+      interactRadius: 2.45,
+      promptHeight: 2.35,
+      label: t('lm_fisherman'),
+    },
+    pier_sign: {
+      x: 4.45, z: 0.30,
+      standX: 4.45, standZ: 0.95,
+      interactRadius: 1.75,
+      promptHeight: 1.25,
+      label: t('lm_pier_sign'),
     },
   };
-  if (biomeId === 'peninsula') {
-    return base;
-  }
-  return {
-    ...base,
-    trophy: {
-      x: -4.4, z: -4.4,
-      standX: -4.4, standZ: -2.9,
-      interactRadius: 2.3,
-      promptHeight: 2.5,
-      label: 'Trophy Board',
-    },
-    quests: {
-      x: -5.5, z: -0.6,
-      standX: -5.5, standZ: 0.8,
-      interactRadius: 2.2,
-      promptHeight: 2.2,
-      label: 'Village Quest Board',
-    },
-  };
+  // Keep identical clean landmark layout across all 6 biomes!
+  return base;
 }
 
 export const LANDMARKS = getLandmarksForBiome('peninsula');
+
+export function getCabinLandmarks() {
+  return {
+    cabin_tv: {
+      x: -3.75, z: -3.00,
+      standX: -3.75, standZ: -1.70,
+      interactRadius: 2.4,
+      promptHeight: 2.1,
+      label: t('lm_cabin_tv'),
+    },
+    cabin_window: {
+      x: -1.25, z: -3.70,
+      standX: -1.25, standZ: -2.25,
+      interactRadius: 2.3,
+      promptHeight: 2.6,
+      label: t('lm_cabin_window'),
+    },
+    cabin_clock: {
+      x: 0.05, z: -4.25,
+      standX: 0.05, standZ: -1.80,
+      interactRadius: 2.5,
+      promptHeight: 2.6,
+      label: t('lm_cabin_clock'),
+    },
+    cabin_chest: {
+      x: 0.05, z: -2.95,
+      standX: 0.05, standZ: -1.65,
+      interactRadius: 2.2,
+      promptHeight: 1.60,
+      label: t('lm_cabin_chest'),
+    },
+    cabin_aquarium: {
+      x: 2.10, z: -3.05,
+      standX: 2.10, standZ: -1.75,
+      interactRadius: 2.5,
+      promptHeight: 2.7,
+      label: t('lm_cabin_aquarium'),
+    },
+    cabin_rods: {
+      x: 4.52, z: -2.55,
+      standX: 4.30, standZ: -1.60,
+      interactRadius: 2.5,
+      promptHeight: 2.3,
+      label: t('lm_cabin_rods'),
+    },
+    cabin_workbench: {
+      x: 5.45, z: 1.15,
+      standX: 3.90, standZ: 1.15,
+      interactRadius: 2.5,
+      promptHeight: 2.3,
+      label: t('lm_cabin_workbench'),
+    },
+    cabin_bestiary: {
+      x: 5.45, z: 4.55,
+      standX: 3.60, standZ: 4.55,
+      interactRadius: 2.5,
+      promptHeight: 2.3,
+      label: t('lm_cabin_bestiary'),
+    },
+    cabin_leaderboard: {
+      x: -5.45, z: 4.45,
+      standX: -4.05, standZ: 4.45,
+      interactRadius: 2.5,
+      promptHeight: 2.5,
+      label: t('lm_cabin_leaderboard'),
+    },
+    cabin_exit: {
+      x: 0.0, z: 6.15,
+      standX: 0.0, standZ: 5.20,
+      interactRadius: 2.1,
+      promptHeight: 1.5,
+      label: t('lm_cabin_exit'),
+    },
+  };
+}
 
 function hash2D(ix, iy) {
   let n = Math.imul(ix, 374761393) + Math.imul(iy, 668265263);
@@ -140,6 +236,11 @@ export class WorldBuilder {
     this.rainSpawnAcc = 0;
     this.fireflyTimer = 0;
     this.currentBiome = null;
+    this.isInterior = false;
+    this.cabinWindowSkyMat = null;
+    this.cabinFireGlowMat = null;
+    this.cabinAquariumSwimmers = [];
+    this.cabinAquariumGroup = null;
   }
 
   setCatalog(catalog) {
@@ -162,6 +263,11 @@ export class WorldBuilder {
     this.waterFoamMesh = null;
     this.waterFoamFrames = [];
     this.atmosphereMat = null;
+    this.isInterior = false;
+    this.cabinWindowSkyMat = null;
+    this.cabinFireGlowMat = null;
+    this.cabinAquariumSwimmers = [];
+    this.cabinAquariumGroup = null;
   }
 
   setChestOpen(isOpen) {
@@ -205,6 +311,7 @@ export class WorldBuilder {
       tint = '#ffffff',
       opacity = 1.0,
       flipX = false,
+      rotation = 0,
       footprint = null,
       addCollider = false,
     } = {}
@@ -249,11 +356,12 @@ export class WorldBuilder {
       color: new THREE.Color(tint),
       transparent: true,
       opacity,
+      rotation,
       depthTest: false,
       depthWrite: false,
     });
     const sprite = new THREE.Sprite(mat);
-    sprite.center.set(0.5, 0.02); // Bottom foot-pivot anchor!
+    sprite.center.set(0.5, rotation !== 0 ? 0.5 : 0.02); // Center pivot when rotated 90°, foot-pivot otherwise!
     sprite.scale.set(flipX ? -widthWorld : widthWorld, heightWorld, 1);
     sprite.renderOrder =
       customRenderOrder !== null
@@ -338,24 +446,37 @@ export class WorldBuilder {
       const isWaterTile = (tx, tz) => {
         if (tz < 0 || tz >= MAP_ROWS) return false;
         if (tx < 0) return false;
+        if (isAutoIslandTile(tx, tz)) return false;
         if (tx >= MAP_COLS) return true;
         return tx >= SHORE_COL_BY_ROW[tz];
       };
 
+      const BIOME_FOAM = {
+        peninsula: { foam: 'rgba(232, 253, 255, 0.86)', mist: 'rgba(146, 236, 240, 0.50)', glint: ['rgba(196, 255, 250, 0.55)', 'rgba(136, 226, 236, 0.38)', 'rgba(104, 186, 214, 0.28)', 'rgba(84, 158, 192, 0.20)'] },
+        marsh:     { foam: 'rgba(204, 248, 222, 0.78)', mist: 'rgba(104, 214, 162, 0.44)', glint: ['rgba(162, 242, 198, 0.48)', 'rgba(98, 198, 154, 0.34)', 'rgba(66, 152, 126, 0.26)', 'rgba(46, 114, 102, 0.18)'] },
+        fjord:     { foam: 'rgba(240, 250, 255, 0.90)', mist: 'rgba(170, 224, 255, 0.52)', glint: ['rgba(220, 246, 255, 0.58)', 'rgba(146, 206, 246, 0.40)', 'rgba(96, 164, 220, 0.30)', 'rgba(72, 128, 186, 0.22)'] },
+        atoll:     { foam: 'rgba(242, 255, 252, 0.90)', mist: 'rgba(140, 248, 236, 0.54)', glint: ['rgba(210, 255, 248, 0.60)', 'rgba(126, 234, 230, 0.42)', 'rgba(86, 188, 206, 0.30)', 'rgba(66, 146, 178, 0.22)'] },
+        chasm:     { foam: 'rgba(255, 216, 128, 0.80)', mist: 'rgba(242, 134, 54, 0.48)',  glint: ['rgba(255, 198, 102, 0.54)', 'rgba(232, 120, 52, 0.38)',  'rgba(186, 74, 38, 0.28)',  'rgba(138, 42, 28, 0.22)'] },
+        void:      { foam: 'rgba(218, 196, 255, 0.80)', mist: 'rgba(146, 112, 242, 0.46)', glint: ['rgba(196, 174, 255, 0.52)', 'rgba(134, 112, 226, 0.38)', 'rgba(92, 74, 184, 0.28)',  'rgba(66, 52, 142, 0.22)'] },
+      };
+      const bf = BIOME_FOAM[biome?.id] || BIOME_FOAM.peninsula;
+
       for (let tz = 0; tz < MAP_ROWS; tz++) {
         const sx = SHORE_COL_BY_ROW[tz];
         for (let tx = sx; tx < MAP_COLS; tx++) {
+          if (!isWaterTile(tx, tz)) continue;
           const ox = tx * TILE_PX;
           const oy = tz * TILE_PX;
           const dist = tx - sx;
 
           const landL = !isWaterTile(tx - 1, tz);
+          const landR = !isWaterTile(tx + 1, tz);
           const landT = !isWaterTile(tx, tz - 1);
           const landB = !isWaterTile(tx, tz + 1);
-          const foamCol = 'rgba(232, 253, 255, 0.88)';
-          const mistCol = 'rgba(146, 236, 240, 0.56)';
+          const foamCol = bf.foam;
+          const mistCol = bf.mist;
 
-          // 1. Crisp 2-Frame Animated White Pixel Foam Hugging ALL Shoreline Edges & Corners!
+          // 1. Crisp 2-Frame Animated Shoreline Foam Hugging ALL Shoreline & Island Edges!
           if (landL) {
             const yStart = landT ? 4 : 0;
             const yEnd = landB ? TILE_PX - 4 : TILE_PX;
@@ -363,6 +484,15 @@ export class WorldBuilder {
               const wob = ((py / 4 + tz + f) % 2) * 2;
               fill(ox + 2 + wob, oy + py, 2, 4, foamCol);
               fill(ox + 5 + wob, oy + py + 1, 2, 2, mistCol);
+            }
+          }
+          if (landR) {
+            const yStart = landT ? 4 : 0;
+            const yEnd = landB ? TILE_PX - 4 : TILE_PX;
+            for (let py = yStart; py < yEnd; py += 4) {
+              const wob = ((py / 4 + tz + f) % 2) * 2;
+              fill(ox + TILE_PX - 4 - wob, oy + py, 2, 4, foamCol);
+              fill(ox + TILE_PX - 7 - wob, oy + py + 1, 2, 2, mistCol);
             }
           }
           if (landT) {
@@ -381,35 +511,32 @@ export class WorldBuilder {
               fill(ox + px0 + 1, oy + TILE_PX - 7 - wob, 2, 2, mistCol);
             }
           }
-          // Inner corner foam pixel dot where landL & landT or landL & landB meet
-          if (landL && landT) {
-            fill(ox + 4, oy + 4, 2, 2, foamCol);
-          }
-          if (landL && landB) {
-            fill(ox + 4, oy + TILE_PX - 6, 2, 2, foamCol);
-          }
+          if (landL && landT) fill(ox + 4, oy + 4, 2, 2, foamCol);
+          if (landL && landB) fill(ox + 4, oy + TILE_PX - 6, 2, 2, foamCol);
 
-          // 2. Crisp 16-Bit Horizontal Pixel Wave Glints (alternating cleanly between Frame 0 & Frame 1)
+          // 2. Crisp 16-Bit Horizontal Pixel Wave Glints across all sea bands (NO broken vertical seams!)
+          const depthBand = dist;
           const seed = hash2D(tx * 13 + 7, tz * 17 + 3);
-          if (dist >= 1 && seed > 0.62) {
+          if (dist >= 1 && seed > 0.58) {
             const wx0 = ox + 4 + Math.floor(seed * 14) + (f === 1 ? 2 : 0);
             const wy0 = oy + 6 + Math.floor(hash2D(tx + 31, tz + 19) * 18);
             const waveCol =
-              dist <= 4
-                ? 'rgba(182, 252, 248, 0.58)'
-                : dist <= 8
-                  ? 'rgba(128, 228, 236, 0.42)'
-                  : 'rgba(92, 168, 214, 0.28)';
+              depthBand <= 4 ? bf.glint[0] :
+              depthBand <= 7 ? bf.glint[1] :
+              depthBand <= 10 ? bf.glint[2] :
+              bf.glint[3];
             fill(wx0, wy0, 8, 2, waveCol);
-            fill(wx0 + 2, wy0 - 1, 4, 1, 'rgba(240, 255, 255, 0.52)');
+            if (depthBand <= 6) {
+              fill(wx0 + 2, wy0 - 1, 4, 1, foamCol);
+            }
           }
 
-          // 3. Subtle 16-bit '+' Sparkle Pixel on Shallow & Mid Water
-          if (dist >= 2 && dist <= 9 && seed > 0.935 && ((tx + tz + f) % 2 === 0)) {
+          // 3. Subtle 16-bit '+' Sparkle Pixel on Shallow & Upper Mid Water
+          if (dist >= 2 && depthBand <= 8 && seed > 0.935 && ((tx + tz + f) % 2 === 0)) {
             const spx = ox + 15;
             const spy = oy + 15;
-            fill(spx - 2, spy, 5, 1, 'rgba(240, 255, 255, 0.92)');
-            fill(spx, spy - 2, 1, 5, 'rgba(240, 255, 255, 0.92)');
+            fill(spx - 2, spy, 5, 1, foamCol);
+            fill(spx, spy - 2, 1, 5, foamCol);
           }
         }
       }
@@ -437,30 +564,74 @@ export class WorldBuilder {
     const ctx = canvas.getContext('2d');
     ctx.imageSmoothingEnabled = false;
 
-    const tintCol = new THREE.Color(biome.tint || '#ffffff');
-    const tr = tintCol.r, tg = tintCol.g, tb = tintCol.b;
+    const BIOME_TERRAIN_PALETTES = {
+      peninsula: {
+        gBase: '#428648', gLight: '#549a54', gDark: '#306a3a', gShade: '#224e30',
+        dBase: '#c4ae88', dLight: '#d8c49e', dDark: '#a48e6c', dEdge: '#705c44', dRim: '#2e6238',
+        bankDark: '#1e382a', bankSoil: '#70563e', bankHi: '#9b6b42', shoreShadow1: '#1c6b74', shoreShadow2: '#298e96',
+        wShallow: '#4fd1c5', wShalHi: '#6be2d6', wMidA: '#2d99ad', wMidB: '#1f7491', wMidTrench: '#1a6580', wDeep: '#165272', wTrench: '#124461',
+        flagRim: '#445360', flagMid: '#8598a6', flagHi: '#a9bcc9', flagSpec: '#c4d5e0', flagShade: '#697b8b',
+      },
+      marsh: {
+        gBase: '#33482d', gLight: '#435e38', gDark: '#253621', gShade: '#192618',
+        dBase: '#5d5342', dLight: '#736752', dDark: '#473f32', dEdge: '#2e2921', dRim: '#23331f',
+        bankDark: '#16241a', bankSoil: '#4a3d2e', bankHi: '#69563f', shoreShadow1: '#114d3d', shoreShadow2: '#1b6e56',
+        wShallow: '#39b385', wShalHi: '#4ec999', wMidA: '#21785e', wMidB: '#134d42', wMidTrench: '#0f3d35', wDeep: '#0a2b29', wTrench: '#061f1e',
+        flagRim: '#28362a', flagMid: '#556958', flagHi: '#6f8572', flagSpec: '#879e89', flagShade: '#3e4f41',
+      },
+      fjord: {
+        gBase: '#dceaf7', gLight: '#eef7ff', gDark: '#bdd4eb', gShade: '#9dbbd9',
+        dBase: '#c4d9ed', dLight: '#daeafa', dDark: '#a3bed9', dEdge: '#7a9ab8', dRim: '#99b8d6',
+        bankDark: '#3d5873', bankSoil: '#8ca9c7', bankHi: '#b5d0eb', shoreShadow1: '#236694', shoreShadow2: '#398bc2',
+        wShallow: '#68c8f5', wShalHi: '#8ed9ff', wMidA: '#2e7ab8', wMidB: '#1b4f85', wMidTrench: '#14406e', wDeep: '#0e2d54', wTrench: '#091f3d',
+        flagRim: '#4a647d', flagMid: '#8ea8c2', flagHi: '#b8d1e8', flagSpec: '#d9ecff', flagShade: '#6c87a3',
+      },
+      atoll: {
+        gBase: '#ecd28c', gLight: '#f7e1a1', gDark: '#d6b66d', gShade: '#ba9852',
+        dBase: '#c99f68', dLight: '#deb67e', dDark: '#a8814f', dEdge: '#7a5934', dRim: '#b89454',
+        bankDark: '#7a5e32', bankSoil: '#c49f5e', bankHi: '#e3c07d', shoreShadow1: '#1c969c', shoreShadow2: '#30bfc2',
+        wShallow: '#4ef2de', wShalHi: '#78fff0', wMidA: '#1db0b8', wMidB: '#146e8c', wMidTrench: '#105c78', wDeep: '#0c3f5e', wTrench: '#082c45',
+        flagRim: '#785a36', flagMid: '#c4a476', flagHi: '#dec295', flagSpec: '#f2dbb3', flagShade: '#9e7f54',
+      },
+      chasm: {
+        gBase: '#3d3330', gLight: '#4f423e', gDark: '#2b2321', gShade: '#1d1716',
+        dBase: '#2a2730', dLight: '#3c3845', dDark: '#1d1b22', dEdge: '#121016', dRim: '#211b1a',
+        bankDark: '#171110', bankSoil: '#472a20', bankHi: '#733f2a', shoreShadow1: '#7d2f14', shoreShadow2: '#a8441d',
+        wShallow: '#d97630', wShalHi: '#f29446', wMidA: '#96391e', wMidB: '#5e1a16', wMidTrench: '#471211', wDeep: '#330c0e', wTrench: '#240708',
+        flagRim: '#17141a', flagMid: '#3f3a47', flagHi: '#595263', flagSpec: '#756c80', flagShade: '#2b2730',
+      },
+      void: {
+        gBase: '#283052', gLight: '#36416e', gDark: '#1d233d', gShade: '#13172b',
+        dBase: '#3c4363', dLight: '#505980', dDark: '#2c314a', dEdge: '#1b1f33', dRim: '#1f2542',
+        bankDark: '#12142b', bankSoil: '#363b63', bankHi: '#565d94', shoreShadow1: '#23317a', shoreShadow2: '#3449a8',
+        wShallow: '#5878d9', wShalHi: '#7596f5', wMidA: '#3a3299', wMidB: '#201861', wMidTrench: '#17114d', wDeep: '#0d092e', wTrench: '#07041c',
+        flagRim: '#1b1e36', flagMid: '#484f78', flagHi: '#656fa1', flagSpec: '#8894cf', flagShade: '#323759',
+      },
+    };
+    const pal = BIOME_TERRAIN_PALETTES[biome.id] || BIOME_TERRAIN_PALETTES.peninsula;
 
-    // Riftwater Cove Signature Coastal Emerald & Sun-Bleached Sandstone Palette
-    const G_BASE   = rgbStr(tintRgb([66, 134, 72], tr, tg, tb));
-    const G_LIGHT  = rgbStr(tintRgb([84, 154, 84], tr, tg, tb));
-    const G_DARK   = rgbStr(tintRgb([48, 106, 58], tr, tg, tb));
-    const G_SHADE  = rgbStr(tintRgb([34, 78, 48], tr, tg, tb));
+    const G_BASE   = pal.gBase;
+    const G_LIGHT  = pal.gLight;
+    const G_DARK   = pal.gDark;
+    const G_SHADE  = pal.gShade;
 
-    const D_BASE   = rgbStr(tintRgb([196, 174, 136], tr, tg, tb));
-    const D_LIGHT  = rgbStr(tintRgb([216, 196, 158], tr, tg, tb));
-    const D_DARK   = rgbStr(tintRgb([164, 142, 108], tr, tg, tb));
-    const D_EDGE   = rgbStr(tintRgb([112, 92, 68], tr, tg, tb));
-    const D_RIM    = rgbStr(tintRgb([46, 98, 56], tr, tg, tb));
+    const D_BASE   = pal.dBase;
+    const D_LIGHT  = pal.dLight;
+    const D_DARK   = pal.dDark;
+    const D_EDGE   = pal.dEdge;
+    const D_RIM    = pal.dRim;
 
-    const BANK_DARK = rgbStr(tintRgb([30, 56, 42], tr, tg, tb));
-    const BANK_SOIL = rgbStr(tintRgb([112, 86, 62], tr, tg, tb));
+    const BANK_DARK = pal.bankDark;
+    const BANK_SOIL = pal.bankSoil;
+    const SHORE_SH1 = pal.shoreShadow1;
+    const SHORE_SH2 = pal.shoreShadow2;
 
-    // Distinct 16-Bit Water Depth Bands (No smooth airbrushed gradient!)
-    const W_SHALLOW = biome.id === 'peninsula' ? '#46cbc6' : biome.waterShallow;
-    const W_SHAL_HI = biome.id === 'peninsula' ? '#5cdad4' : biome.waterShallow;
-    const W_MID     = biome.id === 'peninsula' ? '#2590aa' : biome.waterMid;
-    const W_DEEP    = biome.id === 'peninsula' ? '#185f8e' : biome.waterDeep;
-    const W_ABYSS   = biome.id === 'peninsula' ? '#113464' : biome.waterAbyss;
+    const W_SHALLOW     = pal.wShallow;
+    const W_SHAL_HI     = pal.wShalHi;
+    const W_MID_A       = pal.wMidA;
+    const W_MID_B       = pal.wMidB;
+    const W_DEEP_SEA    = pal.wDeep;
+    const W_DEEP_TRENCH = pal.wTrench;
 
     const px = (x, y, w, h, col) => {
       ctx.fillStyle = col;
@@ -633,17 +804,17 @@ export class WorldBuilder {
         px(px2, py2, 2, 2, D_DARK);
       }
 
-      // Coastal Harbor Slate Flagstones with 3-tone bevel & mortar shadow along center path tiles!
+      // Biome-matched Flagstones along center path tiles (never blue slate on sand/lava!)
       if ((tx + tz * 2) % 3 === 0 && (nU || nD) && (nL || nR)) {
         const sx = ox + 7 + Math.floor(hash2D(tx * 7, tz * 13) * 6);
         const sy = oy + 8 + Math.floor(hash2D(tx * 11, tz * 5) * 6);
-        px(sx - 1, sy, 14, 9, '#445360');
-        px(sx, sy - 1, 12, 11, '#445360');
-        px(sx, sy, 12, 9, '#8598a6');
-        px(sx + 1, sy + 1, 9, 3, '#a9bcc9');
-        px(sx + 2, sy + 1, 5, 1, '#c4d5e0');
-        px(sx + 2, sy + 7, 9, 2, '#697b8b');
-        px(sx + 6, sy + 4, 2, 2, '#6c7e8e');
+        px(sx - 1, sy, 14, 9, pal.flagRim);
+        px(sx, sy - 1, 12, 11, pal.flagRim);
+        px(sx, sy, 12, 9, pal.flagMid);
+        px(sx + 1, sy + 1, 9, 3, pal.flagHi);
+        px(sx + 2, sy + 1, 5, 1, pal.flagSpec);
+        px(sx + 2, sy + 7, 9, 2, pal.flagShade);
+        px(sx + 6, sy + 4, 2, 2, pal.flagShade);
       }
     };
 
@@ -655,6 +826,7 @@ export class WorldBuilder {
     const isWaterTile = (tx, tz) => {
       if (tz < 0 || tz >= MAP_ROWS) return false;
       if (tx < 0) return false;
+      if (isAutoIslandTile(tx, tz)) return false;
       if (tx >= MAP_COLS) return true;
       return tx >= SHORE_COL_BY_ROW[tz];
     };
@@ -665,42 +837,56 @@ export class WorldBuilder {
         const ox = tx * TILE_PX;
         const oy = tz * TILE_PX;
 
-        if (tx >= shoreTx) {
-          // DISTINCT 16-BIT WATER DEPTH BANDS (Zero smooth airbrushed gradient!)
-          const distShore = tx - shoreTx;
-          const southBias = tz >= 15 ? Math.floor((tz - 14) * 0.65) : 0;
-          const depthBand = distShore + southBias;
+        if (tx >= shoreTx && !isAutoIslandTile(tx, tz)) {
+          // SMOOTH ORGANIC 16-BIT WATER DEPTH CONTOURS (ZERO 90-degree vertical checkered seam bugs!)
+          const smoothShoreAtY = (py) => {
+            const rowF = Math.max(0, Math.min(MAP_ROWS - 1.001, py / TILE_PX));
+            const r0 = Math.floor(rowF);
+            const r1 = Math.min(MAP_ROWS - 1, r0 + 1);
+            const frac = rowF - r0;
+            return (SHORE_COL_BY_ROW[r0] * (1 - frac) + SHORE_COL_BY_ROW[r1] * frac) * TILE_PX;
+          };
 
-          let waterCol = W_SHALLOW;
-          let ditherPrev = null;
-          if (depthBand >= 12) {
-            waterCol = W_ABYSS;
-            if (depthBand === 12) ditherPrev = W_DEEP;
-          } else if (depthBand >= 8) {
-            waterCol = W_DEEP;
-            if (depthBand === 8) ditherPrev = W_MID;
-          } else if (depthBand >= 4) {
-            waterCol = W_MID;
-            if (depthBand === 4) ditherPrev = W_SHALLOW;
-          }
-
-          px(ox, oy, TILE_PX, TILE_PX, waterCol);
-
-          // Classic 16-bit Bayer-like pixel dither strip at band boundaries (sharp & authentic!)
-          if (ditherPrev) {
-            for (let y = 0; y < TILE_PX; y += 2) {
-              for (let x = 0; x < 6; x += 2) {
-                if (((x + y) / 2) % 2 === 0 && (x < 4 || y % 4 === 0)) {
-                  px(ox + x, oy + y, 2, 2, ditherPrev);
-                }
-              }
+          for (let ly = 0; ly < TILE_PX; ly += 2) {
+            const wy = oy + ly;
+            const shorePx = smoothShoreAtY(wy);
+            const waveCurve = Math.sin(wy * 0.022) * 14 + Math.cos(wy * 0.011) * 9;
+            for (let lx = 0; lx < TILE_PX; lx += 2) {
+              const wx = ox + lx;
+              const dTiles = (wx - shorePx + waveCurve) / TILE_PX;
+              const bayer = (((wx >> 1) + (wy >> 1)) & 1) === 0;
+              let col = W_SHALLOW;
+              if (dTiles >= 11.15) col = W_DEEP_SEA;
+              else if (dTiles >= 10.85) col = bayer ? W_DEEP_SEA : W_MID_B;
+              else if (dTiles >= 8.15) col = W_MID_B;
+              else if (dTiles >= 7.85) col = bayer ? W_MID_B : W_MID_A;
+              else if (dTiles >= 5.15) col = W_MID_A;
+              else if (dTiles >= 4.85) col = bayer ? W_MID_A : W_SHALLOW;
+              px(wx, wy, 2, 2, col);
             }
           }
 
-          // Subtle shallow sunlit sandy ripples on shallow band tiles
-          if (depthBand <= 3 && (tx + tz) % 2 === 0) {
+          const distShore = tx - shoreTx;
+
+          // Subtle shallow sunlit sandy ripples on shallow band tiles (dist 0..4)
+          if (distShore <= 4 && (tx + tz) % 2 === 0) {
             px(ox + 6, oy + 10, 10, 2, W_SHAL_HI);
             px(ox + 16, oy + 22, 8, 2, W_SHAL_HI);
+          }
+
+          // Organic 16-bit underwater shelf/trench depth shading in Mid-B & Deep Sea (biome-matched!)
+          if (distShore >= 9) {
+            const hDepth = hash2D(tx * 19 + 5, tz * 23 + 11);
+            if (hDepth > 0.52) {
+              const sw = 12 + Math.floor(hDepth * 10);
+              const sh = 6 + Math.floor(hash2D(tx + 7, tz + 3) * 6);
+              const sx0 = ox + 4 + Math.floor(hash2D(tx + 3, tz + 17) * (TILE_PX - sw - 4));
+              const sy0 = oy + 4 + Math.floor(hash2D(tx + 11, tz + 5) * (TILE_PX - sh - 4));
+              const trenchCol = distShore >= 11 ? W_DEEP_TRENCH : pal.wMidTrench;
+              px(sx0, sy0, sw, sh, trenchCol);
+              px(sx0 + 2, sy0 - 2, sw - 4, 2, trenchCol);
+              px(sx0 + 2, sy0 + sh, sw - 4, 2, trenchCol);
+            }
           }
 
           // Crisp submerged bank drop shadow along ALL water edges touching land (left, top, bottom, corners!)
@@ -710,25 +896,25 @@ export class WorldBuilder {
           const landTL = !isWaterTile(tx - 1, tz - 1);
           const landBL = !isWaterTile(tx - 1, tz + 1);
           if (landL) {
-            px(ox, oy, 3, TILE_PX, '#1c6b74');
-            px(ox + 3, oy, 2, TILE_PX, '#298e96');
+            px(ox, oy, 3, TILE_PX, SHORE_SH1);
+            px(ox + 3, oy, 2, TILE_PX, SHORE_SH2);
           }
           if (landT) {
-            px(ox, oy, TILE_PX, 4, '#1c6b74');
-            px(ox, oy + 4, TILE_PX, 2, '#298e96');
+            px(ox, oy, TILE_PX, 4, SHORE_SH1);
+            px(ox, oy + 4, TILE_PX, 2, SHORE_SH2);
           }
           if (landB) {
-            px(ox, oy + TILE_PX - 3, TILE_PX, 3, '#1c6b74');
-            px(ox, oy + TILE_PX - 5, TILE_PX, 2, '#298e96');
+            px(ox, oy + TILE_PX - 3, TILE_PX, 3, SHORE_SH1);
+            px(ox, oy + TILE_PX - 5, TILE_PX, 2, SHORE_SH2);
           }
           if (!landL && !landT && landTL) {
-            px(ox, oy, 4, 4, '#1c6b74');
-            px(ox + 4, oy, 2, 4, '#298e96');
-            px(ox, oy + 4, 4, 2, '#298e96');
+            px(ox, oy, 4, 4, SHORE_SH1);
+            px(ox + 4, oy, 2, 4, SHORE_SH2);
+            px(ox, oy + 4, 4, 2, SHORE_SH2);
           }
           if (!landL && !landB && landBL) {
-            px(ox, oy + TILE_PX - 4, 4, 4, '#1c6b74');
-            px(ox + 4, oy + TILE_PX - 4, 2, 4, '#298e96');
+            px(ox, oy + TILE_PX - 4, 4, 4, SHORE_SH1);
+            px(ox + 4, oy + TILE_PX - 4, 2, 4, SHORE_SH2);
           }
         } else {
           if (isPath[tz][tx] === 1) {
@@ -737,13 +923,14 @@ export class WorldBuilder {
             drawGrassTile(tx, tz);
           }
 
-          // FULL 16-BIT AUTOTILED SHORELINE BANK BORDERS & ROUNDED CORNERS!
+          // FULL 16-BIT AUTOTILED SHORELINE & ISLAND BANK BORDERS & ROUNDED CORNERS!
           const wE  = isWaterTile(tx + 1, tz);
+          const wW  = isWaterTile(tx - 1, tz);
           const wS  = isWaterTile(tx, tz + 1);
           const wN  = isWaterTile(tx, tz - 1);
           const wSE = isWaterTile(tx + 1, tz + 1);
           const wNE = isWaterTile(tx + 1, tz - 1);
-          const BANK_HI = '#9b6b42';
+          const BANK_HI = pal.bankHi;
 
           // East (Right) Vertical Shoreline Bank
           if (wE) {
@@ -752,6 +939,16 @@ export class WorldBuilder {
             px(ox + TILE_PX - 2, oy, 2, TILE_PX, BANK_DARK);
             for (let sy = 2; sy < TILE_PX; sy += 6) {
               px(ox + TILE_PX - 6, oy + sy, 2, 3, G_SHADE);
+            }
+          }
+
+          // West (Left) Vertical Shoreline Bank (for Top-Right Auto-Rod Island!)
+          if (wW) {
+            px(ox, oy, 2, TILE_PX, BANK_DARK);
+            px(ox + 2, oy, 2, TILE_PX, BANK_SOIL);
+            px(ox + 4, oy, 2, TILE_PX, G_DARK);
+            for (let sy = 2; sy < TILE_PX; sy += 6) {
+              px(ox + 4, oy + sy, 2, 3, G_SHADE);
             }
           }
 
@@ -794,6 +991,22 @@ export class WorldBuilder {
             px(ox + TILE_PX - 6, oy + 4, 2, 2, BANK_SOIL);
             px(ox + TILE_PX - 4, oy + 4, 2, 2, BANK_DARK);
             px(ox + TILE_PX - 6, oy + 2, 2, 2, BANK_DARK);
+          }
+          if (wW && wS) {
+            px(ox, oy + TILE_PX - 4, 4, 4, W_MID_A);
+            px(ox + 4, oy + TILE_PX - 2, 2, 2, W_MID_A);
+            px(ox, oy + TILE_PX - 6, 2, 2, W_MID_A);
+            px(ox + 4, oy + TILE_PX - 6, 2, 2, BANK_SOIL);
+            px(ox + 2, oy + TILE_PX - 6, 2, 2, BANK_DARK);
+            px(ox + 4, oy + TILE_PX - 4, 2, 2, BANK_DARK);
+          }
+          if (wW && wN) {
+            px(ox, oy, 4, 4, W_MID_A);
+            px(ox + 4, oy, 2, 2, W_MID_A);
+            px(ox, oy + 4, 2, 2, W_MID_A);
+            px(ox + 4, oy + 4, 2, 2, BANK_SOIL);
+            px(ox + 2, oy + 4, 2, 2, BANK_DARK);
+            px(ox + 4, oy + 2, 2, 2, BANK_DARK);
           }
 
           // Inner Concave Corners (where diagonal neighbor is water -> crisp soil/grass corner bevel!)
@@ -861,17 +1074,125 @@ export class WorldBuilder {
     }
 
     // -------------------------------------------------------------------------
-    // 4. NORTH-CENTER HOMESTEAD FRONT PORCH STEP (Connects Cabin Door to Path!)
+    // 4. NORTH-CENTER HOMESTEAD FRONT DOORMAT (Cozy woven welcome mat before Cabin Door)
     // -------------------------------------------------------------------------
-    const stepX = Math.round((-1.5 - MAP_MIN_X) * TILE_PX) - 24;
-    const stepY = Math.round((-5.1 - MAP_MIN_Z) * TILE_PX) + 4;
-    // Crisp 16-bit stone & timber porch threshold step
-    px(stepX - 2, stepY - 2, 52, 20, '#362116');
-    px(stepX, stepY, 48, 16, '#a87448');
-    px(stepX, stepY, 48, 4, '#cc9564');
-    px(stepX, stepY + 12, 48, 4, '#7d4d2c');
-    px(stepX + 16, stepY, 2, 16, '#5c361e');
-    px(stepX + 32, stepY, 2, 16, '#5c361e');
+    const matX = Math.round((-1.5 - MAP_MIN_X) * TILE_PX) - 22;
+    const matY = Math.round((-5.1 - MAP_MIN_Z) * TILE_PX) + 2;
+    const matW = 44;
+    const matH = 20;
+    // Soft ground shadow beneath doormat
+    px(matX - 1, matY + matH, matW + 2, 2, 'rgba(38, 24, 15, 0.42)');
+    // Short woven side fringe tassels (left & right)
+    for (let fy = matY + 2; fy < matY + matH - 2; fy += 4) {
+      px(matX - 3, fy, 3, 2, '#b98f5c');
+      px(matX - 2, fy + 1, 2, 1, '#8c6438');
+      px(matX + matW, fy, 3, 2, '#b98f5c');
+      px(matX + matW, fy + 1, 2, 1, '#8c6438');
+    }
+    // Crisp dark stitched outer border
+    px(matX - 1, matY - 1, matW + 2, matH + 2, '#422218');
+    // Warm crimson/terracotta fabric trim
+    px(matX, matY, matW, matH, '#8c342b');
+    px(matX, matY, matW, 2, '#a94438');
+    px(matX, matY + matH - 2, matW, 2, '#69241d');
+    // Coir / burlap woven center field
+    px(matX + 4, matY + 3, matW - 8, matH - 6, '#c79a62');
+    // Subtle pixel-art woven fiber texture & inner stitching
+    for (let wy = matY + 4; wy < matY + matH - 4; wy += 2) {
+      for (let wx = matX + 5; wx < matX + matW - 5; wx += 4) {
+        const alt = ((wx + wy) >> 1) % 2 === 0;
+        px(wx, wy, 2, 1, alt ? '#d8b07a' : '#b2834c');
+      }
+    }
+    // Classic small geometric center motif (subtle dark weave diamond + flanking bars)
+    const mcx = matX + Math.floor(matW / 2);
+    const mcy = matY + Math.floor(matH / 2);
+    px(mcx - 10, mcy - 1, 5, 2, '#7a3026');
+    px(mcx + 5, mcy - 1, 5, 2, '#7a3026');
+    px(mcx - 2, mcy - 2, 4, 4, '#7a3026');
+    px(mcx - 1, mcy - 1, 2, 2, '#dfb882');
+
+    // -------------------------------------------------------------------------
+    // 5. LOOT CHEST ROUND STONE PEDESTAL (Raised circular stone plinth beneath Loot Chest)
+    // -------------------------------------------------------------------------
+    const chestCx = Math.round((0.35 - MAP_MIN_X) * TILE_PX);
+    const chestCz = Math.round((-3.65 - MAP_MIN_Z) * TILE_PX);
+    const pedCy = chestCz - 6;
+    const pedRx = 28;
+    const pedRy = 18;
+    const pedH = 6; // raised stone pedestal front riser height
+
+    // 5a. Soft cast shadow beneath the round pedestal
+    for (let y = pedCy - pedRy; y <= pedCy + pedRy + pedH + 4; y += 2) {
+      for (let x = chestCx - pedRx - 4; x <= chestCx + pedRx + 4; x += 2) {
+        if (x < 0 || x >= W || y < 0 || y >= H) continue;
+        const nd = Math.hypot((x - chestCx) / (pedRx + 3), (y - (pedCy + pedH + 2)) / (pedRy + 1));
+        if (nd <= 1.0) {
+          px(x, y, 2, 2, 'rgba(30, 26, 22, 0.34)');
+        }
+      }
+    }
+
+    // 5b. Cylindrical stone riser side wall (gives crisp 3D raised plinth thickness)
+    for (let dy = pedH; dy >= 1; dy -= 2) {
+      for (let y = pedCy - pedRy + dy - 2; y <= pedCy + pedRy + dy + 2; y += 2) {
+        for (let x = chestCx - pedRx - 2; x <= chestCx + pedRx + 2; x += 2) {
+          if (x < 0 || x >= W || y < 0 || y >= H) continue;
+          const dx = x - chestCx;
+          const ly = y - (pedCy + dy);
+          if (ly < 0) continue; // only lower/front half forms the visible side wall
+          const nd = Math.hypot(dx / (pedRx + 2), ly / (pedRy + 2));
+          if (nd > 1.0) continue;
+          const ndInner = Math.hypot(dx / pedRx, ly / pedRy);
+          if (ndInner > 1.0) {
+            px(x, y, 2, 2, '#39404d');
+          } else {
+            const ang = Math.atan2(ly, dx);
+            const seam = Math.abs(((ang / (Math.PI / 6)) % 1 + 1) % 1) < 0.13;
+            const col = seam ? '#434b59' : (dy >= pedH - 1 ? '#535c6b' : '#6b7585');
+            px(x, y, 2, 2, col);
+          }
+        }
+      }
+    }
+
+    // 5c. Top circular dressed stone surface with radial curb blocks & inner medallion
+    for (let y = pedCy - pedRy - 2; y <= pedCy + pedRy + 2; y += 2) {
+      for (let x = chestCx - pedRx - 2; x <= chestCx + pedRx + 2; x += 2) {
+        if (x < 0 || x >= W || y < 0 || y >= H) continue;
+        const dx = x - chestCx;
+        const dy = y - pedCy;
+        const ndOuter = Math.hypot(dx / (pedRx + 2), dy / (pedRy + 2));
+        if (ndOuter > 1.0) continue;
+        const nd = Math.hypot(dx / pedRx, dy / pedRy);
+
+        if (nd > 1.0) {
+          // Crisp dark stone rim outline
+          px(x, y, 2, 2, '#39404d');
+        } else if (nd > 0.66) {
+          // Outer ring of wedge-cut border stones
+          const ang = Math.atan2(dy, dx);
+          const seam = Math.abs(((ang / (Math.PI / 6)) % 1 + 1) % 1) < 0.11;
+          if (seam) {
+            px(x, y, 2, 2, '#555f6e');
+          } else if (dy < -pedRy * 0.42 && nd > 0.84) {
+            // Sunlit upper-front bevel highlight
+            px(x, y, 2, 2, '#c0cad6');
+          } else {
+            const seg = Math.floor(((ang + Math.PI) / (Math.PI * 2)) * 12);
+            px(x, y, 2, 2, seg % 2 === 0 ? '#9faab8' : '#909baa');
+          }
+        } else if (nd > 0.58) {
+          // Crisp circular inner mortar groove
+          px(x, y, 2, 2, '#5a6473');
+        } else {
+          // Flat center stone pad beneath the chest
+          const st = hash2D(x * 13 + 5, y * 19 + 3);
+          const col = st > 0.72 ? '#adb8c6' : st > 0.30 ? '#98a3b2' : '#8b96a6';
+          px(x, y, 2, 2, col);
+        }
+      }
+    }
 
     return {
       texture: canvasToPixelTexture(canvas, 1, 1, false),
@@ -892,7 +1213,40 @@ export class WorldBuilder {
     const s1 = this.catalog.sheet1;
     const custom = this.catalog.custom;
     const ex = this.catalog.extra || {};
+    const bm = this.catalog.biomes || {};
     const biomeTint = biome.tint || '#ffffff';
+
+    // Stitch any 1-bay biome pier PNG into a seamless 2-bay horizontal pier matching DOCK_BOUNDS!
+    const getBiomeDockSprite = () => {
+      const rawPier =
+        biome.id === 'marsh' ? bm.marsh_pier :
+        biome.id === 'fjord' ? bm.fjord_pier :
+        biome.id === 'atoll' ? bm.atoll_pier :
+        biome.id === 'chasm' ? bm.chasm_pier :
+        biome.id === 'void'  ? bm.void_pier  :
+        null;
+      if (!rawPier || !rawPier.canvas) return custom?.woodenDock || null;
+      const src = rawPier.canvas;
+      const sw = src.width;
+      const sh = src.height;
+      // Crop out top ~29% upper ramp/steps so only the crisp horizontal plank deck & pilings remain
+      const cropY = Math.round(sh * 0.29);
+      const cropH = sh - cropY;
+      const pc = document.createElement('canvas');
+      pc.width = sw * 2 - 14;
+      pc.height = cropH;
+      const pctx = pc.getContext('2d');
+      pctx.imageSmoothingEnabled = false;
+      pctx.drawImage(src, 0, cropY, sw, cropH, 0, 0, sw, cropH);
+      pctx.drawImage(src, 0, cropY, sw, cropH, sw - 14, 0, sw, cropH);
+      return {
+        canvas: pc,
+        texture: canvasToPixelTexture(pc, 1, 1, false),
+        width: pc.width,
+        height: pc.height,
+      };
+    };
+    const activeDockSprite = getBiomeDockSprite();
 
     // =========================================================================
     // LAYER 0: CRISP 40x24 TILED PIXEL-ART TERRAIN & STEPPED WATER BANDS
@@ -919,6 +1273,11 @@ export class WorldBuilder {
     const placeSubmerged = (spr, h, x, z, opacity = 0.78, tint = '#b8f4f2', order = 7) => {
       if (!spr) return null;
       const qSpr = quantizeSpriteToPPU(spr, h, UNIFIED_PPU);
+      if (qSpr.texture) {
+        qSpr.texture.minFilter = THREE.NearestFilter;
+        qSpr.texture.magFilter = THREE.NearestFilter;
+        qSpr.texture.generateMipmaps = false;
+      }
       const w = h * (qSpr.width / Math.max(1, qSpr.height));
       const mat = new THREE.MeshBasicMaterial({
         map: qSpr.texture,
@@ -939,31 +1298,47 @@ export class WorldBuilder {
       return { mesh, mat };
     };
 
+    // Biome-harmonized submerged pond-bed decor (well clear of moored rowboat at x=4.55, z=3.15!)
+    const SUBMERGED_TINTS = {
+      peninsula: { shallow: '#d4faf4', mid: '#0c354c', kelp: '#c2f4ec', kelpDeep: '#144b66' },
+      marsh:     { shallow: '#a4e8c4', mid: '#0a2b24', kelp: '#8cdcb0', kelpDeep: '#0d3b32' },
+      fjord:     { shallow: '#d0eeff', mid: '#0e2d54', kelp: '#b2dffc', kelpDeep: '#143c6b' },
+      atoll:     { shallow: '#d8fff8', mid: '#0c435c', kelp: '#aef7ec', kelpDeep: '#12546e' },
+      chasm:     { shallow: '#d98a52', mid: '#3d100c', kelp: null,      kelpDeep: null },
+      void:      { shallow: '#9c96f0', mid: '#140d42', kelp: null,      kelpDeep: null },
+    };
+    const subTint = SUBMERGED_TINTS[biome.id] || SUBMERGED_TINTS.peninsula;
+
+    // Shallow Zone (strictly clear of the boat mooring zone z=2.2..4.2, x=3.2..6.0!)
+    if (ex.underwater_driftwood && biome.id !== 'chasm' && biome.id !== 'void') {
+      placeSubmerged(ex.underwater_driftwood, 1.30, getShoreX(6.1) + 3.4, 6.1, 0.78, subTint.shallow, 7);
+    }
+    if (ex.sunken_bottle_skull && biome.id !== 'chasm') {
+      placeSubmerged(ex.sunken_bottle_skull, 0.90, getShoreX(-4.6) + 2.6, -4.6, 0.80, subTint.shallow, 7);
+    }
+    if (ex.sunken_anchor && biome.id !== 'chasm') {
+      placeSubmerged(ex.sunken_anchor, 1.18, getShoreX(-2.8) + 4.1, -2.8, 0.76, subTint.shallow, 7);
+    }
+    // Mid-Depth Line: subtle dark underwater rocks & seabed silhouettes matched to biome water
     if (ex.underwater_rocks) {
-      placeSubmerged(ex.underwater_rocks, 1.55, getShoreX(-3.6) + 4.3, -3.6, 0.80, '#c2f7f4', 7);
+      placeSubmerged(ex.underwater_rocks, 1.55, getShoreX(-3.5) + 6.4, -3.5, 0.32, subTint.mid, 7);
+      placeSubmerged(ex.underwater_rocks, 1.45, getShoreX(-6.4) + 6.1, -6.4, 0.28, subTint.mid, 7);
+      placeSubmerged(ex.underwater_rocks, 1.60, getShoreX(6.4) + 6.5, 6.4, 0.30, subTint.mid, 7);
     }
-    if (ex.underwater_driftwood) {
-      placeSubmerged(ex.underwater_driftwood, 1.35, getShoreX(4.4) + 3.5, 4.4, 0.76, '#b0eceb', 7);
+    if (ex.sunken_chest && biome.id !== 'chasm') {
+      placeSubmerged(ex.sunken_chest, 1.12, getShoreX(-1.1) + 7.6, -1.1, 0.30, subTint.mid, 7);
     }
-    if (ex.sunken_chest) {
-      placeSubmerged(ex.sunken_chest, 1.15, getShoreX(-1.2) + 6.4, -1.2, 0.76, '#96dce6', 7);
-    }
-    if (ex.sunken_anchor) {
-      placeSubmerged(ex.sunken_anchor, 1.25, getShoreX(3.5) + 5.6, 3.5, 0.70, '#88cedd', 7);
-    }
-    if (ex.sunken_bottle_skull) {
-      placeSubmerged(ex.sunken_bottle_skull, 0.92, getShoreX(6.0) + 3.2, 6.0, 0.76, '#b4eee8', 7);
-    }
-    if (ex.underwater_crystal) {
-      placeSubmerged(ex.underwater_crystal, 1.35, getShoreX(4.2) + 10.8, 4.2, 0.78, '#8beeff', 7);
-    }
-    if (ex.kelp_1 && ex.kelp_2) {
+    if (ex.kelp_1 && ex.kelp_2 && subTint.kelp) {
       [
-        [getShoreX(-2.2) + 2.35, -2.2, 1.12, 0],
-        [getShoreX(3.1) + 2.55,  3.1,  1.15, 1],
-        [getShoreX(-5.0) + 3.10, -5.0, 1.05, 0],
-      ].forEach(([kx, kz, kh, phase]) => {
-        const entry = placeSubmerged(ex.kelp_1, kh, kx, kz, 0.82, '#c8f8f0', 8);
+        [getShoreX(-6.8) + 2.15, -6.8, 1.08, 1, 0.76, subTint.kelp],
+        [getShoreX(-4.8) + 3.00, -4.8, 1.05, 0, 0.78, subTint.kelp],
+        [getShoreX(-2.2) + 2.35, -2.2, 1.12, 0, 0.78, subTint.kelp],
+        [getShoreX(6.8) + 2.25,   6.8, 1.12, 0, 0.76, subTint.kelp],
+        [getShoreX(1.8) + 6.80,   1.8, 1.10, 1, 0.38, subTint.kelpDeep],
+        [getShoreX(-3.8) + 7.10, -3.8, 1.08, 0, 0.35, subTint.kelpDeep],
+        [getShoreX(5.4) + 6.90,   5.4, 1.14, 1, 0.35, subTint.kelpDeep],
+      ].forEach(([kx, kz, kh, phase, op, tintCol]) => {
+        const entry = placeSubmerged(ex.kelp_1, kh, kx, kz, op, tintCol, 8);
         if (entry) this.kelpEntries.push({ mat: entry.mat, phase });
       });
     }
@@ -1003,14 +1378,61 @@ export class WorldBuilder {
     this.worldGroup.add(this.waterFoamMesh);
 
     // =========================================================================
-    // LAYER 2.5: LILYPADS STRICTLY ON SHALLOW SHORELINE TILES (ZERO OVERLAPS!)
+    // LAYER 2.5: BIOME SHALLOW WATER PROPS (Lilypads / Ice Floes / Coral Reefs / Lava Rocks / Crystals!)
     // =========================================================================
-    if (custom?.lilyPadLotus && custom?.lilyPadPlain) {
+    if (biome.id === 'fjord' && bm.fjord_ice_floe) {
       [
+        { xOff: 1.85, z: -7.6, h: 0.92 },
+        { xOff: 2.45, z: -4.4, h: 1.05 },
+        { xOff: 1.70, z: -2.2, h: 0.85 },
+        { xOff: 2.30, z: 5.8,  h: 0.96 },
+        { xOff: 1.80, z: 7.9,  h: 0.88 },
+      ].forEach((fl) => {
+        const lx = getShoreX(fl.z) + fl.xOff;
+        this.placeSprite(bm.fjord_ice_floe, fl.h, lx, 0.16, fl.z, { castShadow: false, customRenderOrder: 22 });
+      });
+    } else if (biome.id === 'atoll' && bm.atoll_coral) {
+      [
+        { xOff: 1.75, z: -6.8, h: 1.08 },
+        { xOff: 2.55, z: -4.2, h: 1.15 },
+        { xOff: 1.95, z: -2.1, h: 0.96 },
+        { xOff: 2.25, z: 5.5,  h: 1.10 },
+        { xOff: 1.65, z: 7.6,  h: 1.02 },
+      ].forEach((cr) => {
+        const lx = getShoreX(cr.z) + cr.xOff;
+        this.placeSprite(bm.atoll_coral, cr.h, lx, 0.16, cr.z, { castShadow: false, customRenderOrder: 22 });
+      });
+    } else if (biome.id === 'chasm' && bm.chasm_lava_rock) {
+      [
+        { xOff: 2.00, z: -6.4, h: 1.05 },
+        { xOff: 2.65, z: -3.8, h: 1.18 },
+        { xOff: 1.85, z: -1.9, h: 0.95 },
+        { xOff: 2.35, z: 5.6,  h: 1.12 },
+        { xOff: 1.80, z: 7.8,  h: 1.00 },
+      ].forEach((lr) => {
+        const lx = getShoreX(lr.z) + lr.xOff;
+        this.placeSprite(bm.chasm_lava_rock, lr.h, lx, 0.16, lr.z, { castShadow: false, customRenderOrder: 22 });
+      });
+    } else if (biome.id === 'void' && bm.void_crystal) {
+      [
+        { xOff: 2.15, z: -6.6, h: 0.98 },
+        { xOff: 1.80, z: -3.9, h: 1.08 },
+        { xOff: 2.55, z: -1.8, h: 0.92 },
+        { xOff: 2.10, z: 5.8,  h: 1.04 },
+        { xOff: 1.75, z: 7.9,  h: 0.96 },
+      ].forEach((vc) => {
+        const lx = getShoreX(vc.z) + vc.xOff;
+        this.placeSprite(bm.void_crystal, vc.h, lx, 0.16, vc.z, { castShadow: false, customRenderOrder: 22 });
+      });
+    } else if (custom?.lilyPadLotus && custom?.lilyPadPlain) {
+      [
+        { spr: custom.lilyPadPlain, xOff: 1.45, z: -8.2, h: 0.68 },
+        { spr: custom.lilyPadLotus, xOff: 2.35, z: -6.8, h: 0.84 },
         { spr: custom.lilyPadLotus, xOff: 1.55, z: -4.2, h: 0.86 },
         { spr: custom.lilyPadPlain, xOff: 2.05, z: -2.4, h: 0.64 },
-        { spr: custom.lilyPadPlain, xOff: 1.95, z: 3.3,  h: 0.64 },
         { spr: custom.lilyPadLotus, xOff: 1.65, z: 6.2,  h: 0.84 },
+        { spr: custom.lilyPadPlain, xOff: 2.40, z: 7.5,  h: 0.68 },
+        { spr: custom.lilyPadLotus, xOff: 1.50, z: 8.6,  h: 0.82 },
       ].forEach((lp) => {
         const lx = getShoreX(lp.z) + lp.xOff;
         this.placeSprite(lp.spr, lp.h, lx, 0.16, lp.z, {
@@ -1018,39 +1440,56 @@ export class WorldBuilder {
           customRenderOrder: 22,
         });
       });
+      if (biome.id === 'marsh' && bm.marsh_log) {
+        [
+          { xOff: 2.55, z: -4.8, h: 0.96 },
+          { xOff: 2.30, z: 5.4,  h: 0.92 },
+        ].forEach((lg) => {
+          this.placeSprite(bm.marsh_log, lg.h, getShoreX(lg.z) + lg.xOff, 0.16, lg.z, {
+            castShadow: false,
+            customRenderOrder: 22,
+          });
+        });
+      }
     }
-
-    // =========================================================================
-    // LAYER 3: WOODEN PIER FIRMLY ANCHORED INTO FLAT BANK (ZERO OVERLAPPING ROCKS/REEDS!)
-    // =========================================================================
-    if (!isTutorial) {
+    // Extra north & south shoreline reeds & mossy pebbles ONLY in temperate/marsh biomes (not in lava/snow/void!)
+    if (ex.cattails && (biome.id === 'peninsula' || biome.id === 'marsh')) {
       [
-        { x: 3.15, z: -1.15, d: 2.0 },
-        { x: 3.15, z: 3.10, d: 2.0 },
-      ].forEach((wing) => {
-        const wGeo = new THREE.PlaneGeometry(1.36, wing.d);
-        wGeo.rotateX(-Math.PI / 2);
-        const wMesh = new THREE.Mesh(
-          wGeo,
-          new THREE.MeshBasicMaterial({
-            map: s2.pier.bridgeVert.texture,
-            transparent: true,
-            depthTest: false,
-            depthWrite: false,
-          })
-        );
-        wMesh.position.set(wing.x, 0.235, wing.z);
-        wMesh.renderOrder = 33;
-        wMesh.frustumCulled = false;
-        this.worldGroup.add(wMesh);
+        { xOff: 0.55, z: -8.4, h: 1.05 },
+        { xOff: 0.65, z: -6.4, h: 1.12 },
+        { xOff: 0.55, z: -5.1, h: 1.02 },
+        { xOff: 0.60, z: 7.2,  h: 1.10 },
+        { xOff: 0.50, z: 8.5,  h: 1.04 },
+      ].forEach((ct) => {
+        const cx = getShoreX(ct.z) + ct.xOff;
+        this.placeSprite(ex.cattails, ct.h, cx, 0.18, ct.z, {
+          castShadow: false,
+          customRenderOrder: 100 + Math.round((ct.z + 20) * 10),
+        });
+      });
+    }
+    if (ex.mossy_pebbles && (biome.id === 'peninsula' || biome.id === 'marsh')) {
+      [
+        { xOff: -0.55, z: -7.6, h: 0.62 },
+        { xOff: -0.60, z: -5.8, h: 0.58 },
+        { xOff: -0.55, z: 6.6,  h: 0.64 },
+        { xOff: -0.65, z: 8.2,  h: 0.60 },
+      ].forEach((mp) => {
+        const mx = getShoreX(mp.z) + mp.xOff;
+        this.placeSprite(ex.mossy_pebbles, mp.h, mx, 0.28, mp.z, {
+          castShadow: false,
+          customRenderOrder: 45,
+        });
       });
     }
 
-    if (custom?.woodenDock) {
+    // =========================================================================
+    // LAYER 3: WOODEN PIER FIRMLY ANCHORED INTO FLAT BANK (IDENTICAL LAYOUT ACROSS ALL 6 BIOMES!)
+    // =========================================================================
+    if (activeDockSprite) {
       const dockW = DOCK_BOUNDS.maxX - DOCK_BOUNDS.minX + 0.16;
-      const dockScreenH = dockW * (custom.woodenDock.height / custom.woodenDock.width);
-      const qDock = quantizeSpriteToPPU(custom.woodenDock, dockScreenH, UNIFIED_PPU);
-      // Compensate camera pitch so wooden pier planks have true 1:1 square pixels (zero vertical squish!)
+      const dockScreenH = dockW * (activeDockSprite.height / activeDockSprite.width);
+      const qDock = quantizeSpriteToPPU(activeDockSprite, dockScreenH, UNIFIED_PPU);
       const dockGeo = new THREE.PlaneGeometry(dockW, dockScreenH / CAM_SIN_PITCH);
       dockGeo.rotateX(-Math.PI / 2);
       const dockMesh = new THREE.Mesh(
@@ -1111,15 +1550,22 @@ export class WorldBuilder {
       });
     }
 
-    // 2. North-Center Homestead: Angler's Cabin on Clean Flat Dirt/Stone Yard
-    this.placeSprite(s2.props.cabinFront, 4.85, -1.5, 0.30, -5.5, {
+    // 2. North-Center Homestead: Biome-Specific Angler's Cabin on Clean Flat Yard
+    const cabinSpr =
+      biome.id === 'marsh' && bm.marsh_cabin ? bm.marsh_cabin :
+      biome.id === 'fjord' && bm.fjord_cabin ? bm.fjord_cabin :
+      biome.id === 'atoll' && bm.atoll_cabin ? bm.atoll_cabin :
+      biome.id === 'chasm' && bm.chasm_cabin ? bm.chasm_cabin :
+      biome.id === 'void'  && bm.void_cabin  ? bm.void_cabin  :
+      s2.props.cabinFront;
+    this.placeSprite(cabinSpr, 4.85, -1.5, 0.30, -5.5, {
       shadowScale: 1.15,
       footprint: { rx: 1.80, rz: 1.15 },
       addCollider: true,
     });
 
-    // Hanging Fish Sign above Cabin Entrance (matches concept art!)
-    if (ex.fish_sign) {
+    // Hanging Fish Sign above Peninsula Cabin Entrance (matches default cabin door height!)
+    if (ex.fish_sign && biome.id === 'peninsula') {
       this.placeSprite(ex.fish_sign, 0.72, -1.5, 2.55, -5.42, {
         castShadow: false,
         customRenderOrder: 100 + Math.round((-5.5 + 20) * 10) + 2,
@@ -1141,13 +1587,6 @@ export class WorldBuilder {
         addCollider: true,
       });
     }
-    if (ex.wooden_bench) {
-      this.placeSprite(ex.wooden_bench, 0.95, -3.95, 0.30, -3.45, {
-        shadowScale: 0.86,
-        footprint: { rx: 0.62, rz: 0.36 },
-        addCollider: true,
-      });
-    }
     if (ex.arrow_sign) {
       this.placeSprite(ex.arrow_sign, 1.15, -4.85, 0.30, 0.15, {
         shadowScale: 0.55,
@@ -1155,62 +1594,63 @@ export class WorldBuilder {
         addCollider: true,
       });
     }
+    // Small wooden Catch Odds Signpost right in the middle of the wooden pier!
+    if (ex.fish_sign) {
+      this.placeSprite(ex.fish_sign, 0.88, 4.45, 0.30, 0.30, {
+        castShadow: false,
+        customRenderOrder: 100 + Math.round((0.30 + 20) * 10) + 1,
+      });
+    }
 
     // Harbor Shopkeeper NPC warmly greeting the player beside the Cabin Porch!
     if (ex.npc_idle_1) {
-      const npcPlaced = this.placeSprite(ex.npc_idle_1, 1.82, -2.75, 0.30, -3.65, {
+      const npcPlaced = this.placeSprite(ex.npc_idle_1, 1.82, -3.35, 0.30, -3.25, {
         shadowScale: 0.72,
         footprint: { rx: 0.42, rz: 0.35 },
         addCollider: true,
       });
       if (npcPlaced) {
-        this.shopkeeperEntry = { mat: npcPlaced.mat, x: -2.75, z: -3.65 };
+        this.shopkeeperEntry = {
+          mat: npcPlaced.mat,
+          sprite: npcPlaced.sprite,
+          x: -3.35,
+          z: -3.25,
+          height: 1.82,
+          baseW: Math.abs(npcPlaced.sprite.scale.x),
+        };
       }
     }
 
-    // 3. Unobstructed Loot Chest beside Cabin Porch (1.65 tiles clear of water, rocks & reeds!)
+    // 3. Unobstructed Loot Chest resting firmly on its round stone pedestal beside Cabin Porch!
     const chestSpr = ex.chest_closed || s1.artifacts[4] || s1.artifacts[3] || s2.props.fishFilledCrate;
-    const chestPlaced = this.placeSprite(chestSpr, 1.08, 0.35, 0.30, -3.65, {
-      shadowScale: 0.88,
+    const chestPlaced = this.placeSprite(chestSpr, 1.08, 0.35, 0.26, -3.57, {
+      shadowScale: 0.84,
       footprint: { rx: 0.62, rz: 0.50 },
       addCollider: true,
     });
     if (chestPlaced) this.crateSpriteMat = chestPlaced.mat;
 
-    // Biome 2+ Landmarks (kept off Starter Tutorial Peninsula)
+    // Biome-specific Lantern by Old Barnaby (keeping the RED auto-rod shore zone completely open!)
     const lamps = s2.props.lamppostsAndSign;
     const warmLamp =
-      biome.id === 'marsh' && ex.marsh_lantern ? ex.marsh_lantern :
-      biome.id === 'chasm' && ex.chasm_brazier ? ex.chasm_brazier :
-      biome.id === 'void'  && ex.void_orb_lamp ? ex.void_orb_lamp :
+      biome.id === 'marsh' && bm.marsh_lantern ? bm.marsh_lantern :
+      biome.id === 'fjord' && bm.fjord_lantern ? bm.fjord_lantern :
+      biome.id === 'chasm' && bm.chasm_brazier ? bm.chasm_brazier :
+      biome.id === 'void'  && bm.void_orb_lamp ? bm.void_orb_lamp :
       (lamps[1] || lamps[0]);
     const isCustomBiomeLamp =
-      (biome.id === 'marsh' && Boolean(ex.marsh_lantern)) ||
-      (biome.id === 'chasm' && Boolean(ex.chasm_brazier)) ||
-      (biome.id === 'void'  && Boolean(ex.void_orb_lamp));
-    const signPost = lamps[3] || lamps[lamps.length - 1];
-    if (!isTutorial) {
-      this.placeSprite(s2.props.trophyBoard, 2.25, -4.4, 0.30, -4.4, {
-        shadowScale: 0.90,
-        footprint: { rx: 1.0, rz: 0.55 },
-        addCollider: true,
-      });
-      if (signPost) {
-        this.placeSprite(signPost, 1.80, -5.5, 0.30, -0.6, {
-          shadowScale: 0.60,
-          footprint: { rx: 0.55, rz: 0.45 },
-          addCollider: true,
-        });
-      }
-    }
+      (biome.id === 'marsh' && Boolean(bm.marsh_lantern)) ||
+      (biome.id === 'fjord' && Boolean(bm.fjord_lantern)) ||
+      (biome.id === 'chasm' && Boolean(bm.chasm_brazier)) ||
+      (biome.id === 'void'  && Boolean(bm.void_orb_lamp));
 
-    // Two Grounded Village Lanterns flanking the Cabin-Portal & Cabin-Pier paths (clear of Loot Chest!)
     const lampHaloColor =
       biome.id === 'marsh' ? 0x7eff9e :
+      biome.id === 'fjord' ? 0xffe29c :
       biome.id === 'chasm' ? 0xff8a3d :
       biome.id === 'void'  ? 0xb374ff :
       0xffc86b;
-    [[-5.0, -2.0], [0.45, -1.35]].forEach(([lx, lz]) => {
+    [[-5.0, -2.0]].forEach(([lx, lz]) => {
       const lp = this.placeSprite(warmLamp, isCustomBiomeLamp ? 2.15 : 2.55, lx, 0.30, lz, {
         shadowScale: 0.55,
         footprint: { rx: 0.45, rz: 0.40 },
@@ -1237,9 +1677,11 @@ export class WorldBuilder {
     // 4. Dense Multi-Layered Forest Enclosing North, West & South Map Borders (Biome-Unique Trees!)
     const pines = s2.props.pineTrees;
     const biomeTrees =
-      biome.id === 'marsh' && ex.marsh_willow ? [ex.marsh_willow, pines[0]] :
-      biome.id === 'chasm' && ex.chasm_dead_tree ? [ex.chasm_dead_tree] :
-      biome.id === 'void'  && ex.void_star_tree ? [ex.void_star_tree] :
+      biome.id === 'marsh' && bm.marsh_willow ? [bm.marsh_willow] :
+      biome.id === 'fjord' && bm.fjord_pine_tall ? [bm.fjord_pine_tall, bm.fjord_pine_med || bm.fjord_pine_tall] :
+      biome.id === 'atoll' && bm.atoll_palm_l ? [bm.atoll_palm_l, bm.atoll_palm_r || bm.atoll_palm_l] :
+      biome.id === 'chasm' && bm.chasm_tree ? [bm.chasm_tree] :
+      biome.id === 'void'  && bm.void_pine_purple ? [bm.void_pine_purple, bm.void_pine_teal || bm.void_pine_purple] :
       (ex.oak_tree && ex.maple_tree ? [pines[0], pines[1] || pines[0], ex.oak_tree, ex.maple_tree] : pines);
     const forestSpots = [
       // Dense North Forest Canopy Wall enclosing top edge cleanly
@@ -1271,8 +1713,10 @@ export class WorldBuilder {
 
     // 5. Complete, Properly Capped Boulders & Biome Rocks (Non-overlapping, clear of Pier & Chest!)
     const rocks =
-      biome.id === 'marsh' && ex.marsh_hollow_log ? [ex.marsh_hollow_log, ...(s2.props.boulders || [])] :
-      biome.id === 'chasm' && ex.chasm_volcano_rock ? [ex.chasm_volcano_rock] :
+      biome.id === 'marsh' && bm.marsh_log ? [bm.marsh_log] :
+      biome.id === 'fjord' && bm.fjord_bush ? [bm.fjord_bush, ...(s2.props.boulders || [])] :
+      biome.id === 'atoll' && bm.atoll_shells ? [bm.atoll_shells, ...(s2.props.boulders || [])] :
+      biome.id === 'chasm' && bm.chasm_boulder ? [bm.chasm_boulder] :
       biome.id === 'void'  && ex.void_monolith ? [ex.void_monolith] :
       (s2.props.boulders || []);
     if (rocks.length > 0) {
@@ -1295,9 +1739,11 @@ export class WorldBuilder {
 
     // 6. Bushes, Berry Shrubs, Stumps, Mushrooms & Biome Flora (Well-spaced, zero clipping!)
     const fol =
-      biome.id === 'marsh' && ex.marsh_mushrooms ? [ex.marsh_mushrooms] :
-      biome.id === 'chasm' && ex.chasm_amber_crystal ? [ex.chasm_amber_crystal] :
-      biome.id === 'void'  && ex.void_amethyst_crystal ? [ex.void_amethyst_crystal] :
+      biome.id === 'marsh' && bm.marsh_mushrooms ? [bm.marsh_mushrooms, bm.marsh_fern || bm.marsh_mushrooms] :
+      biome.id === 'fjord' && bm.fjord_bush ? [bm.fjord_bush] :
+      biome.id === 'atoll' && bm.atoll_hibiscus ? [bm.atoll_hibiscus, bm.atoll_shells || bm.atoll_hibiscus] :
+      biome.id === 'chasm' && bm.chasm_crystal ? [bm.chasm_crystal, bm.chasm_brazier || bm.chasm_crystal] :
+      biome.id === 'void'  && bm.void_crystal ? [bm.void_crystal, bm.void_orb_lamp || bm.void_crystal] :
       (ex.flower_bush && ex.berry_bush ? [ex.flower_bush, ex.berry_bush, ...(s2.props.foliage || [])] : (s2.props.foliage || []));
     if (fol.length > 0) {
       [
@@ -1351,6 +1797,7 @@ export class WorldBuilder {
           [-10.2, 2.1, 0], [-6.1, -0.5, 1], [-3.3, -1.6, 2],
           [0.9, -2.5, 0],  [-1.9, 2.5, 1],  [-5.8, 3.6, 3],
           [-10.5, -0.4, 2], [0.8, 2.7, 1],
+          [9.7, -6.3, 0], [11.3, -4.6, 2],
         ].forEach(([tx, tz, ti]) => {
           this.placeSprite(tufts[ti % tufts.length], 0.56, tx, 0.28, tz, {
             castShadow: false,
@@ -1360,8 +1807,17 @@ export class WorldBuilder {
       }
     }
 
-    // 7. Cattail Reeds STRICTLY on Shallow Shoreline Tiles (Well clear of Pier & Lilypads!)
-    if (custom?.cattails) {
+    // Cozy Island Accent (small biome bush/crystal on top-left corner of the Auto-Rod Island, clear of the rig!)
+    if (fol.length > 0) {
+      this.placeSprite(fol[0], 0.92, 9.65, 0.30, -6.35, {
+        shadowScale: 0.72,
+        footprint: null,
+        addCollider: false,
+      });
+    }
+
+    // 7. Cattail Reeds STRICTLY on Shallow Shoreline Tiles in Peninsula & Marsh (not Lava/Snow/Void!)
+    if (custom?.cattails && (biome.id === 'peninsula' || biome.id === 'marsh')) {
       [
         [getShoreX(-6.0) + 0.45, -6.0, 1.32],
         [getShoreX(4.8) + 0.45,  4.8,  1.32],
@@ -1406,14 +1862,16 @@ export class WorldBuilder {
     const palettes = {
       peninsula: { hi: '#e8f5f7', mid: '#b7d7e0', low: '#7daab8' },
       marsh:     { hi: '#d4f5e4', mid: '#8ccdb6', low: '#589986' },
+      fjord:     { hi: '#f2f9ff', mid: '#c2def5', low: '#86b2d6' },
+      atoll:     { hi: '#fff6e0', mid: '#bcebe8', low: '#72c7cc' },
       chasm:     { hi: '#edd2c5', mid: '#bf8d7d', low: '#85584c' },
       void:      { hi: '#e3d9ff', mid: '#a28bd9', low: '#6a52a3' },
     };
     const pal = palettes[biome?.id] || palettes.peninsula;
 
-    // Extended canvas (50x34 world units -> 400x272 px at 8px/tile) covering the outer dark-blue margin!
+    // Extended canvas (50x36 world units -> 400x288 px at 8px/tile) covering the outer dark-blue margin!
     const EXT_W = MAP_COLS + 10;
-    const EXT_H = MAP_ROWS + 10;
+    const EXT_H = MAP_ROWS + 12;
     const MIN_X = -EXT_W * 0.5;
     const MIN_Z = -EXT_H * 0.5;
     const S = 8;
@@ -1444,11 +1902,11 @@ export class WorldBuilder {
         puffs.push({ x: wx + 0.3, z: -12.3 + (j - 0.5) * 0.5, r: 1.9 + j * 0.55 });
       }
 
-      // 3. SOUTH Cutoff (z >= +11.4, covering the dark blue bottom void outside the map)
+      // 3. SOUTH Cutoff (shifted 1 tile further south: z >= +12.4)
       for (let wx = -23.5; wx <= 23.5; wx += 1.35) {
         const j = hash2D(Math.round(wx * 10) + seedOff, 83);
-        puffs.push({ x: wx, z: 15.2, r: 4.2 + j * 0.7 });
-        puffs.push({ x: wx - 0.3, z: 12.3 + (j - 0.5) * 0.5, r: 1.9 + j * 0.55 });
+        puffs.push({ x: wx, z: 16.2, r: 4.2 + j * 0.7 });
+        puffs.push({ x: wx - 0.3, z: 13.3 + (j - 0.5) * 0.5, r: 1.9 + j * 0.55 });
       }
 
       const field = new Float32Array(FW * FH);
@@ -1504,7 +1962,7 @@ export class WorldBuilder {
       });
       const mesh = new THREE.Mesh(geo, mat);
       mesh.position.set(0, 2.55 + layer * 0.10, 0);
-      mesh.renderOrder = 365 + layer;
+      mesh.renderOrder = 460 + layer; // Strictly above all trees (max z=+12 -> renderOrder ~420)
       mesh.frustumCulled = false;
       this.worldGroup.add(mesh);
       this.borderFogMeshes.push({ mesh, layer });
@@ -1513,7 +1971,118 @@ export class WorldBuilder {
 
   refreshCrateVisual() {}
 
+  /**
+   * Builds the cozy 2nd location: Fisherman's Cabin Interior via modular CabinInteriorBuilder!
+   * Enforces strict grid snap, rotation = 0, NearestFilter, generateMipmaps = false, alphaTest = 0.5.
+   */
+  buildCabinInterior(aquariumFishIds = []) {
+    buildCabinInteriorScene(this, aquariumFishIds);
+  }
+
+  refreshCabinAquarium(aquariumFishIds = []) {
+    if (!this.isInterior || !this.cabinAquariumGroup) return;
+    while (this.cabinAquariumGroup.children.length > 0) {
+      this.cabinAquariumGroup.remove(this.cabinAquariumGroup.children[0]);
+    }
+    this.cabinAquariumSwimmers = [];
+    this.cabinAquariumBubbles = [];
+
+    const pool = this.catalog?.lootCatalog || [];
+    const chosen = (aquariumFishIds || [])
+      .map((id) => pool.find((it) => it.id === id))
+      .filter(Boolean)
+      .slice(0, 5);
+
+    const baseRenderOrder = 100 + Math.round((-3.10 + 20) * 10) + 4;
+    // Dedicated vertical swimming lanes strictly inside the inner glass bounds (never clips frame or gravel!)
+    const lanesY = [2.14, 1.98, 1.82, 2.06, 1.90];
+    const spansX = [0.38, 0.34, 0.40, 0.32, 0.36];
+
+    chosen.forEach((entry, idx) => {
+      const rawSpr = entry.sprite;
+      if (!rawSpr?.texture) return;
+      const h = 0.28 + (idx % 2) * 0.04;
+      const spr = quantizeSpriteToPPU(rawSpr, h, UNIFIED_PPU);
+      spr.texture.minFilter = THREE.NearestFilter;
+      spr.texture.magFilter = THREE.NearestFilter;
+      spr.texture.generateMipmaps = false;
+      const mat = new THREE.SpriteMaterial({
+        map: spr.texture,
+        transparent: true,
+        alphaTest: 0.5,
+        opacity: 0.96,
+        depthTest: false,
+        depthWrite: false,
+      });
+      const sprite = new THREE.Sprite(mat);
+      const aspect = Math.min(2.1, spr.width / Math.max(1, spr.height));
+      const w = h * aspect;
+      sprite.scale.set(w, h, 1);
+      const baseY = lanesY[idx % lanesY.length];
+      sprite.position.set(2.10, baseY, -2.98);
+      sprite.renderOrder = baseRenderOrder + idx;
+      sprite.frustumCulled = false;
+      this.cabinAquariumGroup.add(sprite);
+      this.cabinAquariumSwimmers.push({
+        sprite,
+        baseX: 2.10,
+        spanX: spansX[idx % spansX.length],
+        baseY,
+        w,
+        h,
+        phase: idx * 1.65,
+        speed: 0.42 + (idx % 3) * 0.14,
+      });
+    });
+
+    // Subtle rising pixel air-bubbles inside the aquarium glass!
+    const bc = document.createElement('canvas');
+    bc.width = 4;
+    bc.height = 4;
+    const bctx = bc.getContext('2d');
+    bctx.fillStyle = '#c8f8ff';
+    bctx.fillRect(1, 0, 2, 4);
+    bctx.fillRect(0, 1, 4, 2);
+    bctx.fillStyle = '#ffffff';
+    bctx.fillRect(1, 1, 1, 1);
+    const bTex = canvasToPixelTexture(bc, 1, 1, false);
+    for (let i = 0; i < 4; i++) {
+      const bMat = new THREE.SpriteMaterial({
+        map: bTex,
+        transparent: true,
+        opacity: 0.72,
+        depthTest: false,
+        depthWrite: false,
+      });
+      const bSpr = new THREE.Sprite(bMat);
+      bSpr.scale.set(0.08, 0.08, 1);
+      const bx = 1.68 + i * 0.28;
+      bSpr.position.set(bx, 1.72, -2.97);
+      bSpr.renderOrder = baseRenderOrder + 10 + i;
+      bSpr.frustumCulled = false;
+      this.cabinAquariumGroup.add(bSpr);
+      this.cabinAquariumBubbles.push({
+        sprite: bSpr,
+        baseX: bx,
+        phase: i * 0.37,
+        speed: 0.26 + (i % 2) * 0.08,
+      });
+    }
+  }
+
   isWalkable(x, z) {
+    if (this.isInterior) {
+      const inMainFloor = x >= -6.15 && x <= 6.15 && z >= -2.55 && z <= 5.45;
+      const inExitAlcove = x >= -1.15 && x <= 1.15 && z >= 5.45 && z <= 6.65;
+      if (!inMainFloor && !inExitAlcove) return false;
+      for (const c of this.colliders) {
+        if (x >= c.minX && x <= c.maxX && z >= c.minZ && z <= c.maxZ) {
+          return false;
+        }
+      }
+      return true;
+    }
+
     if (x < -11.6 || z < -6.8 || z > 6.4) return false;
     const isTutorial = this.currentBiome?.id === 'peninsula';
 
@@ -1546,6 +2115,94 @@ export class WorldBuilder {
   }
 
   update(dt, elapsedTime, particles, envState = null) {
+    if (this.isInterior) {
+      // Animate live fish swimming cleanly inside the aquarium glass bounds
+      for (const af of this.cabinAquariumSwimmers) {
+        const s = Math.sin(elapsedTime * af.speed + af.phase);
+        const dir = Math.cos(elapsedTime * af.speed + af.phase);
+        af.sprite.position.x = af.baseX + s * (af.spanX || 0.36);
+        af.sprite.position.y = af.baseY + Math.sin(elapsedTime * 1.9 + af.phase) * 0.035;
+        af.sprite.scale.x = dir >= 0 ? -Math.abs(af.w) : Math.abs(af.w);
+      }
+      // Rising air-bubbles inside the aquarium
+      for (const bb of (this.cabinAquariumBubbles || [])) {
+        const t = (elapsedTime * bb.speed + bb.phase) % 1;
+        bb.sprite.position.y = 1.68 + t * 0.62;
+        bb.sprite.position.x = bb.baseX + Math.sin(elapsedTime * 3.5 + bb.phase * 6) * 0.03;
+      }
+      // Subtle cozy fireplace hearth flicker
+      if (this.cabinFireGlowMat) {
+        this.cabinFireGlowMat.opacity = 0.44 + Math.sin(elapsedTime * 7.5) * 0.08 + Math.cos(elapsedTime * 11.2) * 0.05;
+      }
+      // Animated pixel-art living window scene (6 FPS: sky, drifting clouds, stars/moon, pines & rain!)
+      if (this.cabinWindowCtx && this.cabinWindowTex && (elapsedTime - (this._lastWinDrawT || -1)) > 0.16) {
+        this._lastWinDrawT = elapsedTime;
+        const ctx = this.cabinWindowCtx;
+        const wl = String(envState?.weatherLabel || '').toLowerCase();
+        const isNight = wl.includes('night');
+        const isRain = wl.includes('rain');
+        const isSunset = wl.includes('sunset');
+        const isDawn = wl.includes('dawn');
+
+        // 1. Sky bands
+        const topCol = isNight ? '#0e1b38' : isRain ? '#436478' : isSunset ? '#b5563b' : isDawn ? '#6a5b94' : '#3ca8db';
+        const midCol = isNight ? '#172c54' : isRain ? '#5b7f94' : isSunset ? '#e68646' : isDawn ? '#a58cc7' : '#6fd0ee';
+        const botCol = isNight ? '#223e6b' : isRain ? '#7498ab' : isSunset ? '#f7be72' : isDawn ? '#e0b8c8' : '#b2ebfa';
+        ctx.fillStyle = topCol; ctx.fillRect(0, 0, 48, 13);
+        ctx.fillStyle = midCol; ctx.fillRect(0, 13, 48, 12);
+        ctx.fillStyle = botCol; ctx.fillRect(0, 25, 48, 15);
+
+        // 2. Stars + Moon (Night) OR Drifting Pixel Clouds (Day/Sunset/Dawn)
+        if (isNight) {
+          ctx.fillStyle = '#fff3b8';
+          ctx.fillRect(34, 5, 5, 5);
+          ctx.fillStyle = topCol;
+          ctx.fillRect(36, 5, 3, 3); // crescent bite
+          const stars = [[6, 5], [14, 9], [22, 4], [28, 11], [41, 13], [10, 15]];
+          stars.forEach(([sx, sy], i) => {
+            const bright = Math.sin(elapsedTime * 2.4 + i * 1.7) > -0.2;
+            ctx.fillStyle = bright ? '#ffffff' : '#9bbbe8';
+            ctx.fillRect(sx, sy, 1, 1);
+          });
+        } else {
+          const cloudCol = isRain ? '#9cb3bf' : isSunset ? '#ffe2b8' : '#ffffff';
+          const c1x = Math.floor((elapsedTime * 2.2) % 58) - 10;
+          const c2x = Math.floor((elapsedTime * 1.5 + 26) % 58) - 10;
+          ctx.fillStyle = cloudCol;
+          ctx.fillRect(c1x, 7, 10, 3); ctx.fillRect(c1x + 2, 5, 6, 2);
+          ctx.fillRect(c2x, 14, 12, 3); ctx.fillRect(c2x + 3, 12, 6, 2);
+        }
+
+        // 3. Shimmering Sea Horizon + Distant Pine Silhouettes
+        ctx.fillStyle = isNight ? '#102845' : isSunset ? '#425b78' : '#267d9e';
+        ctx.fillRect(0, 31, 48, 9);
+        const glintX = Math.floor((elapsedTime * 6) % 36) + 4;
+        ctx.fillStyle = isNight ? '#5c8bc4' : isSunset ? '#ffd88a' : '#a8f2ff';
+        ctx.fillRect(glintX, 34, 4, 1);
+        ctx.fillRect((glintX + 19) % 44, 37, 3, 1);
+
+        // Distant shoreline pines on left & right edge
+        ctx.fillStyle = isNight ? '#0a1829' : '#1d473d';
+        [[2, 26], [7, 28], [40, 27], [44, 25]].forEach(([px, py]) => {
+          ctx.fillRect(px, py, 3, 6);
+          ctx.fillRect(px + 1, py - 2, 1, 2);
+        });
+
+        // 4. Falling Rain Streaks when raining
+        if (isRain) {
+          ctx.fillStyle = 'rgba(210, 240, 255, 0.85)';
+          const rOff = Math.floor(elapsedTime * 24) % 12;
+          for (let rx = 2; rx < 48; rx += 7) {
+            const ry = (rx * 3 + rOff * 3) % 36;
+            ctx.fillRect(rx, ry, 1, 4);
+            ctx.fillRect(rx - 1, ry + 4, 1, 3);
+          }
+        }
+        this.cabinWindowTex.needsUpdate = true;
+      }
+      return;
+    }
+
     // 1. Animate 2-Frame Crisp Pixel-Art Water Shoreline Foam (2 FPS)
     if (this.waterFoamMesh && this.waterFoamFrames.length === 2) {
       const fIdx = Math.floor(elapsedTime * 2.0) % 2;
@@ -1591,10 +2248,16 @@ export class WorldBuilder {
       const rawNpc = near && ex.npc_wave
         ? ex.npc_wave
         : (Math.floor(elapsedTime * 1.1) % 2 === 0 ? ex.npc_idle_1 : (ex.npc_idle_2 || ex.npc_idle_1));
-      const npcSpr = rawNpc ? quantizeSpriteToPPU(rawNpc, 1.82, UNIFIED_PPU) : null;
+      const npcSpr = rawNpc ? quantizeSpriteToPPU(rawNpc, this.shopkeeperEntry.height, UNIFIED_PPU) : null;
       if (npcSpr && this.shopkeeperEntry.mat.map !== npcSpr.texture) {
         this.shopkeeperEntry.mat.map = npcSpr.texture;
         this.shopkeeperEntry.mat.needsUpdate = true;
+        if (this.shopkeeperEntry.sprite) {
+          const newW = this.shopkeeperEntry.height * (npcSpr.width / Math.max(1, npcSpr.height));
+          this.shopkeeperEntry.sprite.scale.set(newW, this.shopkeeperEntry.height, 1);
+          // Anchor torso & feet identically on the left while the waving arm extends right!
+          this.shopkeeperEntry.sprite.position.x = (newW - this.shopkeeperEntry.baseW) * 0.5;
+        }
       }
     }
 

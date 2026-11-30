@@ -2,12 +2,31 @@ import * as THREE from 'three';
 import { DRONE_MODES } from '../data/gameData.js';
 import { getShoreX } from '../world/WorldBuilder.js';
 
+// 1 Auto-Fishing Rod Stand per Biome — placed on the cozy Top-Right Water Island!
 export const WINCH_SLOT_DEFS = [
-  { id: 0, name: 'North Pier Winch',  fixedX: 3.25, z: -2.05, standX: 3.15, standZ: -1.15, reachX: 5.55, buildCost: 0 },
-  { id: 1, name: 'South Pier Winch',  fixedX: 3.25, z:  3.55, standX: 3.15, standZ:  2.35, reachX: 5.55, buildCost: 65 },
-  { id: 2, name: 'North Cove Shore',  fixedX: null, z: -4.25, standX: 2.10, standZ: -3.55, reachOffset: 2.35, buildCost: 130 },
-  { id: 3, name: 'South Reed Bank',   fixedX: null, z:  5.45, standX: 1.55, standZ:  5.10, reachOffset: 2.35, buildCost: 220 },
+  { id: 0, name: 'Island Auto-Rod', fixedX: 10.9, z: -5.5, standX: 9.8, standZ: -5.5, reachX: 13.8, buildCost: 10000 },
 ];
+
+export const BIOME_WINCH_ECONOMY = {
+  peninsula: { buildCost: 10000, tier2Cost: 18000, tier3Cost: 32000  },
+  marsh:     { buildCost: 16000, tier2Cost: 28000, tier3Cost: 48000  },
+  fjord:     { buildCost: 24000, tier2Cost: 42000, tier3Cost: 70000  },
+  atoll:     { buildCost: 36000, tier2Cost: 62000, tier3Cost: 100000 },
+  chasm:     { buildCost: 52000, tier2Cost: 88000, tier3Cost: 145000 },
+  void:      { buildCost: 75000, tier2Cost: 125000, tier3Cost: 210000 },
+};
+
+export function getBiomeWinchCosts(biomeId = 'peninsula') {
+  return BIOME_WINCH_ECONOMY[biomeId] || BIOME_WINCH_ECONOMY.peninsula;
+}
+
+// Hard-capped Auto-Rod interval: Tier 1 = 150s, Tier 2 = 105s, Tier 3 (MAX) = 60s (never faster than 1 fish/min!)
+export function getAutoRodCycleSec(tier = 1, modeId = 'speed', autoLvl = 1) {
+  const baseByTier = tier >= 3 ? 60 : tier === 2 ? 105 : 150;
+  const lvlBonus = Math.max(0, (autoLvl - 1) * 4);
+  const modeDelta = modeId === 'speed' ? -8 : modeId === 'deep' ? 12 : 6;
+  return Math.max(60, Math.round(baseByTier - lvlBonus + modeDelta));
+}
 
 export class AutoFisherSystem {
   constructor(scene, catalog, lake, particles, sfx) {
@@ -49,7 +68,7 @@ export class AutoFisherSystem {
     const overlays = this.catalog?.sheet3?.upgrades?.autoOverlays || [];
     if (!af) return;
 
-    const winchSpr = af.winchRigs[0];
+    const winchSpr = this.catalog?.biomes?.auto_rod_winch || af.winchRigs[0];
     const buoySpr = af.buoys[0] || af.smallBobbers[0];
     const droneSpr = af.drones[0] || buoySpr;
 
@@ -153,7 +172,7 @@ export class AutoFisherSystem {
         lineGeo,
         haulSprite,
         haulMat,
-        timer: 2.2 + idx * 1.8,
+        timer: 75 + idx * 15,
         pullAnimT: -1,
         appliedTier: -1,
         appliedMode: '',
@@ -172,13 +191,13 @@ export class AutoFisherSystem {
     }
   }
 
-  getNearestWinchSlot(px, pz, biomeId = 'peninsula') {
-    if (biomeId === 'peninsula') return null; // No auto-robots on Starter Tutorial Location!
+  getNearestWinchSlot(px, pz, biomeId = 'peninsula', inBoat = false) {
     let best = null;
     let bestDist = Infinity;
+    const maxRange = inBoat ? 4.3 : 2.8;
     for (const r of this.rigs) {
       const d = Math.hypot(px - r.rigX, pz - r.rigZ);
-      if (d <= 2.15 && d < bestDist) {
+      if (d <= maxRange && d < bestDist) {
         bestDist = d;
         best = r.def;
       }
@@ -206,13 +225,9 @@ export class AutoFisherSystem {
     const overlays = this.catalog?.sheet3?.upgrades?.autoOverlays || [];
     if (!af) return;
 
-    const { upgrades, winchSlots, selectedBaitId, trophyBuffs, envState, biomeId } = gameContext;
-    if (biomeId === 'peninsula') {
-      // Hide all auto-robots, stakes, drones & buoys on Starter Tutorial Location!
-      this.group.visible = false;
-      return;
-    }
-    this.group.visible = true;
+    const { upgrades, activeWinchSlot, selectedBaitId, trophyBuffs, envState, biomeId } = gameContext;
+    this.group.visible = !envState?.isInterior;
+    if (!this.group.visible) return;
     const autoLvl = upgrades.autoEfficiency || 1;
     const maxCap = this.getCrateCapacity(autoLvl);
     const crateFull = this.crateItems.length >= maxCap;
@@ -224,13 +239,13 @@ export class AutoFisherSystem {
     const sprZzz = overlays[3] || overlays[4] || overlays[0];
 
     this.rigs.forEach((rig, idx) => {
-      const slotState = winchSlots[idx] || { built: idx === 0, tier: 1, mode: 'speed' };
+      const slotState = activeWinchSlot || { built: false, tier: 1, mode: 'speed' };
       const built = Boolean(slotState.built);
 
       rig.stakeSprite.visible = !built;
       rig.rigSprite.visible = built;
       rig.buoySprite.visible = built;
-      rig.droneSprite.visible = built;
+      rig.droneSprite.visible = false; // Grounded 16-bit Shore Auto-Rod Stand (no sci-fi hover drone!)
       rig.line.visible = built;
 
       if (!built) {
@@ -256,7 +271,7 @@ export class AutoFisherSystem {
       if (rig.appliedTier !== tierIdx || rig.appliedMode !== modeObj.id) {
         rig.appliedTier = tierIdx;
         rig.appliedMode = modeObj.id;
-        const wSpr = af.winchRigs[Math.min(af.winchRigs.length - 1, tierIdx)];
+        const wSpr = this.catalog?.biomes?.auto_rod_winch || af.winchRigs[Math.min(af.winchRigs.length - 1, tierIdx)];
         const bSpr = af.buoys[Math.min(af.buoys.length - 1, tierIdx)];
         const dSpr = af.drones[Math.min(af.drones.length - 1, modeObj.droneSpriteIdx)];
         if (wSpr) { rig.rigMat.map = wSpr.texture; rig.rigMat.needsUpdate = true; }
@@ -293,14 +308,13 @@ export class AutoFisherSystem {
       }
 
       if (!crateFull) {
-        const tierSpeedMult = 1 + tierIdx * 0.28;
-        const modeSpeedMult = modeObj.id === 'speed' ? 1.35 : 0.95;
-        const cycleSec = 7.4 / (globalDroneSpeed * tierSpeedMult * modeSpeedMult);
+        // Strictly capped >= 60s (max 1 fish/minute even at Tier 3 + max upgrades!)
+        const cycleSec = getAutoRodCycleSec(tierIdx + 1, modeObj.id, autoLvl);
 
         rig.timer -= dt;
         if (rig.timer <= 0) {
-          rig.timer = cycleSec * (0.88 + Math.random() * 0.24);
-          const depthZone = modeObj.id === 'deep' ? 2 : tierIdx >= 1 ? 1 : 0;
+          rig.timer = Math.max(60, cycleSec * (0.95 + Math.random() * 0.12));
+          const depthZone = modeObj.id === 'deep' ? 1 : 0;
           const caught = this.lake.rollCatch({
             depthZone,
             upgrades,

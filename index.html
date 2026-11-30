@@ -3,10 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Riftwater Cove — 16-Bit Fishing Idle-RPG</title>
+  <title>Бухта Разлома — 16-битная Рыбалка RPG</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Press+Start+2P&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/src/style.css" />
 </head>
 <body>
@@ -61,6 +61,7 @@
                   <rect x="9" y="9" width="14" height="14" fill="currentColor" opacity="0.16"/>
                 </svg>
                 <img id="catch-banner-img" alt="" />
+                <div id="catch-fx-particles" class="catch-fx-particles" aria-hidden="true"></div>
                 <span id="catch-size-badge" class="size-pill">MED</span>
               </div>
               <div class="catch-banner-meta">
@@ -82,14 +83,14 @@
       <div class="gb-black-bezel">
         <div class="gb-bezel-header">
           <span class="gb-bezel-dot"></span>
-          <span class="gb-bezel-title">DOT MATRIX · REEL BOY</span>
+          <span class="gb-bezel-title" data-i18n="mg_header">ТОЧЕЧНАЯ МАТРИЦА · КАТУШКА</span>
           <span class="gb-bezel-lines"></span>
         </div>
         <div class="tension-hud-card gb-lcd-screen" id="reel-panel">
           <div class="tension-top-row">
             <span id="reel-rarity-pill" class="rarity-chip">COMMON (MED)</span>
-            <span id="tension-cue-badge" class="gb-cue-pill">PULL!</span>
-            <span class="reel-hint" id="reel-top-hint">HOLD SPACE / LMB</span>
+            <span id="tension-cue-badge" class="gb-cue-pill" data-i18n="mg_pull">ТЯНИ!</span>
+            <span class="reel-hint" id="reel-top-hint" data-i18n="mg_hint">ДЕРЖИ ПРОБЕЛ / ЛКМ</span>
           </div>
 
           <div class="tension-main-layout">
@@ -147,55 +148,13 @@
             </div>
           </div>
 
-          <div class="reel-footer" id="reel-tension-status">REELING IN STEADILY!</div>
+          <div class="reel-footer" id="reel-tension-status">Steady line tension</div>
         </div>
       </div>
     </div>
 
-    <!-- Top-Left Compact Status & Stamina Badge + QA Tester Button -->
+    <!-- Top-Left Unified Info Box (Day/Weather, Time, Biome, Gold, Keys/Scrap, Energy) + QA Tester -->
     <div id="hud-top-left">
-      <div class="stardew-frame status-card">
-        <div class="hearts-row" id="hearts-row" title="Angler Mastery Hearts"></div>
-        <div class="stamina-row" title="Angler Energy">
-          <span class="stamina-tag">EN</span>
-          <div class="stamina-bar-track">
-            <div class="stamina-bar-fill" id="hud-stamina-fill"></div>
-          </div>
-        </div>
-      </div>
-      <button type="button" id="btn-qa-tester" class="qa-tester-toggle" title="Open Animation & Rarity Tester">★ TESTER</button>
-      <div id="qa-tester-drawer" class="stardew-frame qa-drawer hidden">
-        <div class="qa-drawer-head">
-          <span>ANIMATION TESTER</span>
-          <button type="button" class="loader-close-x" id="btn-close-qa">X</button>
-        </div>
-        <div class="qa-section-label">CATCH ANIMATIONS (BALATRO + VFX)</div>
-        <div class="qa-tier-grid" id="qa-tier-grid">
-          <button type="button" class="qa-btn" data-qa-tier="common">Common</button>
-          <button type="button" class="qa-btn" data-qa-tier="uncommon">Uncommon</button>
-          <button type="button" class="qa-btn" data-qa-tier="rare">Rare · Foil</button>
-          <button type="button" class="qa-btn" data-qa-tier="epic">Epic · Holo</button>
-          <button type="button" class="qa-btn" data-qa-tier="legendary">Legendary</button>
-          <button type="button" class="qa-btn" data-qa-tier="mythic">Mythic</button>
-          <button type="button" class="qa-btn" data-qa-tier="celestial">Celestial</button>
-          <button type="button" class="qa-btn" data-qa-tier="chrono">Chrono</button>
-          <button type="button" class="qa-btn" data-qa-tier="eldritch">Eldritch</button>
-          <button type="button" class="qa-btn" data-qa-tier="paradox">Paradox</button>
-          <button type="button" class="qa-btn qa-btn-accent" data-qa-tier="singularity">Singularity</button>
-          <button type="button" class="qa-btn qa-btn-play" id="btn-qa-play-all">▶ Play All</button>
-        </div>
-        <div class="qa-section-label">SYSTEMS &amp; EFFECTS</div>
-        <div class="qa-actions-row">
-          <button type="button" class="qa-btn" id="btn-qa-minigame">Game Boy</button>
-          <button type="button" class="qa-btn" id="btn-qa-levelup">Level Up</button>
-          <button type="button" class="qa-btn" id="btn-qa-fill-chest">Fill Chest</button>
-          <button type="button" class="qa-btn" id="btn-qa-weather">Weather</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Top-Right Classic Stardew Valley Stacked Info Box (Day/Weather, Time, Biome, Gold, Keys/Scrap) -->
-    <div id="hud-top-right">
       <div class="stardew-frame stardew-info-box">
         <div class="info-day-row">
           <img id="hud-weather-icon" class="pixel-icon-18" alt="" />
@@ -214,15 +173,77 @@
           <img id="hud-coin-icon" class="pixel-icon-20" alt="" />
           <span class="gold-val-wrap tabular"><span id="hud-gold-amount">75</span> G</span>
         </div>
-        <div class="info-supplies-row">
-          <span class="supply-item"><img id="hud-key-icon" class="pixel-icon-16" alt="" />Keys: <strong id="hud-keys-count">1</strong></span>
-          <span class="info-dot">•</span>
-          <span class="supply-item"><img id="hud-scrap-icon" class="pixel-icon-16" alt="" />Scrap: <strong id="hud-scrap-count">4</strong></span>
+        <div class="stamina-row hud-en-row" title="Angler Energy">
+          <span class="stamina-tag" data-i18n="energy_tag">ЭН</span>
+          <div class="stamina-bar-track">
+            <div class="stamina-bar-fill" id="hud-stamina-fill"></div>
+          </div>
+        </div>
+      </div>
+      <div class="hud-tools-row">
+        <button type="button" id="btn-open-menu" class="lang-toggle-btn" data-i18n="hud_menu_btn" title="Main Menu">МЕНЮ</button>
+        <button type="button" id="btn-qa-tester" class="qa-tester-toggle" data-i18n="qa_tester" title="Открыть панель тестирования">ТЕСТ</button>
+        <button type="button" id="btn-lang-toggle" class="lang-toggle-btn" title="Switch language">RU / EN</button>
+      </div>
+      <div id="qa-tester-drawer" class="stardew-frame qa-drawer hidden">
+        <div class="qa-drawer-head">
+          <span data-i18n="qa_title">ТЕСТЕР АНИМАЦИЙ</span>
+          <button type="button" class="loader-close-x" id="btn-close-qa">X</button>
+        </div>
+        <div class="qa-section-label" data-i18n="qa_catches">АНИМАЦИИ УЛОВА</div>
+        <div class="qa-tier-grid" id="qa-tier-grid">
+          <button type="button" class="qa-btn" data-qa-tier="common">Common</button>
+          <button type="button" class="qa-btn" data-qa-tier="uncommon">Uncommon</button>
+          <button type="button" class="qa-btn" data-qa-tier="rare">Rare · Foil</button>
+          <button type="button" class="qa-btn" data-qa-tier="epic">Epic · Holo</button>
+          <button type="button" class="qa-btn" data-qa-tier="legendary">Legendary</button>
+          <button type="button" class="qa-btn" data-qa-tier="mythic">Mythic</button>
+          <button type="button" class="qa-btn" data-qa-tier="celestial">Celestial</button>
+          <button type="button" class="qa-btn" data-qa-tier="chrono">Chrono</button>
+          <button type="button" class="qa-btn" data-qa-tier="eldritch">Eldritch</button>
+          <button type="button" class="qa-btn" data-qa-tier="paradox">Paradox</button>
+          <button type="button" class="qa-btn qa-btn-accent" data-qa-tier="singularity">Singularity</button>
+          <button type="button" class="qa-btn qa-btn-play" id="btn-qa-play-all" data-i18n="qa_play_all">Все подряд</button>
+        </div>
+        <div class="qa-section-label" data-i18n="qa_systems">СИСТЕМЫ И ЭФФЕКТЫ</div>
+        <div class="qa-actions-row">
+          <button type="button" class="qa-btn" id="btn-qa-minigame" data-i18n="qa_minigame">Мини-игра</button>
+          <button type="button" class="qa-btn" id="btn-qa-levelup" data-i18n="qa_levelup">Уровень +</button>
+          <button type="button" class="qa-btn" id="btn-qa-fill-chest" data-i18n="qa_fill_chest">Полный сундук</button>
+          <button type="button" class="qa-btn" id="btn-qa-weather" data-i18n="qa_weather">Погода</button>
+          <button type="button" class="qa-btn qa-btn-danger" id="btn-qa-reset-progress" data-i18n="qa_reset">Сброс прогресса</button>
         </div>
       </div>
     </div>
 
+    <!-- Top-Right Translucent Fisherman Quest Tracker (Non-intrusive overlay) -->
+    <div id="hud-top-right">
+      <div id="hud-quest-tracker" class="hud-quest-tracker">
+        <div class="hqt-head">
+          <span class="hqt-title" data-i18n="active_quests">АКТИВНЫЕ КВЕСТЫ</span>
+          <span class="hqt-count" id="hqt-count">0/3</span>
+        </div>
+        <div class="hqt-list" id="hqt-list"></div>
+      </div>
+    </div>
+
     <!-- Bottom hotbar intentionally removed — inventory & gear live in the dedicated Chest UI -->
+
+    <!-- Bottom-Left Subtle Translucent Stats HUD Widget (Hidden / Compact / Detailed) -->
+    <div id="hud-stats-widget" class="hud-stats-widget">
+      <button type="button" id="btn-hud-stats-show" class="hud-stats-pill-toggle hidden" data-i18n="hud_stats_btn">СТАТЫ</button>
+      <div id="hud-stats-panel" class="hud-stats-panel">
+        <div class="hsw-head">
+          <span class="hsw-title" data-i18n="hud_stats_title">ХАРАКТЕРИСТИКИ</span>
+          <div class="hsw-controls">
+            <button type="button" id="btn-hud-stats-expand" class="hsw-ctrl-btn" data-i18n="hud_stats_more">Подробнее</button>
+            <button type="button" id="btn-hud-stats-hide" class="hsw-ctrl-btn" title="Hide">×</button>
+          </div>
+        </div>
+        <div id="hud-stats-compact" class="hsw-compact-list"></div>
+        <div id="hud-stats-detail" class="hsw-detail-list hidden"></div>
+      </div>
+    </div>
 
     <!-- Hidden Developer & Utility Panel (Toggle ONLY with Backtick key `) -->
     <div id="dev-debug-panel" class="stardew-frame dev-panel hidden">
@@ -250,6 +271,40 @@
       <div class="bait-popover-list" id="bait-popover-list"></div>
     </div>
 
+    <!-- Interactive Step-by-Step Tutorial Banner (Top Center, Non-blocking) -->
+    <div id="tutorial-banner" class="tutorial-banner hidden">
+      <div class="tut-head">
+        <span class="tut-badge" id="tut-badge">ОБУЧЕНИЕ 1/4</span>
+        <button type="button" class="tut-skip-btn" id="btn-tut-skip" data-i18n="tut_skip">Пропустить</button>
+      </div>
+      <div class="tut-title" id="tut-title">Забрось удочку</div>
+      <div class="tut-body" id="tut-body">Подойди к краю пирса (WASD или клик), затем зажми ПРОБЕЛ или ЛКМ по воде.</div>
+      <div class="tut-actions hidden" id="tut-actions">
+        <button type="button" class="wood-action-btn accent" id="btn-tut-done" data-i18n="tut_done_btn">Всё понятно!</button>
+      </div>
+    </div>
+
+    <!-- Main Menu Overlay (Harbor Logbook Timber Frame over crisp live pixel world) -->
+    <div id="main-menu-overlay" class="main-menu-overlay">
+      <div class="main-menu-card">
+        <div class="mm-crest-row">
+          <img src="./assets/rods/rod_16_royal.png" alt="" class="mm-crest-icon" />
+        </div>
+        <h1 class="mm-title" data-i18n="mm_title">Бухта Разлома</h1>
+        <p class="mm-subtitle" data-i18n="mm_subtitle">Шесть берегов, сто пятьдесят видов рыб и верстак для снастей</p>
+        <div class="mm-btn-stack">
+          <button type="button" class="mm-btn mm-btn-primary" id="btn-mm-play" data-i18n="mm_start">Начать игру</button>
+          <button type="button" class="mm-btn mm-btn-secondary" id="btn-mm-new" data-i18n="mm_new_game">Новая игра</button>
+          <div class="mm-btn-row">
+            <button type="button" class="mm-btn mm-btn-quiet" id="btn-mm-guide" data-i18n="mm_guide">Как играть</button>
+            <button type="button" class="mm-btn mm-btn-quiet" id="btn-mm-sound" data-i18n="mm_sound_on">Звук: вкл</button>
+            <button type="button" class="mm-btn mm-btn-quiet" id="btn-mm-lang">RU / EN</button>
+          </div>
+        </div>
+        <div class="mm-footer" data-i18n="mm_footer" data-i18n-html="1"><kbd>WASD</kbd> ходить · <kbd>ПРОБЕЛ</kbd> / <kbd>ЛКМ</kbd> заброс · <kbd>E</kbd> действие</div>
+      </div>
+    </div>
+
     <div id="toast-stack"></div>
 
     <!-- Full-Screen 16-Bit Rare/Legendary/Transcendent Catch Cinema Overlay (Top-Level Stacking Context!) -->
@@ -270,7 +325,7 @@
         </div>
       </div>
       <div class="cinema-letterbox-bottom">
-        <span class="cinema-sub-text" id="cinema-bottom-ribbon">CLICK OR PRESS SPACE TO CONTINUE</span>
+        <span class="cinema-sub-text" id="cinema-bottom-ribbon" data-i18n="cinema_continue">НАЖМИ ЛКМ ИЛИ ПРОБЕЛ, ЧТОБЫ ПРОДОЛЖИТЬ</span>
       </div>
     </div>
 
@@ -280,56 +335,169 @@
         <div class="wood-modal-header">
           <div class="modal-title-group">
             <img id="shop-title-icon" class="pixel-icon-24" alt="" />
-            <h2>Angler's Cabin — Tackle, Market &amp; Workbench</h2>
+            <h2 data-i18n="shop_title">Хижина рыбака — Снасти, Рынок и Бестиарий</h2>
           </div>
           <button class="modal-close-btn" data-close="modal-shop">X</button>
         </div>
 
         <div class="modal-tabs">
-          <button class="tab-btn active" data-tab="upgrades">Gear Upgrades</button>
-          <button class="tab-btn" data-tab="sell">Fish Market (<span id="shop-fish-count">0</span>)</button>
-          <button class="tab-btn" data-tab="workbench">Chests &amp; Workbench (<span id="shop-chest-count">0</span>)</button>
-          <button class="tab-btn" data-tab="codex">Bestiary (<span id="shop-codex-count">0/0</span>)</button>
+          <button class="tab-btn active" data-tab="sell"><span data-i18n="tab_sell">Рынок</span> (<span id="shop-fish-count">0</span>)</button>
+          <button class="tab-btn" data-tab="rods"><span data-i18n="tab_rods">Удочки</span> (<span id="shop-rods-count">1/20</span>)</button>
+          <button class="tab-btn" data-tab="upgrades" data-i18n="tab_upgrades">Снасти</button>
+          <button class="tab-btn" data-tab="workbench"><span data-i18n="tab_workbench">Верстак</span> <span id="shop-wb-ready" class="tab-ready-badge hidden">0</span></button>
+          <button class="tab-btn" data-tab="codex"><span data-i18n="tab_codex">Бестиарий</span> (<span id="shop-codex-count">0/0</span>)</button>
         </div>
 
         <div class="modal-body">
-          <div class="tab-pane active" id="pane-upgrades">
+          <div class="tab-pane" id="pane-upgrades">
             <div class="equipment-showcase" id="equipment-showcase"></div>
-            <div class="upgrade-grid" id="upgrade-cards-list"></div>
-          </div>
-
-          <div class="tab-pane" id="pane-sell">
-            <div class="sell-summary-bar">
-              <div class="sell-haul-info">
-                <span>Haul Value: <strong id="basket-total-gold" class="gold-text">0g</strong></span>
-                <span class="muted-note">Tip: Salvage Junk in the Workbench tab for crafting parts, or sell everything here</span>
-              </div>
-              <div class="sell-actions">
-                <button class="wood-action-btn" id="btn-salvage-junk">Salvage Junk -> Scrap</button>
-                <button class="wood-action-btn accent" id="btn-sell-all">Sell All Fish</button>
+            <div class="rods-header-bar">
+              <p class="rods-intro-text" data-i18n="gear_intro">Крафти новые катушки, лески и наживки из пойманной рыбы, артефактов и золота, а затем свободно выбирай нужную сборку.</p>
+              <div class="rods-filter-row" id="gear-cat-row">
+                <button type="button" class="rods-filter-btn active" data-gear-cat="reel" data-i18n="gear_cat_reel">Катушки</button>
+                <button type="button" class="rods-filter-btn" data-gear-cat="line" data-i18n="gear_cat_line">Лески</button>
+                <button type="button" class="rods-filter-btn" data-gear-cat="bait" data-i18n="gear_cat_bait">Наживки</button>
               </div>
             </div>
-            <div class="market-sort-bar" id="market-sort-bar">
-              <span class="sort-label">Sort:</span>
-              <button type="button" class="sort-chip active" data-sort="rarity-desc">Rarity ▼</button>
-              <button type="button" class="sort-chip" data-sort="rarity-asc">Rarity ▲</button>
-              <button type="button" class="sort-chip" data-sort="gold-desc">Gold ▼</button>
-              <button type="button" class="sort-chip" data-sort="weight-desc">Weight ▼</button>
-              <button type="button" class="sort-chip" data-sort="newest">Newest</button>
-            </div>
-            <div class="inventory-list" id="inventory-fish-list"></div>
+            <div class="rods-grid" id="upgrade-cards-list"></div>
           </div>
 
           <div class="tab-pane" id="pane-workbench">
-            <div class="workbench-resources-bar" id="workbench-resources-bar"></div>
-            <h3 class="section-subhead">Locked Sunken Chests</h3>
-            <div class="inventory-list" id="chest-vault-list" style="margin-bottom:14px"></div>
-            <h3 class="section-subhead">Scrap Crafting Workbench</h3>
-            <div class="upgrade-grid" id="workbench-recipes-list"></div>
+            <div class="rods-header-bar">
+              <p class="rods-intro-text" data-i18n="wb_intro">Собирай нужных рыб и трофеи со дна, чтобы выковать снасти следующего уровня. Тёмные силуэты — ещё не пойманные или отсутствующие в ларе виды.</p>
+              <div class="rods-filter-row" id="wb-cat-row">
+                <button type="button" class="rods-filter-btn active" data-wb-cat="rod" data-i18n="wb_cat_rod">Удочки</button>
+                <button type="button" class="rods-filter-btn" data-wb-cat="reel" data-i18n="wb_cat_reel">Катушки</button>
+                <button type="button" class="rods-filter-btn" data-wb-cat="line" data-i18n="wb_cat_line">Лески</button>
+                <button type="button" class="rods-filter-btn" data-wb-cat="bait" data-i18n="wb_cat_bait">Наживки</button>
+              </div>
+            </div>
+            <div class="wb-recipe-list" id="wb-recipe-list"></div>
+          </div>
+
+          <div class="tab-pane" id="pane-rods">
+            <div class="rods-header-bar">
+              <p class="rods-intro-text" data-i18n="rods_intro">Собирай уникальные удочки: покупай за золото, открывай за виды в бестиарии или вылавливай редчайшие экземпляры прямо из воды.</p>
+              <div class="rods-filter-row" id="rods-filter-row">
+                <button type="button" class="rods-filter-btn active" data-rod-filter="all" data-i18n="rods_filter_all">Все (20)</button>
+                <button type="button" class="rods-filter-btn" data-rod-filter="shop" data-i18n="rods_filter_shop">Крафт</button>
+                <button type="button" class="rods-filter-btn" data-rod-filter="bestiary" data-i18n="rods_filter_bestiary">Бестиарий</button>
+                <button type="button" class="rods-filter-btn" data-rod-filter="drop" data-i18n="rods_filter_drop">Вылов из воды</button>
+                <button type="button" class="rods-filter-btn" data-rod-filter="npc" data-i18n="rods_filter_npc">Задания NPC</button>
+              </div>
+            </div>
+            <div class="rods-grid" id="rods-cards-list"></div>
+          </div>
+
+          <div class="tab-pane active" id="pane-sell">
+            <div class="ice-cooler-crate">
+              <div class="ice-crate-header">
+                <div class="sell-haul-info">
+                  <div class="ice-crate-title" data-i18n="ice_title">ЛЕДЯНОЙ ЛАРЬ И ВЕСЫ ГАВАНИ</div>
+                  <div class="ice-crate-stats">
+                    <span><span data-i18n="haul_value">Стоимость улова:</span> <strong id="basket-total-gold" class="ice-gold-text">0g</strong></span>
+                    <span class="ice-stat-sep">•</span>
+                    <span><span data-i18n="weight_label">Вес:</span> <strong id="basket-total-weight">0.0 kg</strong></span>
+                  </div>
+                </div>
+                <div class="sell-actions">
+                  <button class="wood-action-btn accent" id="btn-sell-all" data-i18n="btn_sell_all">Продать всё</button>
+                </div>
+              </div>
+
+              <div class="market-sort-bar ice-sort-bar" id="market-sort-bar">
+                <span class="sort-label" data-i18n="sort_label">Сортировка:</span>
+                <button type="button" class="sort-chip active" data-sort="rarity-desc" data-i18n="sort_rarity_desc">Редкость ▼</button>
+                <button type="button" class="sort-chip" data-sort="rarity-asc" data-i18n="sort_rarity_asc">Редкость ▲</button>
+                <button type="button" class="sort-chip" data-sort="gold-desc" data-i18n="sort_gold_desc">Золото ▼</button>
+                <button type="button" class="sort-chip" data-sort="weight-desc" data-i18n="sort_weight_desc">Вес ▼</button>
+                <button type="button" class="sort-chip" data-sort="newest" data-i18n="sort_newest">Новые</button>
+              </div>
+
+              <div class="ice-cooler-body">
+                <div class="ice-bed-pane">
+                  <div class="ice-bed-caption" data-i18n="ice_caption">КОЛОТЫЙ ЛЁД · ВЫБЕРИ УЛОВ ДЛЯ ВЗВЕШИВАНИЯ</div>
+                  <div class="ice-card-grid" id="inventory-fish-list"></div>
+                </div>
+
+                <div class="harbor-scale-pane" id="harbor-scale-inspector">
+                  <div class="scale-header-label" data-i18n="scale_header">ВЕСЫ СКУПЩИКА ГАВАНИ</div>
+                  <div class="scale-dial-wrap">
+                    <div class="scale-dial-ring" id="scale-dial-ring">
+                      <div id="scale-fx-particles" class="inv-fx-particles" aria-hidden="true"></div>
+                      <img id="scale-fish-img" class="scale-dial-sprite" alt="" />
+                      <div id="scale-empty-icon" class="scale-empty-icon">⚖</div>
+                    </div>
+                    <div class="scale-weight-readout" id="scale-weight-readout">0.00 KG</div>
+                  </div>
+                  <div class="scale-meta-block">
+                    <div class="scale-tier-row">
+                      <span class="scale-tier-badge" id="scale-tier-badge" data-i18n="scale_empty_tier">ПУСТО</span>
+                      <span class="scale-size-badge" id="scale-size-badge"></span>
+                    </div>
+                    <div class="scale-fish-name" id="scale-fish-name" data-i18n="scale_empty_name">Весы пусты</div>
+                    <div class="scale-fish-sub" id="scale-fish-sub" data-i18n="scale_empty_sub">Поймай рыбу с пирса, чтобы взвесить и продать её здесь.</div>
+                  </div>
+                  <div class="scale-price-slip">
+                    <span class="scale-slip-label" data-i18n="scale_offer">ЦЕНА СКУПЩИКА</span>
+                    <strong class="scale-slip-value" id="scale-price-value">0g</strong>
+                  </div>
+                  <div class="scale-action-row">
+                    <button type="button" class="wood-action-btn" id="btn-scale-lock" disabled data-i18n="scale_keep">Оставить</button>
+                    <button type="button" class="wood-action-btn accent" id="btn-scale-sell" disabled data-i18n="scale_sell">Продать</button>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
           <div class="tab-pane" id="pane-codex">
-            <div class="codex-grid" id="codex-species-grid"></div>
+            <div class="bestiary-almanac">
+              <div class="bestiary-header">
+                <div class="bestiary-title-block">
+                  <div class="bestiary-kicker" data-i18n="codex_kicker">ПОЛЕВОЙ АЛЬМАНАХ И КНИГА ДОСТИЖЕНИЙ</div>
+                  <div class="bestiary-main-stats">
+                    <strong id="codex-overall-count">0 / 0</strong>
+                    <span class="bestiary-pct-pill" id="codex-overall-pct">0%</span>
+                    <span class="bestiary-sub-stat" id="codex-total-catches">Всего поймано: 0</span>
+                    <span class="bestiary-sub-stat" id="codex-record-weight">Рекорд: —</span>
+                  </div>
+                </div>
+                <div class="bestiary-progress-wrap">
+                  <div class="bestiary-progress-track">
+                    <div class="bestiary-progress-fill" id="codex-overall-bar"></div>
+                  </div>
+                  <div class="bestiary-controls-row">
+                    <button type="button" class="bestiary-ctrl-btn active" data-codex-status="all" data-i18n="codex_all">Все</button>
+                    <button type="button" class="bestiary-ctrl-btn" data-codex-status="caught" data-i18n="codex_caught">Пойманные</button>
+                    <button type="button" class="bestiary-ctrl-btn" data-codex-status="missing" data-i18n="codex_missing">Не открытые</button>
+                    <button type="button" class="bestiary-ctrl-btn" id="btn-codex-order">Порядок: Редкие ▼</button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- Class / Rarity Gradation Strip -->
+              <div class="bestiary-tier-strip" id="codex-tier-strip"></div>
+
+              <!-- Selected Specimen Spotlight Bookmark -->
+              <div class="bestiary-spotlight hidden" id="codex-spotlight">
+                <div class="spotlight-icon-box">
+                  <img id="spotlight-img" class="spotlight-sprite" alt="" />
+                </div>
+                <div class="spotlight-info">
+                  <div class="spotlight-top-row">
+                    <span class="spotlight-tier-badge" id="spotlight-tier">COMMON</span>
+                    <span class="spotlight-stars" id="spotlight-stars">★</span>
+                  </div>
+                  <div class="spotlight-name" id="spotlight-name">Species Name</div>
+                  <div class="spotlight-meta" id="spotlight-meta"></div>
+                </div>
+                <button type="button" class="bestiary-ctrl-btn" id="btn-close-spotlight">✕</button>
+              </div>
+
+              <!-- Grouped Chapters by Rarity Tier -->
+              <div class="bestiary-chapters" id="codex-species-grid"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -343,6 +511,119 @@
           <button class="modal-close-btn" data-close="modal-winch">X</button>
         </div>
         <div class="modal-body" id="winch-modal-body"></div>
+      </div>
+    </div>
+
+    <!-- MODAL: Pier Signpost Catch Odds Board -->
+    <div id="modal-catch-odds" class="modal-backdrop hidden">
+      <div class="wood-modal odds-modal">
+        <div class="wood-modal-header">
+          <div class="modal-title-group">
+            <h2 data-i18n="odds_title">Таблица шансов · Живые вероятности</h2>
+          </div>
+          <button class="modal-close-btn" data-close="modal-catch-odds">X</button>
+        </div>
+        <div class="modal-tabs odds-main-tabs">
+          <button type="button" class="tab-btn active" data-odds-tab="fish" data-i18n="odds_tab_fish">Рыба в локации</button>
+          <button type="button" class="tab-btn" data-odds-tab="chances" data-i18n="odds_tab_chances">Шансы и глубина</button>
+        </div>
+        <div class="modal-body odds-body">
+          <div id="odds-pane-fish" class="odds-pane">
+            <div class="odds-biome-tabs" id="odds-biome-tabs"></div>
+            <div class="odds-fish-head" id="odds-fish-head" data-i18n="odds_biome_fish_head">Рыбы этой локации · Где и когда ловить</div>
+            <div class="odds-fish-grid" id="odds-biome-fish"></div>
+          </div>
+          <div id="odds-pane-chances" class="odds-pane hidden">
+            <div class="odds-zone-tabs" id="odds-zone-tabs">
+              <button type="button" class="odds-zone-btn active" data-odds-zone="0" data-i18n="zone_0">Мелководье</button>
+              <button type="button" class="odds-zone-btn" data-odds-zone="1" data-i18n="zone_1">Средняя глубина</button>
+              <button type="button" class="odds-zone-btn" data-odds-zone="2" data-i18n="zone_2">Глубина</button>
+              <button type="button" class="odds-zone-btn" data-odds-zone="3" data-i18n="zone_3">Бездна</button>
+            </div>
+            <div class="odds-meta-strip" id="odds-meta-strip"></div>
+            <div class="odds-list" id="odds-list"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: Cabin Aquarium Fish Showcase -->
+    <div id="modal-cabin-aquarium" class="modal-backdrop hidden">
+      <div class="wood-modal compact-modal">
+        <div class="wood-modal-header">
+          <h2 data-i18n="aq_title">Аквариум хижины · Живая витрина</h2>
+          <button class="modal-close-btn" data-close="modal-cabin-aquarium">X</button>
+        </div>
+        <div class="modal-body">
+          <p class="cabin-sub-hint" data-i18n="aq_hint" data-i18n-html="1">Выбери до <strong>5</strong> открытых видов рыб — они будут плавать в аквариуме твоей хижины.</p>
+          <div class="aquarium-slots-bar" id="aquarium-slots-bar"></div>
+          <div class="aquarium-fish-grid" id="aquarium-fish-grid"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: Cabin TV & Marine Radio -->
+    <div id="modal-cabin-tv" class="modal-backdrop hidden">
+      <div class="wood-modal compact-modal">
+        <div class="wood-modal-header">
+          <h2 data-i18n="tv_title">Телевизор и Морское радио</h2>
+          <button class="modal-close-btn" data-close="modal-cabin-tv">X</button>
+        </div>
+        <div class="modal-body cabin-tv-body">
+          <div class="cabin-tv-screen" id="cabin-tv-screen">
+            <div class="tv-channel-tag" id="tv-channel-tag">КАНАЛ 1 · ПОГОДА В ГАВАНИ</div>
+            <p class="tv-broadcast-text" id="tv-broadcast-text"></p>
+          </div>
+          <div class="cabin-tv-controls">
+            <button type="button" class="pixel-btn green" id="btn-tv-ch1" data-i18n="tv_ch1_btn">Прогноз погоды</button>
+            <button type="button" class="pixel-btn" id="btn-tv-ch2" data-i18n="tv_ch2_btn">Счастливый улов</button>
+            <button type="button" class="pixel-btn" id="btn-tv-radio" data-i18n="tv_radio_btn">Звук радио</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: Old Fisherman NPC Dialogue & Quest Board -->
+    <div id="modal-fisherman" class="modal-backdrop hidden">
+      <div class="wood-modal fisherman-modal">
+        <div class="wood-modal-header">
+          <div class="modal-title-group">
+            <h2 data-i18n="npc_title">Старый Барнаби · Рыбак гавани</h2>
+          </div>
+          <button class="modal-close-btn" data-close="modal-fisherman">X</button>
+        </div>
+        <div class="modal-body fisherman-body">
+          <!-- Step 1: Greeting, Weather Report & Recommended Fish -->
+          <div id="fisherman-dialogue-view" class="fisherman-dialogue-view">
+            <div class="fisherman-dialog-top">
+              <div class="fisherman-portrait-frame">
+                <img id="fisherman-portrait-img" class="fisherman-portrait-img" src="./assets/extra/npc_idle_1.png" alt="Old Barnaby" />
+              </div>
+              <div class="fisherman-speech-col">
+                <div class="fisherman-weather-pill" id="fisherman-weather-pill">СОЛНЕЧНО · ДЕНЬ 1</div>
+                <p class="fisherman-speech-text" id="fisherman-speech-text"></p>
+              </div>
+            </div>
+            <div class="fisherman-tip-box">
+              <div class="fisherman-tip-title" id="fisherman-tip-title" data-i18n="npc_tip_title">ЛУЧШИЙ КЛЁВ В ЭТУ ПОГОДУ</div>
+              <div class="fisherman-tip-fish" id="fisherman-tip-fish"></div>
+            </div>
+            <div class="fisherman-dialog-actions">
+              <button type="button" class="pixel-btn green fisherman-next-btn" id="btn-fisherman-to-quests" data-i18n="npc_to_quests">
+                Задания рыбака →
+              </button>
+            </div>
+          </div>
+
+          <!-- Step 2: Accept & Turn In Fisherman Quests -->
+          <div id="fisherman-quests-view" class="fisherman-quests-view hidden">
+            <div class="fisherman-quests-bar">
+              <button type="button" class="pixel-btn fisherman-back-btn" id="btn-fisherman-back" data-i18n="npc_back">← Разговор о погоде</button>
+              <span class="fisherman-quests-hint" data-i18n="npc_quests_hint">Бери задания здесь и возвращайся к Старому Барнаби за наградой!</span>
+            </div>
+            <div class="fisherman-quests-list" id="fisherman-quests-list"></div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -362,38 +643,47 @@
       </div>
     </div>
 
-    <!-- MODAL: Trophy & Artifact Museum Board -->
-    <div id="modal-trophy" class="modal-backdrop hidden">
-      <div class="wood-modal">
-        <div class="wood-modal-header">
-          <div class="modal-title-group">
-            <img id="trophy-title-icon" class="pixel-icon-24" alt="" />
-            <h2>Trophy &amp; Sunken Artifact Board</h2>
-          </div>
-          <button class="modal-close-btn" data-close="modal-trophy">X</button>
-        </div>
-        <div class="modal-body">
-          <div class="trophy-buff-banner" id="trophy-active-buffs"></div>
-          <div class="trophy-plaques-grid" id="trophy-plaques-grid"></div>
-        </div>
-      </div>
-    </div>
-
     <!-- MODAL: Rift Portal Biome Selector -->
     <div id="modal-portal" class="modal-backdrop hidden">
       <div class="wood-modal portal-theme">
         <div class="wood-modal-header">
           <div class="modal-title-group">
             <img id="portal-title-icon" class="pixel-icon-24" alt="" />
-            <h2>Runic Rift Portal — Biome Shift</h2>
+            <h2 data-i18n="portal_title">Рунный Портал Разлома — Переход между биомами</h2>
           </div>
           <button class="modal-close-btn" data-close="modal-portal">X</button>
         </div>
         <div class="modal-body">
-          <p class="portal-subtitle">
-            Log unique catches, ancient monsters, and sunken artifacts to attune the runic archway to deeper realms.
+          <p class="portal-subtitle" data-i18n="portal_subtitle">
+            Открывай новые виды рыб, древних монстров и находки, чтобы настроить портал на более глубокие воды.
           </p>
           <div class="biome-cards-grid" id="portal-biomes-grid"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: Harbor Leaderboard (Pikabu-ready!) -->
+    <div id="modal-leaderboard" class="modal-backdrop hidden">
+      <div class="wood-modal leaderboard-modal">
+        <div class="wood-modal-header">
+          <div class="modal-title-group">
+            <h2 data-i18n="lb_title">Доска рекордов — Топ по золоту</h2>
+          </div>
+          <button class="modal-close-btn" data-close="modal-leaderboard">X</button>
+        </div>
+        <div class="modal-body lb-body">
+          <div class="lb-player-bar">
+            <div class="lb-nick-group">
+              <label for="lb-player-name-input" data-i18n="lb_nick_label">Ник рыбака:</label>
+              <input id="lb-player-name-input" type="text" maxlength="20" placeholder="Рыбак_Разлома" />
+              <button type="button" class="pixel-btn green" id="btn-lb-save-name" data-i18n="lb_save_nick">Сохранить</button>
+            </div>
+            <div class="lb-my-summary" id="lb-my-summary"></div>
+          </div>
+          <div class="lb-table-wrap" id="lb-table-wrap"></div>
+          <div class="lb-footer-note" id="lb-footer-note" data-i18n="lb_footer_note">
+            Рейтинг считает всё заработанное золото. При публикации на Пикабу таблица автоматически синхронизируется с общим топом игроков.
+          </div>
         </div>
       </div>
     </div>
@@ -402,14 +692,15 @@
     <div id="modal-guide" class="modal-backdrop hidden">
       <div class="wood-modal compact-modal">
         <div class="wood-modal-header">
-          <h2>Angler's Field Manual (v2)</h2>
+          <h2 data-i18n="guide_title">Памятка рыбака</h2>
           <button class="modal-close-btn" data-close="modal-guide">X</button>
         </div>
         <div class="modal-body guide-copy">
-          <div class="guide-row"><strong>Walk &amp; Sail Everywhere:</strong> Walk with <kbd>WASD</kbd> / <kbd>Arrows</kbd> (or click any landmark). Board the <strong>Wooden Rowboat</strong> at the south pier edge (<kbd>E</kbd>) to row out into deep trenches &amp; whirlpools!</div>
-          <div class="guide-row"><strong>Day/Night &amp; Weather:</strong> Night draws glowing deep leviathans closer to shore; Rain boosts Catfish &amp; Eel bites.</div>
-          <div class="guide-row"><strong>Hotspots &amp; Boss Thrash:</strong> Cast into cyan <strong>Boiling Frenzies</strong> or golden <strong>Treasure Whirlpools</strong> (from Maps!). During red <strong>Boss Thrash</strong> bursts, briefly release <kbd>SPACE</kbd> so your line doesn't snap!</div>
-          <div class="guide-row"><strong>Winches, Chests &amp; Quests:</strong> Walk up to wooden stakes (<kbd>E</kbd>) to build Winches &amp; pick Bronze/Blue/Red Drones. Check the crossroads <strong>Quest Signpost</strong> and unlock <strong>Chests</strong> / craft gear from <strong>Scrap</strong> inside the Cabin!</div>
+          <div class="guide-row" data-i18n="guide_row_1" data-i18n-html="1"></div>
+          <div class="guide-row" data-i18n="guide_row_2" data-i18n-html="1"></div>
+          <div class="guide-row" data-i18n="guide_row_3" data-i18n-html="1"></div>
+          <div class="guide-row" data-i18n="guide_row_4" data-i18n-html="1"></div>
+          <div class="guide-row" data-i18n="guide_row_5" data-i18n-html="1"></div>
         </div>
       </div>
     </div>

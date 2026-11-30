@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RARITY_TIERS, FISH_SIZES, BAIT_TYPES } from '../data/gameData.js';
 import { getShoreX, DOCK_BOUNDS } from '../world/WorldBuilder.js';
+import { quantizeSpriteToPPU } from '../gfx/SpriteAtlasSlicer.js';
 
 export class LakePopulation {
   constructor(scene, catalog) {
@@ -20,10 +21,53 @@ export class LakePopulation {
     this.catalog = catalog;
   }
 
+  createPixelCrabSprite() {
+    if (this._crabSprite) return this._crabSprite;
+    const c = document.createElement('canvas');
+    c.width = 14;
+    c.height = 10;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    const px = (x, y, w, h, col) => {
+      ctx.fillStyle = col;
+      ctx.fillRect(x, y, w, h);
+    };
+    // Crisp 16-bit shoreline crab (bright coral-orange shell, claws & tiny legs)
+    // Claws
+    px(1, 1, 3, 2, '#ff6b42');
+    px(10, 1, 3, 2, '#ff6b42');
+    px(2, 3, 2, 1, '#c93c24');
+    px(10, 3, 2, 1, '#c93c24');
+    // Shell outline & body
+    px(3, 3, 8, 5, '#6b1d14');
+    px(4, 4, 6, 3, '#e85132');
+    px(5, 4, 4, 1, '#ff8659');
+    // Tiny dark eyes
+    px(5, 3, 1, 1, '#1a0a08');
+    px(8, 3, 1, 1, '#1a0a08');
+    // Legs (3 pairs)
+    px(1, 5, 2, 1, '#b83520');
+    px(1, 7, 2, 1, '#b83520');
+    px(2, 8, 2, 1, '#8c2416');
+    px(11, 5, 2, 1, '#b83520');
+    px(11, 7, 2, 1, '#b83520');
+    px(10, 8, 2, 1, '#8c2416');
+
+    const texture = new THREE.CanvasTexture(c);
+    texture.minFilter = THREE.NearestFilter;
+    texture.magFilter = THREE.NearestFilter;
+    texture.generateMipmaps = false;
+    texture.colorSpace = THREE.SRGBColorSpace;
+    texture.needsUpdate = true;
+    this._crabSprite = { texture, width: 14, height: 10 };
+    return this._crabSprite;
+  }
+
   /**
    * Concept-Grade Underwater Fish & Lakebed Shadow Shader:
-   * - Supports normal submerged fish rendering, rare bioluminescent scale shimmer (uRarityRim),
-   *   AND undulating silhouette lakebed shadows (uIsShadow = 1.0)!
+   * - Enforces NearestFilter & zero mipmaps on every underwater texture.
+   * - Supports colorful shallow fish/crabs (preserveColor), crisp mid-water dark silhouettes,
+   *   and low-contrast deep abyssal leviathans with tiny 1-2px cyan/gold eye glints!
    */
   createSwimMaterial({
     texture,
@@ -35,7 +79,15 @@ export class LakePopulation {
     rarityRim = 0.0,
     isShadow = false,
     additiveGlow = false,
+    preserveColor = false,
+    eyeGlint = false,
+    eyeColor = '#46f4ff',
   }) {
+    if (texture) {
+      texture.minFilter = THREE.NearestFilter;
+      texture.magFilter = THREE.NearestFilter;
+      texture.generateMipmaps = false;
+    }
     return new THREE.ShaderMaterial({
       transparent: true,
       depthTest: false,
@@ -46,8 +98,8 @@ export class LakePopulation {
         uMap: { value: texture },
         uTime: { value: 0 },
         uPhase: { value: 0 },
-        uSwimFreq: { value: 4.2 },
-        uSwimAmp: { value: 0.08 },
+        uSwimPhase: { value: 0 },
+        uSwimAmp: { value: 0.06 },
         uFlipX: { value: 0.0 },
         uHeadLeft: { value: headAtLeft ? 1.0 : 0.0 },
         uWaterColor: { value: new THREE.Color(waterColor) },
@@ -56,11 +108,12 @@ export class LakePopulation {
         uRarityColor: { value: new THREE.Color(rarityColor) },
         uRarityRim: { value: rarityRim },
         uIsShadow: { value: isShadow ? 1.0 : 0.0 },
+        uPreserveColor: { value: preserveColor ? 1.0 : 0.0 },
+        uEyeGlint: { value: eyeGlint ? 1.0 : 0.0 },
+        uEyeColor: { value: new THREE.Color(eyeColor) },
       },
       vertexShader: `
-        uniform float uTime;
-        uniform float uPhase;
-        uniform float uSwimFreq;
+        uniform float uSwimPhase;
         uniform float uSwimAmp;
         uniform float uFlipX;
         uniform float uHeadLeft;
@@ -73,9 +126,9 @@ export class LakePopulation {
           float rawHeadLeft = uHeadLeft > 0.5 ? texU : (1.0 - texU);
           float tailFactor = clamp(rawHeadLeft, 0.0, 1.0);
 
-          // Smooth S-curve wave traveling naturally toward the tail fin
-          float wave = sin(tailFactor * 5.0 - uTime * uSwimFreq + uPhase);
-          float lateralBend = wave * uSwimAmp * pow(tailFactor, 1.45);
+          // Integrated constant-frequency tail wave (NEVER accelerates as elapsedTime grows!)
+          float wave = sin(tailFactor * 4.5 - uSwimPhase);
+          float lateralBend = wave * uSwimAmp * pow(tailFactor, 1.6);
 
           vec3 pos = position;
           pos.z += lateralBend;
@@ -86,21 +139,21 @@ export class LakePopulation {
         uniform sampler2D uMap;
         uniform float uTime;
         uniform float uPhase;
+        uniform float uHeadLeft;
         uniform vec3 uWaterColor;
         uniform float uSubmergeMix;
         uniform float uOpacity;
         uniform vec3 uRarityColor;
         uniform float uRarityRim;
         uniform float uIsShadow;
+        uniform float uPreserveColor;
+        uniform float uEyeGlint;
+        uniform vec3 uEyeColor;
         varying vec2 vUv;
 
         void main() {
-          vec2 refractUv = vUv + vec2(
-            sin(vUv.y * 14.0 + uTime * 2.1 + uPhase) * 0.005,
-            cos(vUv.x * 12.0 - uTime * 1.7 + uPhase) * 0.005
-          );
-          vec4 tex = texture2D(uMap, clamp(refractUv, 0.005, 0.995));
-          if (tex.a < 0.12) discard;
+          vec4 tex = texture2D(uMap, clamp(vUv, 0.002, 0.998));
+          if (tex.a < 0.15) discard;
 
           // Undulating Lakebed Silhouette Shadow Mode!
           if (uIsShadow > 0.5) {
@@ -108,12 +161,30 @@ export class LakePopulation {
             return;
           }
 
+          // Shallow Colorful Fish & Shoreline Crabs (vivid sprite blended gently under #4fd1c5 water)
+          if (uPreserveColor > 0.5) {
+            vec3 shallowRgb = mix(tex.rgb, uWaterColor, uSubmergeMix);
+            gl_FragColor = vec4(shallowRgb, tex.a * uOpacity);
+            return;
+          }
+
           float lum = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
-          // Unified subtle underwater silhouette tint (sits naturally beneath the water surface layer!)
-          vec3 silhouetteRgb = mix(uWaterColor * 0.28, uWaterColor * 0.48, clamp(lum * 0.9, 0.0, 1.0));
-          // Preserve subtle glowing eye pinpoints on rare/deep silhouettes without loud neon cutouts
-          if (uRarityRim > 0.01 && lum > 0.58) {
-            silhouetteRgb = mix(silhouetteRgb, uRarityColor, 0.72);
+          // Crisp underwater silhouette tint (dark navy fill in abyss, deep cerulean-teal in mid-water)
+          vec3 silhouetteRgb = mix(uWaterColor * 0.26, uWaterColor * 0.44, clamp(lum * 0.85, 0.0, 1.0));
+
+          // Rare Deep Abyssal Leviathan 1-2px Cyan or Gold Eye Glint!
+          if (uEyeGlint > 0.5) {
+            float headU = uHeadLeft > 0.5 ? vUv.x : (1.0 - vUv.x);
+            bool inEye = (headU > 0.17 && headU < 0.215 && vUv.y > 0.54 && vUv.y < 0.61);
+            if (inEye) {
+              float pulse = 0.72 + 0.28 * sin(uTime * 2.2 + uPhase);
+              gl_FragColor = vec4(uEyeColor * pulse, 0.88);
+              return;
+            }
+          }
+
+          if (uRarityRim > 0.01 && lum > 0.62) {
+            silhouetteRgb = mix(silhouetteRgb, uRarityColor, 0.55);
           }
           gl_FragColor = vec4(silhouetteRgb, tex.a * uOpacity);
         }
@@ -122,6 +193,8 @@ export class LakePopulation {
   }
 
   populateForBiome(biome) {
+    this.currentBiomeId = biome?.id || 'peninsula';
+    this.currentBiomeGoldMult = biome?.goldMult || 1.0;
     while (this.group.children.length > 0) {
       this.group.remove(this.group.children[0]);
     }
@@ -132,9 +205,9 @@ export class LakePopulation {
     if (!sh) return;
 
     const isTutorialBiome = biome?.id === 'peninsula';
-    const shallowWaterCol = biome?.id === 'peninsula' ? '#36b5b4' : (biome?.waterShallow || '#42d4c6');
-    const midWaterCol = biome?.id === 'peninsula' ? '#1e7a94' : (biome?.waterMid || '#219ab2');
-    const deepWaterCol = biome?.id === 'peninsula' ? '#124270' : (biome?.waterDeep || '#125680');
+    const shallowWaterCol = biome?.id === 'peninsula' ? '#4fd1c5' : (biome?.waterShallow || '#4fd1c5');
+    const midWaterCol = biome?.id === 'peninsula' ? '#1f7491' : (biome?.waterMid || '#2d99ad');
+    const abyssNavyCol = '#0e3b56';
 
     const prog = sh.progressive || [];
     const baseSil = prog[0] || prog[1];
@@ -143,13 +216,22 @@ export class LakePopulation {
     const deepSil = prog[3] || prog[2] || prog[0];
     if (!baseSil) return;
 
-    // 1. Shallow Turquoise Cove Silhouettes (5 subtle unified-scale fish shadows!)
+    // Pick colorful small fish sprites from the catalog for the bright turquoise Shallow Zone!
+    const smallColorfulFish = (this.catalog?.lootCatalog || [])
+      .filter((it) => it.category === 'fish' && it.rarityIndex >= 1 && it.rarityIndex <= 3 && it.sprite?.texture)
+      .slice(0, 6)
+      .map((it) => it.sprite);
+    const crabSpr = this.createPixelCrabSprite();
+
+    // -------------------------------------------------------------------------
+    // 1. SHALLOW ZONE (~35% width, distShore 1.1..4.3): Colorful Small Fish & Shoreline Crabs
+    //    Strictly clamped inside the shallow turquoise band (#4fd1c5) — never enters abyss!
+    // -------------------------------------------------------------------------
     [
-      { spr: baseSil, minOff: 1.6, maxOff: 4.2, zMin: -5.6, zMax: -1.6, h: 0.62, spd: 0.36 },
-      { spr: medSil,  minOff: 1.8, maxOff: 4.6, zMin: -0.8, zMax: 2.8,  h: 0.68, spd: 0.34 },
-      { spr: baseSil, minOff: 2.2, maxOff: 5.0, zMin: 0.8,  zMax: 4.8,  h: 0.58, spd: 0.38 },
-      { spr: medSil,  minOff: 2.5, maxOff: 5.4, zMin: -4.2, zMax: 0.4,  h: 0.66, spd: 0.33 },
-      { spr: baseSil, minOff: 1.9, maxOff: 4.8, zMin: 2.6,  zMax: 6.4,  h: 0.60, spd: 0.35 },
+      { spr: smallColorfulFish[0] || baseSil, minOff: 1.3, maxOff: 3.9, zMin: -5.2, zMax: -1.4, h: 0.48, spd: 0.40, color: Boolean(smallColorfulFish[0]) },
+      { spr: smallColorfulFish[1] || medSil,  minOff: 1.6, maxOff: 4.2, zMin: -0.6, zMax: 2.6,  h: 0.50, spd: 0.36, color: Boolean(smallColorfulFish[1]) },
+      { spr: smallColorfulFish[2] || baseSil, minOff: 1.5, maxOff: 4.1, zMin: 1.8,  zMax: 5.4,  h: 0.46, spd: 0.38, color: Boolean(smallColorfulFish[2]) },
+      { spr: smallColorfulFish[3] || baseSil, minOff: 1.9, maxOff: 4.3, zMin: -3.6, zMax: 0.4,  h: 0.44, spd: 0.34, color: Boolean(smallColorfulFish[3]) },
     ].forEach((sc, i) => {
       this.spawnAnimatedSwimmer(sc.spr, {
         seed: i * 7 + 5,
@@ -158,26 +240,61 @@ export class LakePopulation {
         zMin: sc.zMin,
         zMax: sc.zMax,
         heightWorld: sc.h,
-        layerY: 0.09,
-        altitude: 0.18,
+        layerY: 0.095,
+        altitude: 0.16,
         speed: sc.spd,
-        headAtLeft: false,
+        headAtLeft: sc.color ? true : false,
         waterColor: shallowWaterCol,
-        submergeMix: 0.85,
-        opacity: 0.44,
+        submergeMix: sc.color ? 0.24 : 0.80,
+        opacity: sc.color ? 0.84 : 0.46,
         castBedShadow: false,
         rarityTier: 0,
         rarityAuraColor: null,
         rarityRim: 0.0,
         isDeepBoss: false,
+        preserveColor: sc.color,
       });
     });
 
-    // 2. Mid-Water Teal Silhouettes (3 subtle rare-sight fish with faint eye glints — zero bright cutouts!)
+    // 2 Shoreline Crabs scuttling gently along the sunlit shallow sandy bed!
     [
-      { spr: rareSil, minOff: 4.2, maxOff: 7.8, zMin: -4.6, zMax: 0.6, h: 0.84, spd: 0.31, col: '#8ef8ff', tier: 1 },
-      { spr: rareSil, minOff: 4.6, maxOff: 8.4, zMin: -0.4, zMax: 4.2, h: 0.92, spd: 0.29, col: '#ffe88a', tier: 2 },
-      { spr: deepSil, minOff: 5.2, maxOff: 9.0, zMin: 1.8,  zMax: 6.4, h: 0.96, spd: 0.28, col: '#d8a6ff', tier: 3 },
+      { minOff: 1.15, maxOff: 2.85, zMin: -4.2, zMax: -1.2, spd: 0.15 },
+      { minOff: 1.25, maxOff: 3.10, zMin: 2.2,  zMax: 5.6,  spd: 0.14 },
+    ].forEach((cr, i) => {
+      this.spawnAnimatedSwimmer(crabSpr, {
+        seed: 51 + i * 17,
+        minOffset: cr.minOff,
+        maxOffset: cr.maxOff,
+        zMin: cr.zMin,
+        zMax: cr.zMax,
+        heightWorld: 0.36,
+        layerY: 0.075,
+        altitude: 0.04,
+        speed: cr.spd,
+        headAtLeft: false,
+        waterColor: shallowWaterCol,
+        submergeMix: 0.18,
+        opacity: 0.88,
+        castBedShadow: false,
+        rarityTier: 0,
+        rarityAuraColor: null,
+        rarityRim: 0.0,
+        isDeepBoss: false,
+        preserveColor: true,
+        isCrab: true,
+      });
+    });
+
+    // -------------------------------------------------------------------------
+    // 2. MID-DEPTH TRANSITION ZONE (~50% width, distShore 5.1..10.6):
+    //    Distinct medium-to-large dark fish silhouettes gliding smoothly through cerulean-teal!
+    // -------------------------------------------------------------------------
+    [
+      { spr: medSil,  minOff: 5.1, maxOff: 8.2,  zMin: -5.4, zMax: -1.2, h: 0.82, spd: 0.33, col: '#8ef8ff', tier: 1 },
+      { spr: rareSil, minOff: 5.4, maxOff: 8.8,  zMin: -0.8, zMax: 3.4,  h: 0.96, spd: 0.30, col: '#ffe88a', tier: 2 },
+      { spr: deepSil, minOff: 6.2, maxOff: 9.8,  zMin: 1.6,  zMax: 6.2,  h: 1.10, spd: 0.27, col: '#d8a6ff', tier: 3 },
+      { spr: rareSil, minOff: 6.6, maxOff: 10.4, zMin: -4.4, zMax: 0.8,  h: 1.04, spd: 0.28, col: null,      tier: 0 },
+      { spr: deepSil, minOff: 7.2, maxOff: 10.6, zMin: 0.2,  zMax: 5.2,  h: 1.24, spd: 0.25, col: null,      tier: 0 },
     ].forEach((rc, idx) => {
       this.spawnAnimatedSwimmer(rc.spr, {
         seed: 23 + idx * 13,
@@ -191,41 +308,49 @@ export class LakePopulation {
         speed: rc.spd,
         headAtLeft: false,
         waterColor: midWaterCol,
-        submergeMix: 0.85,
-        opacity: 0.48,
+        submergeMix: 0.86,
+        opacity: 0.50,
         castBedShadow: false,
         rarityTier: rc.tier,
         rarityAuraColor: rc.col,
-        rarityRim: 0.45,
+        rarityRim: rc.col ? 0.30 : 0.0,
         isDeepBoss: false,
+        preserveColor: false,
       });
     });
 
-    // 3. Deep Indigo Trench Silhouettes (3 unified larger deep shadows — subtle & proportional!)
+    // -------------------------------------------------------------------------
+    // 3. NARROW DEEP ABYSSAL EDGE (~10-15% width, distShore 11.9..14.4):
+    //    ZERO small fish, ZERO crabs, ZERO bright props.
+    //    ONLY 2 rare, colossal Leviathan silhouettes (2.4x–3.1x scale), low-contrast dark navy
+    //    (opacity 0.28–0.32) with tiny 1–2px cyan or gold eye glints!
+    // -------------------------------------------------------------------------
     [
-      { spr: deepSil, minOff: 7.8, maxOff: 12.6, zMin: -5.6, zMax: -1.0, h: 1.18, spd: 0.25 },
-      { spr: deepSil, minOff: 8.2, maxOff: 13.4, zMin: 0.8,  zMax: 5.6,  h: 1.28, spd: 0.24 },
-      { spr: rareSil, minOff: 9.0, maxOff: 14.2, zMin: 3.0,  zMax: 7.2,  h: 1.38, spd: 0.22 },
-    ].forEach((dc, idx) => {
-      this.spawnAnimatedSwimmer(dc.spr, {
-        seed: 81 + idx * 19,
-        minOffset: dc.minOff,
-        maxOffset: dc.maxOff,
-        zMin: dc.zMin,
-        zMax: dc.zMax,
-        heightWorld: dc.h,
+      { spr: deepSil, minOff: 11.9, maxOff: 14.1, zMin: -5.8, zMax: 0.4, h: 2.45, spd: 0.16, opacity: 0.32, eyeColor: '#46f4ff' },
+      { spr: deepSil, minOff: 12.1, maxOff: 14.4, zMin: 1.2,  zMax: 7.2, h: 3.05, spd: 0.14, opacity: 0.28, eyeColor: '#ffd659' },
+    ].forEach((lev, idx) => {
+      this.spawnAnimatedSwimmer(lev.spr, {
+        seed: 83 + idx * 29,
+        minOffset: lev.minOff,
+        maxOffset: lev.maxOff,
+        zMin: lev.zMin,
+        zMax: lev.zMax,
+        heightWorld: lev.h,
         layerY: 0.055,
-        altitude: 0.40,
-        speed: dc.spd,
+        altitude: 0.45,
+        speed: lev.spd,
         headAtLeft: false,
-        waterColor: deepWaterCol,
-        submergeMix: 0.88,
-        opacity: 0.46,
+        waterColor: abyssNavyCol,
+        submergeMix: 0.94,
+        opacity: lev.opacity,
         castBedShadow: false,
         rarityTier: 0,
         rarityAuraColor: null,
-        rarityRim: 0.25,
+        rarityRim: 0.0,
         isDeepBoss: true,
+        preserveColor: false,
+        eyeGlint: true,
+        eyeColor: lev.eyeColor,
       });
     });
 
@@ -343,9 +468,12 @@ export class LakePopulation {
       seed, minOffset, maxOffset, zMin = -8.2, zMax = 8.2, heightWorld, layerY, altitude = 0.25,
       speed, headAtLeft, waterColor, submergeMix, opacity, castBedShadow,
       rarityTier = 0, rarityAuraColor = null, rarityRim = 0.0, isDeepBoss = false,
+      preserveColor = false, eyeGlint = false, eyeColor = '#46f4ff', isCrab = false,
     } = opts;
 
-    const aspect = spr.width / Math.max(1, spr.height);
+    // Lock underwater fish sprites to the same 36 px/unit unified pixel grid (zero mixels in water!)
+    const useSpr = (!isCrab && spr?.canvas) ? quantizeSpriteToPPU(spr, heightWorld, 36) : spr;
+    const aspect = useSpr.width / Math.max(1, useSpr.height);
     const widthWorld = heightWorld * aspect;
 
     const zSpan = Math.max(1.0, zMax - zMin);
@@ -357,7 +485,7 @@ export class LakePopulation {
     geo.rotateX(-Math.PI / 2);
 
     const mat = this.createSwimMaterial({
-      texture: spr.texture,
+      texture: useSpr.texture,
       headAtLeft,
       waterColor,
       submergeMix,
@@ -366,6 +494,9 @@ export class LakePopulation {
       rarityRim,
       isShadow: false,
       additiveGlow: false,
+      preserveColor,
+      eyeGlint,
+      eyeColor,
     });
 
     const holder = new THREE.Group();
@@ -405,7 +536,7 @@ export class LakePopulation {
     this.group.add(holder);
 
     const ang = (seed * 1.91) % (Math.PI * 2);
-    const baseAmp = isDeepBoss ? heightWorld * 0.085 : heightWorld * 0.115;
+    const baseAmp = isCrab ? 0.0 : (isDeepBoss ? heightWorld * 0.032 : heightWorld * 0.048);
 
     this.swimmers.push({
       holder,
@@ -431,6 +562,10 @@ export class LakePopulation {
       rarityAuraColor,
       moteTimer: (seed * 0.47) % 2.2,
       isDeepBoss,
+      isCrab,
+      facingRight: Math.cos(ang) >= 0,
+      flipCooldown: 0,
+      swimPhase: seed * 1.37,
       state: 'PATROL',
       scareTimer: 0,
       glidePhase: seed * 1.7,
@@ -542,19 +677,29 @@ export class LakePopulation {
         f.heading = -Math.abs(f.heading);
       }
 
-      const nightShift = isNight && f.isDeepBoss ? -1.8 : 0;
-      let minX = getShoreX(f.z) + Math.max(1.15, f.minOffset + nightShift);
-      if (!f.isDeepBoss && f.z > DOCK_BOUNDS.minZ - 0.55 && f.z < DOCK_BOUNDS.maxZ + 0.55) {
-        minX = Math.max(minX, DOCK_BOUNDS.maxX + 0.25);
+      const nightShift = isNight && f.isDeepBoss ? -1.4 : 0;
+      const shoreNow = getShoreX(f.z);
+      let minX = shoreNow + Math.max(1.15, f.minOffset + nightShift);
+      const maxX = Math.max(minX + 0.8, shoreNow + f.maxOffset);
+
+      // Gently steer shallow fish around the wooden pier instead of trapping them between minX > maxX!
+      if (!f.isDeepBoss && f.x < DOCK_BOUNDS.maxX + 0.25 && f.z > DOCK_BOUNDS.minZ - 0.35 && f.z < DOCK_BOUNDS.maxZ + 0.35) {
+        const dockMidZ = (DOCK_BOUNDS.minZ + DOCK_BOUNDS.maxZ) * 0.5;
+        if (f.z < dockMidZ) {
+          f.z = DOCK_BOUNDS.minZ - 0.36;
+          f.heading = -Math.abs(Math.sin(f.heading) < 0.2 ? 0.65 : f.heading);
+        } else {
+          f.z = DOCK_BOUNDS.maxZ + 0.36;
+          f.heading = Math.abs(Math.sin(f.heading) < 0.2 ? 0.65 : f.heading);
+        }
       }
-      const maxX = getShoreX(f.z) + f.maxOffset;
 
       if (f.x < minX) {
         f.x = minX;
-        f.heading = (Math.random() - 0.5) * 0.85;
+        f.heading = (Math.random() - 0.5) * 0.75;
       } else if (f.x > maxX) {
         f.x = maxX;
-        f.heading = Math.PI + (Math.random() - 0.5) * 0.85;
+        f.heading = Math.PI + (Math.random() - 0.5) * 0.75;
       }
 
       vx = Math.cos(f.heading) * f.curSpeed;
@@ -563,19 +708,32 @@ export class LakePopulation {
       f.holder.position.x = f.x;
       f.holder.position.z = f.z;
 
-      const goingRight = vx >= 0;
+      // Hysteresis + cooldown on horizontal flip so sprites NEVER flicker or jitter!
+      if (f.flipCooldown > 0) f.flipCooldown -= dt;
+      if (f.flipCooldown <= 0) {
+        if (vx > 0.05 && !f.facingRight) {
+          f.facingRight = true;
+          f.flipCooldown = 0.35;
+        } else if (vx < -0.05 && f.facingRight) {
+          f.facingRight = false;
+          f.flipCooldown = 0.35;
+        }
+      }
+      const goingRight = f.facingRight;
       const wantFlip = f.headAtLeft ? goingRight : !goingRight;
       const flipVal = wantFlip ? 1.0 : 0.0;
-      const pitchAngle = Math.atan2(vz, Math.abs(vx) + 0.12) * (goingRight ? -0.46 : 0.46);
+      const pitchAngle = f.isCrab ? 0 : Math.atan2(vz, Math.abs(vx) + 0.16) * (goingRight ? -0.38 : 0.38);
       f.mesh.rotation.y = pitchAngle;
 
-      const speedRatio = Math.max(0.65, Math.min(1.65, f.curSpeed / Math.max(0.18, f.baseSpeed)));
-      const freq = (f.isDeepBoss ? 3.0 : 5.2) * speedRatio;
-      const amp = f.baseAmp * (0.85 + (speedRatio - 1.0) * 0.32);
+      // Constant, calm integrated tail swim phase (zero runaway speed over time!)
+      const speedRatio = Math.max(0.75, Math.min(1.40, f.curSpeed / Math.max(0.16, f.baseSpeed)));
+      const freq = (f.isCrab ? 0.0 : (f.isDeepBoss ? 2.1 : 3.4)) * speedRatio;
+      f.swimPhase = (f.swimPhase + dt * freq) % (Math.PI * 200);
+      const amp = f.baseAmp;
 
       f.mat.uniforms.uTime.value = elapsedTime;
       f.mat.uniforms.uPhase.value = f.phase;
-      f.mat.uniforms.uSwimFreq.value = freq;
+      f.mat.uniforms.uSwimPhase.value = f.swimPhase;
       f.mat.uniforms.uSwimAmp.value = amp;
       f.mat.uniforms.uFlipX.value = flipVal;
 
@@ -588,7 +746,7 @@ export class LakePopulation {
         f.shadowMesh.scale.set(shSpread, 1, shSpread * 0.86);
         f.shadowMat.uniforms.uTime.value = elapsedTime;
         f.shadowMat.uniforms.uPhase.value = f.phase;
-        f.shadowMat.uniforms.uSwimFreq.value = freq;
+        f.shadowMat.uniforms.uSwimPhase.value = f.swimPhase;
         f.shadowMat.uniforms.uSwimAmp.value = amp;
         f.shadowMat.uniforms.uFlipX.value = flipVal;
         f.shadowMat.uniforms.uOpacity.value = Math.max(0.11, 0.34 - liveAlt * 0.36);
@@ -619,6 +777,102 @@ export class LakePopulation {
     return 0;
   }
 
+  computeCatchOdds({
+    depthZone = 0,
+    upgrades = {},
+    selectedBaitId = 'worm',
+    trophyBuffs = {},
+    isAutoFisher = false,
+    droneMode = 'speed',
+    hotspotType = null,
+    rareSightTier = 0,
+    isNight = false,
+    isRaining = false,
+  }) {
+    const baitLvl = upgrades.baitPotency || 1;
+    const reelLvl = upgrades.reelStrength || 1;
+    const baitObj = BAIT_TYPES.find((b) => b.id === selectedBaitId) || BAIT_TYPES[0];
+
+    const frenzyMult = hotspotType === 'frenzy' ? 1.85 : 1.0;
+    const sightMult = rareSightTier > 0 ? 1.20 + rareSightTier * 0.22 : 1.0;
+    const weatherMult =
+      (isRaining ? 1.18 + (trophyBuffs.rainLuck || 0) : 1.0) *
+      (isNight ? 1.15 + (trophyBuffs.nightLuck || 0) : 1.0);
+    // Clean, transparent luck multiplier directly from equipped Bait + Rod + Trophies
+    const luckMultiplier =
+      (1 + (trophyBuffs.luckBonus || 0)) *
+      (1 + depthZone * 0.32) *
+      frenzyMult *
+      sightMult *
+      weatherMult;
+
+    // Auto-Rod is strictly capped at Common/Uncommon/low-Rare (0% Epic+ and 0% unique bosses!)
+    const maxRarityIdx = isAutoFisher
+      ? (droneMode === 'treasure' ? 5 : 3)
+      : Math.min(
+          RARITY_TIERS.length - 1,
+          2 + Math.floor(reelLvl * 0.65) + depthZone + (hotspotType === 'frenzy' ? 1 : 0) + (rareSightTier >= 3 ? 1 : 0)
+        );
+
+    const weights = RARITY_TIERS.map((tier, idx) => {
+      const aboveReelCap = idx > maxRarityIdx;
+      const aboveZoneCap =
+        !isAutoFisher &&
+        hotspotType !== 'frenzy' &&
+        tier.minZone > depthZone + (isNight ? 1 : 0);
+
+      // Thrilling jackpot micro-odds (0.04% .. 0.0001%): rare/cosmic catches are NEVER 0%,
+      // yet remain genuinely rare miracles on starter gear!
+      if (aboveReelCap || aboveZoneCap) {
+        if (isAutoFisher) return 0;
+        const gap = Math.max(1, idx - maxRarityIdx, tier.minZone - depthZone);
+        const depthBonus = 1 + depthZone * 0.65;
+        const baseMicro = tier.chance * 0.025 * Math.pow(0.28, gap - 1);
+        return Math.max(0.00009, baseMicro * depthBonus * Math.pow(luckMultiplier, 0.35));
+      }
+
+      if (tier.id === 'junk') {
+        if (hotspotType === 'frenzy' || rareSightTier > 0) return 0;
+        if (isAutoFisher && droneMode === 'treasure') return tier.chance * 1.6;
+        return Math.max(2.0, (tier.chance * 1.35) / (1 + (baitLvl - 1) * 0.22 + depthZone * 0.25));
+      }
+      if (tier.id === 'common') {
+        if (hotspotType === 'frenzy' || rareSightTier > 0) return tier.chance * 0.35;
+        return tier.chance * (1.25 - depthZone * 0.14);
+      }
+      if (tier.id === 'uncommon') {
+        return tier.chance * (1 + (luckMultiplier - 1) * 0.18 + depthZone * 0.10);
+      }
+      if (tier.id === 'artifact') {
+        if (isAutoFisher) {
+          return droneMode === 'treasure' ? tier.chance * 0.55 : tier.chance * 0.12;
+        }
+        return tier.chance * 0.45 * (1 + baitObj.artifactBonus + (trophyBuffs.artifactBonus || 0)) * Math.pow(luckMultiplier, 0.45);
+      }
+      if (isAutoFisher && tier.id === 'rare') {
+        // Heavily reduced rare chance on Auto-Rod (−80% vs manual fishing)
+        return tier.chance * (droneMode === 'deep' ? 0.22 : 0.14);
+      }
+      if (isAutoFisher && idx >= 4) return 0;
+      // Controlled, realistic scaling for Rare / Epic / unlocked high tiers (no runaway exponent!)
+      const highTierDamp = idx >= 6 ? 0.28 : idx >= 4 ? 0.55 : 0.72;
+      const rodRarityBoost = idx >= 4 ? (1 + (trophyBuffs.rarityBoost || 0)) : 1.0;
+      return tier.chance * highTierDamp * rodRarityBoost * Math.pow(luckMultiplier, 0.52 + Math.min(idx, 8) * 0.05);
+    });
+
+    const totalW = weights.reduce((a, b) => a + b, 0) || 1;
+    const breakdown = RARITY_TIERS.map((tier, idx) => ({
+      tier,
+      idx,
+      weight: weights[idx],
+      pct: (weights[idx] / totalW) * 100,
+      locked: weights[idx] <= 0,
+      isJackpotMicro: idx > maxRarityIdx || tier.minZone > depthZone + (isNight ? 1 : 0),
+    }));
+
+    return { weights, totalW, luckMultiplier, maxRarityIdx, baitObj, breakdown };
+  }
+
   rollCatch({
     depthZone = 0,
     upgrades,
@@ -634,10 +888,6 @@ export class LakePopulation {
     const pool = this.catalog?.lootCatalog || [];
     if (pool.length === 0) return null;
 
-    const baitLvl = upgrades.baitPotency || 1;
-    const reelLvl = upgrades.reelStrength || 1;
-    const baitObj = BAIT_TYPES.find((b) => b.id === selectedBaitId) || BAIT_TYPES[0];
-
     if (hotspotType === 'treasure') {
       const treasurePool = pool.filter(
         (it) => it.artifactRole === 'chest' || it.artifactRole === 'treasure' || it.rarityIndex >= 7
@@ -646,48 +896,19 @@ export class LakePopulation {
       return this.instantiateCaughtItem(chosen, FISH_SIZES[2], trophyBuffs);
     }
 
-    const frenzyMult = hotspotType === 'frenzy' ? 3.2 : 1.0;
-    const sightMult = rareSightTier > 0 ? 1.8 + rareSightTier * 0.75 : 1.0;
-    const weatherMult = (isRaining ? 1.30 : 1.0) * (isNight ? 1.25 : 1.0);
-    const luckMultiplier =
-      (1 + (baitLvl - 1) * 0.50 + baitObj.luckBonus) *
-      (1 + (trophyBuffs.luckBonus || 0)) *
-      (1 + depthZone * 0.55) *
-      frenzyMult *
-      sightMult *
-      weatherMult;
-
-    let maxRarityIdx = isAutoFisher
-      ? (droneMode === 'deep' ? 4 : droneMode === 'treasure' ? 5 : 3)
-      : Math.min(
-          RARITY_TIERS.length - 1,
-          3 + Math.floor(reelLvl * 0.7) + depthZone + (hotspotType === 'frenzy' ? 2 : 0) + (rareSightTier >= 2 ? 2 : rareSightTier)
-        );
-
-    const weights = RARITY_TIERS.map((tier, idx) => {
-      if (idx > maxRarityIdx) return 0;
-      if (!isAutoFisher && hotspotType !== 'frenzy' && rareSightTier === 0 && tier.minZone > depthZone + (isNight ? 2 : 1)) {
-        return 0;
-      }
-
-      if (tier.id === 'junk') {
-        if (hotspotType === 'frenzy' || rareSightTier > 0) return 0;
-        if (isAutoFisher && droneMode === 'treasure') return tier.chance * 1.8;
-        return Math.max(1.5, tier.chance / (1 + (baitLvl - 1) * 0.25));
-      }
-      if (tier.id === 'common') {
-        if (hotspotType === 'frenzy' || rareSightTier > 0) return tier.chance * 0.28;
-        return tier.chance;
-      }
-      if (tier.id === 'uncommon') return tier.chance * (1 + (luckMultiplier - 1) * 0.25);
-      if (tier.id === 'artifact') {
-        const droneRelicBoost = isAutoFisher && droneMode === 'treasure' ? 4.2 : 1.0;
-        return tier.chance * (1 + baitObj.artifactBonus) * droneRelicBoost * Math.pow(luckMultiplier, 0.7);
-      }
-      return tier.chance * Math.pow(luckMultiplier, 0.7 + idx * 0.16);
+    const { weights, totalW, luckMultiplier } = this.computeCatchOdds({
+      depthZone,
+      upgrades,
+      selectedBaitId,
+      trophyBuffs,
+      isAutoFisher,
+      droneMode,
+      hotspotType,
+      rareSightTier,
+      isNight,
+      isRaining,
     });
 
-    const totalW = weights.reduce((a, b) => a + b, 0);
     let r = Math.random() * totalW;
     let chosenRarity = RARITY_TIERS[1];
     for (let i = 0; i < RARITY_TIERS.length; i++) {
@@ -698,9 +919,30 @@ export class LakePopulation {
       }
     }
 
-    let candidates = pool.filter((item) => item.rarityId === chosenRarity.id);
-    if (candidates.length === 0) {
-      candidates = pool.filter((item) => item.category === 'fish');
+    const biomeId = this.currentBiomeId || 'peninsula';
+    const isNonFishTier = chosenRarity.id === 'junk' || chosenRarity.id === 'artifact';
+
+    let candidates;
+    if (isNonFishTier) {
+      candidates = pool.filter((item) => item.rarityId === chosenRarity.id);
+    } else {
+      // STRICT BIOME EXCLUSIVITY: only fish native to the current biome can be caught here!
+      const biomeFish = pool.filter((item) => item.category === 'fish' && item.biomeId === biomeId);
+      candidates = biomeFish.filter((item) => item.rarityId === chosenRarity.id);
+      if (candidates.length === 0 && biomeFish.length > 0) {
+        // Fallback to the closest rarity tier WITHIN THIS SAME BIOME (never leaks foreign fish!)
+        const targetIdx = RARITY_TIERS.findIndex((t) => t.id === chosenRarity.id);
+        let bestDist = Infinity;
+        for (const f of biomeFish) {
+          const d = Math.abs((f.rarityIndex ?? 1) - targetIdx);
+          if (d < bestDist) bestDist = d;
+        }
+        candidates = biomeFish.filter((f) => Math.abs((f.rarityIndex ?? 1) - targetIdx) === bestDist);
+      }
+    }
+    if (!candidates || candidates.length === 0) {
+      candidates = pool.filter((item) => item.category === 'fish' && item.biomeId === biomeId);
+      if (candidates.length === 0) candidates = pool.filter((item) => item.category === 'fish');
     }
 
     const candWeights = candidates.map((it) => {
@@ -724,7 +966,9 @@ export class LakePopulation {
     if (baseItem.forceTiny) {
       sizeObj = FISH_SIZES[0];
     } else if (baseItem.category === 'fish') {
-      const sizeBonus = (baitLvl - 1) * 0.015 + depthZone * 0.025 + (hotspotType === 'frenzy' ? 0.08 : 0);
+      const baitLvl = upgrades?.baitPotency || 1;
+      const rodGiant = (trophyBuffs?.giantBonus || 0) * 0.22;
+      const sizeBonus = (baitLvl - 1) * 0.015 + depthZone * 0.025 + (hotspotType === 'frenzy' ? 0.08 : 0) + rodGiant;
       const sWeights = FISH_SIZES.map((sz, idx) => {
         if (isAutoFisher && idx === 3) return 0;
         return idx >= 2 ? sz.chance + sizeBonus : sz.chance;
@@ -751,7 +995,8 @@ export class LakePopulation {
         : 0.9 + Math.random() * 0.25;
     const weightKg = Number((baseItem.baseWeight * weightFactor).toFixed(2));
 
-    const goldMult = 1 + (trophyBuffs.goldMult || 0);
+    const biomeMult = this.currentBiomeGoldMult || 1.0;
+    const goldMult = (1 + (trophyBuffs.goldMult || 0)) * biomeMult;
     const sizeValMult = baseItem.category === 'fish' ? sizeObj.valueMult : 1.0;
     const goldValue = Math.max(
       1,

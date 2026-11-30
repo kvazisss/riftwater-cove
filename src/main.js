@@ -5,17 +5,23 @@ import {
   WORKBENCH_RECIPES,
   QUEST_TEMPLATES,
   UPGRADE_TRACKS,
-  TROPHY_PLAQUES,
+  UNIQUE_RODS,
+  CRAFTABLE_REELS,
+  CRAFTABLE_LINES,
+  CRAFTABLE_BAITS,
+  evaluateCraftRecipe,
+  getWorkbenchStatus,
   getUpgradeCost,
 } from './data/gameData.js';
 import { SoundFX } from './audio/SoundFX.js';
 import { SheetAssetCatalog } from './gfx/SheetAssetCatalog.js';
 import { ParticleSystem } from './world/ParticleSystem.js';
-import { WorldBuilder, getLandmarksForBiome, getShoreX } from './world/WorldBuilder.js';
+import { WorldBuilder, getLandmarksForBiome, getCabinLandmarks, getShoreX } from './world/WorldBuilder.js';
 import { LakePopulation } from './entities/LakePopulation.js';
-import { PlayerController, FISHING_STATES, BOAT_DOCK_POS } from './entities/PlayerController.js';
-import { AutoFisherSystem, WINCH_SLOT_DEFS } from './entities/AutoFisherSystem.js';
+import { PlayerController, FISHING_STATES, BOAT_DOCK_POS, BOAT_PURCHASE_COST } from './entities/PlayerController.js';
+import { AutoFisherSystem, WINCH_SLOT_DEFS, getBiomeWinchCosts } from './entities/AutoFisherSystem.js';
 import { UIManager } from './ui/UIManager.js';
+import { t, tBiome, tWeather, tQuest, tBait, tItemName, tRod, tGear } from './i18n.js';
 
 const SAVE_KEY = 'riftwater_cove_v3_save';
 
@@ -49,6 +55,8 @@ class RetroFishingGame {
 
     this.ui = new UIManager(this.catalog, {
       onBuyUpgrade: (id) => this.buyUpgrade(id),
+      onBuyOrEquipRod: (rodId) => this.buyOrEquipRod(rodId),
+      onCraftOrEquipGear: (category, itemId) => this.craftOrEquipGear(category, itemId),
       onSelectBait: (baitId) => this.selectBait(baitId),
       onSellAll: () => this.sellAllItems(),
       onSellOne: (uid) => this.sellSingleItem(uid),
@@ -59,6 +67,8 @@ class RetroFishingGame {
       onUpgradeWinchSlot: (slotId) => this.upgradeWinchSlot(slotId),
       onSetWinchMode: (slotId, modeId) => this.setWinchMode(slotId, modeId),
       onClaimQuest: (qId) => this.claimVillageQuest(qId),
+      onAcceptQuest: (qId) => this.acceptFishermanQuest(qId),
+      onToggleAquariumFish: (fishId) => this.toggleAquariumFish(fishId),
       onAdvanceHour: () => this.advanceTimeAndWeather(),
       onSelectBiome: (biomeId) => this.switchBiome(biomeId),
       onToggleSound: () => this.sfx.toggle(),
@@ -70,6 +80,9 @@ class RetroFishingGame {
       onQaPlayAllTiers: () => this.qaPlayAllTierAnimations(),
       onQaTriggerMinigame: () => this.qaTriggerMinigameDemo(),
       onQaFillChest: () => this.qaFillChestAllTiers(),
+      onQaResetProgress: () => this.qaResetProgress(),
+      onTutorialAdvance: (nextStep) => this.setTutorialStep(nextStep),
+      onSavePlayerName: (name) => this.savePlayerName(name),
     });
 
     this.player.onCatchComplete = (item) => this.handleItemCaught(item);
@@ -137,8 +150,20 @@ class RetroFishingGame {
       if (entry) it.sprite = entry.sprite;
     });
 
+    this.checkBestiaryRodUnlocks(false);
+    this.syncGearLevels();
     this.applyBiomeWorld(this.state.currentBiomeId);
     this.ui.refreshHUD(this.state, this.autoSystem);
+    this.ui.updateMainMenuLabels(this.state);
+    this.ui.renderTutorial(this.state.tutorialStep ?? 0);
+  }
+
+  setTutorialStep(nextStep) {
+    const cur = this.state.tutorialStep ?? 0;
+    if (nextStep <= cur) return;
+    this.state.tutorialStep = nextStep;
+    this.ui.renderTutorial(this.state.tutorialStep);
+    this.saveState();
   }
 
   generateQuestFromTemplate(tplIdx) {
@@ -150,6 +175,7 @@ class RetroFishingGame {
       desc: tpl.desc,
       target: tpl.target,
       progress: 0,
+      accepted: false,
       rewardGold: tpl.rewardGold,
       rewardScrap: tpl.rewardScrap,
       rewardKeys: tpl.rewardKeys,
@@ -157,10 +183,18 @@ class RetroFishingGame {
   }
 
   loadState() {
+    const defaultBiomeWinches = {
+      peninsula: { built: false, tier: 1, mode: 'speed' },
+      marsh:     { built: false, tier: 1, mode: 'speed' },
+      fjord:     { built: false, tier: 1, mode: 'speed' },
+      atoll:     { built: false, tier: 1, mode: 'speed' },
+      chasm:     { built: false, tier: 1, mode: 'speed' },
+      void:      { built: false, tier: 1, mode: 'speed' },
+    };
     const defaults = {
-      gold: 75,
-      keys: 1,
-      scrap: 4,
+      gold: 50,
+      keys: 0,
+      scrap: 0,
       winchTokens: 0,
       currentBiomeId: 'peninsula',
       selectedBaitId: 'worm',
@@ -170,12 +204,7 @@ class RetroFishingGame {
         baitPotency: 1,
         autoEfficiency: 1,
       },
-      winchSlots: [
-        { built: true,  tier: 1, mode: 'speed' },
-        { built: false, tier: 1, mode: 'deep' },
-        { built: false, tier: 1, mode: 'treasure' },
-        { built: false, tier: 1, mode: 'speed' },
-      ],
+      biomeWinches: defaultBiomeWinches,
       activeQuests: [
         this.generateQuestFromTemplate(0),
         this.generateQuestFromTemplate(1),
@@ -184,25 +213,87 @@ class RetroFishingGame {
       inventory: [],
       lockedChests: [],
       caughtSpecies: {},
-      unlockedTrophies: {},
+      unlockedRods: ['rod_01_driftwood'],
+      equippedRodId: 'rod_01_driftwood',
+      unlockedReels: ['reel_1'],
+      equippedReelId: 'reel_1',
+      unlockedLines: ['line_1'],
+      equippedLineId: 'line_1',
+      unlockedBaits: ['worm'],
+      aquariumFish: [],
+      boatUnlocked: false,
+      playerName: '',
+      totalGoldEarned: 50,
       highestRarityCaught: 0,
+      tutorialStep: 0,
     };
     try {
       const raw = localStorage.getItem(SAVE_KEY);
       if (!raw) return defaults;
       const parsed = JSON.parse(raw);
+      const mergedWinches = { ...defaultBiomeWinches };
+      if (parsed.biomeWinches && typeof parsed.biomeWinches === 'object') {
+        for (const k of Object.keys(defaultBiomeWinches)) {
+          if (parsed.biomeWinches[k]) mergedWinches[k] = { ...defaultBiomeWinches[k], ...parsed.biomeWinches[k] };
+        }
+      }
+      const unlockedRods = Array.isArray(parsed.unlockedRods) && parsed.unlockedRods.length > 0
+        ? Array.from(new Set(['rod_01_driftwood', ...parsed.unlockedRods]))
+        : ['rod_01_driftwood'];
+      const equippedRodId = unlockedRods.includes(parsed.equippedRodId)
+        ? parsed.equippedRodId
+        : 'rod_01_driftwood';
+      const unlockedReels = Array.isArray(parsed.unlockedReels) && parsed.unlockedReels.length > 0
+        ? Array.from(new Set(['reel_1', ...parsed.unlockedReels]))
+        : ['reel_1'];
+      const equippedReelId = unlockedReels.includes(parsed.equippedReelId)
+        ? parsed.equippedReelId
+        : 'reel_1';
+      const unlockedLines = Array.isArray(parsed.unlockedLines) && parsed.unlockedLines.length > 0
+        ? Array.from(new Set(['line_1', ...parsed.unlockedLines]))
+        : ['line_1'];
+      const equippedLineId = unlockedLines.includes(parsed.equippedLineId)
+        ? parsed.equippedLineId
+        : 'line_1';
+      const unlockedBaits = Array.isArray(parsed.unlockedBaits) && parsed.unlockedBaits.length > 0
+        ? Array.from(new Set(['worm', ...parsed.unlockedBaits]))
+        : ['worm'];
+      const selectedBaitId = unlockedBaits.includes(parsed.selectedBaitId)
+        ? parsed.selectedBaitId
+        : 'worm';
       return {
         ...defaults,
         ...parsed,
+        selectedBaitId,
         upgrades: { ...defaults.upgrades, ...(parsed.upgrades || {}) },
-        winchSlots: Array.isArray(parsed.winchSlots) && parsed.winchSlots.length === 4 ? parsed.winchSlots : defaults.winchSlots,
+        biomeWinches: mergedWinches,
+        unlockedRods,
+        equippedRodId,
+        unlockedReels,
+        equippedReelId,
+        unlockedLines,
+        equippedLineId,
+        unlockedBaits,
         activeQuests: Array.isArray(parsed.activeQuests) && parsed.activeQuests.length > 0 ? parsed.activeQuests : defaults.activeQuests,
         inventory: Array.isArray(parsed.inventory) ? parsed.inventory : [],
         lockedChests: Array.isArray(parsed.lockedChests) ? parsed.lockedChests : [],
+        aquariumFish: Array.isArray(parsed.aquariumFish) ? parsed.aquariumFish : [],
+        boatUnlocked: Boolean(parsed.boatUnlocked),
+        playerName: typeof parsed.playerName === 'string' ? parsed.playerName : '',
+        totalGoldEarned: Math.max(Number(parsed.totalGoldEarned) || 0, Number(parsed.gold) || 0),
       };
     } catch {
       return defaults;
     }
+  }
+
+  getActiveBiomeWinch() {
+    const bId = this.state.currentBiomeId || 'peninsula';
+    if (!this.state.biomeWinches) this.state.biomeWinches = {};
+    if (!this.state.biomeWinches[bId]) {
+      this.state.biomeWinches[bId] = { built: false, tier: 1, mode: 'speed' };
+    }
+    return this.state.biomeWinches[bId];
   }
 
   saveState() {
@@ -347,6 +438,67 @@ class RetroFishingGame {
     this.camera.lookAt(this.camFocus.x + sx, 0, this.camFocus.z + sz);
   }
 
+  enterCabinInterior() {
+    if (!this.catalog.loaded || this.world.isInterior) return;
+    this.ui.closeAllModals();
+    this.player.cancelFishing();
+    this.player.autoWalkTarget = null;
+    if (this.player.inBoat) this.player.toggleRowboat();
+
+    this.lake.group.visible = false;
+    this.lake.hotspotGroup.visible = false;
+    this.autoSystem.group.visible = false;
+
+    this.world.buildCabinInterior(this.state.aquariumFish || []);
+    this.player.x = 0.0;
+    this.player.z = 4.65;
+    this.player.y = 0.30;
+    this.player.facing = 'up';
+    this.camFocus.set(0.0, 0, 0.35);
+    this.updateCameraTransform();
+    this.sfx.playStep();
+    this.ui.showToast(t('toast_entered_cabin'));
+  }
+
+  exitCabinInterior() {
+    if (!this.world.isInterior) return;
+    this.ui.closeAllModals();
+    this.player.autoWalkTarget = null;
+
+    this.lake.group.visible = true;
+    this.lake.hotspotGroup.visible = true;
+    this.autoSystem.group.visible = true;
+
+    const biome = BIOMES.find((b) => b.id === this.state.currentBiomeId) || BIOMES[0];
+    this.world.buildBiome(biome);
+    this.player.x = -1.5;
+    this.player.z = -2.85;
+    this.player.y = 0.30;
+    this.player.facing = 'down';
+    this.camFocus.set(this.player.x * 0.30 + 0.25, 0, this.player.z * 0.32 - 0.55);
+    this.updateCameraTransform();
+    this.sfx.playStep();
+    this.ui.showToast(t('toast_stepped_outside', { n: tBiome(biome).name }));
+  }
+
+  toggleAquariumFish(fishId) {
+    if (!Array.isArray(this.state.aquariumFish)) this.state.aquariumFish = [];
+    const idx = this.state.aquariumFish.indexOf(fishId);
+    if (idx >= 0) {
+      this.state.aquariumFish.splice(idx, 1);
+    } else {
+      if (this.state.aquariumFish.length >= 5) {
+        this.ui.showToast(t('toast_aq_full'));
+        return;
+      }
+      this.state.aquariumFish.push(fishId);
+    }
+    this.sfx.playSplash(false);
+    this.world.refreshCabinAquarium(this.state.aquariumFish);
+    this.ui.renderCabinAquariumModal(this.state);
+    this.saveState();
+  }
+
   applyBiomeWorld(biomeId) {
     if (!this.catalog.loaded) return;
     const biome = BIOMES.find((b) => b.id === biomeId) || BIOMES[0];
@@ -363,7 +515,7 @@ class RetroFishingGame {
     this.applyBiomeWorld(biome.id);
     this.sfx.playPortal();
     this.particles.spawnLootSparkles(this.player.x, this.player.y + 1.4, this.player.z, 8, true);
-    this.ui.showToast(`Rift attuned — Shifted to ${biome.name}`);
+    this.ui.showToast(t('toast_biome_shift', { n: tBiome(biome).name }));
     this.ui.refreshHUD(this.state, this.autoSystem);
     this.saveState();
   }
@@ -376,13 +528,222 @@ class RetroFishingGame {
     return false;
   }
 
-  getTrophyBuffs() {
-    const buffs = { goldMult: 0, biteSpeed: 0, safeZone: 0, autoSpeed: 0, luckBonus: 0, reelPower: 0, castBonus: 0 };
-    TROPHY_PLAQUES.forEach((pl) => {
-      if (this.state.unlockedTrophies[pl.id]) {
-        buffs[pl.buffKey] = (buffs[pl.buffKey] || 0) + pl.buffVal;
+  getEquippedRod() {
+    const id = this.state.equippedRodId || 'rod_01_driftwood';
+    return UNIQUE_RODS.find((r) => r.id === id) || UNIQUE_RODS[0];
+  }
+
+  getEquippedReel() {
+    const id = this.state.equippedReelId || 'reel_1';
+    return CRAFTABLE_REELS.find((r) => r.id === id) || CRAFTABLE_REELS[0];
+  }
+
+  getEquippedLine() {
+    const id = this.state.equippedLineId || 'line_1';
+    return CRAFTABLE_LINES.find((l) => l.id === id) || CRAFTABLE_LINES[0];
+  }
+
+  getEquippedBaitGear() {
+    const id = this.state.selectedBaitId || 'worm';
+    return CRAFTABLE_BAITS.find((b) => b.id === id) || CRAFTABLE_BAITS[0];
+  }
+
+  syncGearLevels() {
+    if (!this.state.upgrades) this.state.upgrades = {};
+    this.state.upgrades.reelStrength = this.getEquippedReel().equivLvl || 1;
+    this.state.upgrades.castRange = this.getEquippedLine().equivLvl || 1;
+    this.state.upgrades.baitPotency = this.getEquippedBaitGear().equivLvl || 1;
+  }
+
+  consumeCraftIngredients(recipe) {
+    if (!recipe) return true;
+    const check = evaluateCraftRecipe(this.state, recipe);
+    if (!check.canCraft) return false;
+
+    const removeUids = new Set();
+    const reqItems = Array.isArray(recipe.items) ? recipe.items : [];
+    for (const req of reqItems) {
+      const need = req.count || 1;
+      const matches = this.state.inventory
+        .filter((it) => it.name === req.name && !removeUids.has(it.uid))
+        .sort((a, b) => (a.goldValue || 0) - (b.goldValue || 0));
+      for (let i = 0; i < need && i < matches.length; i++) {
+        removeUids.add(matches[i].uid);
       }
-    });
+    }
+
+    this.state.inventory = this.state.inventory.filter((it) => !removeUids.has(it.uid));
+    this.state.gold = Math.max(0, (this.state.gold || 0) - (recipe.gold || 0));
+    return true;
+  }
+
+  craftOrEquipGear(category, itemId) {
+    const map = {
+      reel: { list: CRAFTABLE_REELS, unlockedKey: 'unlockedReels', equippedKey: 'equippedReelId' },
+      line: { list: CRAFTABLE_LINES, unlockedKey: 'unlockedLines', equippedKey: 'equippedLineId' },
+      bait: { list: CRAFTABLE_BAITS, unlockedKey: 'unlockedBaits', equippedKey: 'selectedBaitId' },
+    }[category];
+    if (!map) return;
+
+    const item = map.list.find((x) => x.id === itemId);
+    if (!item) return;
+    if (!Array.isArray(this.state[map.unlockedKey])) this.state[map.unlockedKey] = [map.list[0].id];
+
+    const owned = this.state[map.unlockedKey].includes(item.id);
+    if (owned) {
+      if (this.state[map.equippedKey] === item.id) return;
+      this.state[map.equippedKey] = item.id;
+      this.syncGearLevels();
+      this.sfx.playCraft();
+      this.ui.showToast(t('toast_gear_equipped', { n: tGear(item).name }));
+      this.ui.refreshHUD(this.state, this.autoSystem);
+      this.ui.renderShopAndModals(this.state);
+      this.saveState();
+      return;
+    }
+
+    if (!this.consumeCraftIngredients(item.recipe)) return;
+    this.state[map.unlockedKey].push(item.id);
+    this.state[map.equippedKey] = item.id;
+    this.syncGearLevels();
+    this.sfx.playCraft();
+    this.particles.spawnLootSparkles(this.player.x, this.player.y + 1.4, this.player.z, 9, item.tier >= 4);
+    this.ui.showLevelUpRibbon(tGear(item).name, item.tier >= 4);
+    this.ui.showToast(t('toast_gear_crafted', { n: tGear(item).name }));
+    this.ui.refreshHUD(this.state, this.autoSystem);
+    this.ui.renderShopAndModals(this.state);
+    this.saveState();
+  }
+
+  buyOrEquipRod(rodId) {
+    const rod = UNIQUE_RODS.find((r) => r.id === rodId);
+    if (!rod) return;
+    if (!Array.isArray(this.state.unlockedRods)) this.state.unlockedRods = ['rod_01_driftwood'];
+    const owned = this.state.unlockedRods.includes(rod.id);
+
+    if (owned) {
+      if (this.state.equippedRodId === rod.id) return;
+      this.state.equippedRodId = rod.id;
+      this.sfx.playCraft();
+      this.ui.showToast(t('toast_rod_equipped', { n: tRod(rod).name }));
+      this.ui.refreshHUD(this.state, this.autoSystem);
+      this.ui.renderShopAndModals(this.state);
+      this.saveState();
+      return;
+    }
+
+    if (rod.source === 'shop') {
+      if (rod.recipe) {
+        if (!this.consumeCraftIngredients(rod.recipe)) return;
+      } else {
+        const price = rod.price || 0;
+        if (this.state.gold < price) return;
+        this.state.gold -= price;
+      }
+      this.state.unlockedRods.push(rod.id);
+      this.state.equippedRodId = rod.id;
+      this.sfx.playCraft();
+      this.particles.spawnLootSparkles(this.player.x, this.player.y + 1.4, this.player.z, 9, true);
+      this.ui.showLevelUpRibbon(tRod(rod).name, (rod.price || 0) >= 5000);
+      this.ui.showToast(t('toast_rod_bought', { n: tRod(rod).name }));
+      this.ui.refreshHUD(this.state, this.autoSystem);
+      this.ui.renderShopAndModals(this.state);
+      this.saveState();
+    }
+  }
+
+  checkBestiaryRodUnlocks(showNotify = true) {
+    if (!Array.isArray(this.state.unlockedRods)) this.state.unlockedRods = ['rod_01_driftwood'];
+    const discovered = Object.keys(this.state.caughtSpecies || {}).length;
+    const newlyUnlocked = [];
+    for (const rod of UNIQUE_RODS) {
+      if (rod.source === 'bestiary' && discovered >= (rod.bestiaryReq || 999)) {
+        if (!this.state.unlockedRods.includes(rod.id)) {
+          this.state.unlockedRods.push(rod.id);
+          newlyUnlocked.push(rod);
+        }
+      }
+    }
+    if (showNotify && newlyUnlocked.length > 0) {
+      const latest = newlyUnlocked[newlyUnlocked.length - 1];
+      this.sfx.playChestOpen();
+      this.ui.showLevelUpRibbon(t('toast_rod_bestiary', { n: tRod(latest).name }), true);
+      this.ui.showToast(t('toast_rod_bestiary', { n: tRod(latest).name }));
+    }
+    return newlyUnlocked;
+  }
+
+  rollFishedUpRod(ctx = {}) {
+    if (!Array.isArray(this.state.unlockedRods)) this.state.unlockedRods = ['rod_01_driftwood'];
+    const { depthZone = 0, hotspotType = null, isNight = false } = ctx;
+    const lockedDrops = UNIQUE_RODS.filter(
+      (r) => r.source === 'drop' && !this.state.unlockedRods.includes(r.id)
+    );
+    if (lockedDrops.length === 0) return null;
+
+    for (const rod of lockedDrops) {
+      const rule = rod.dropRule || {};
+      let chance = 0;
+      if (rule.kind === 'shallows' && depthZone === 0) chance = rule.chance;
+      else if (rule.kind === 'treasure') chance = hotspotType === 'treasure' ? rule.chance : (rule.fallbackChance || 0);
+      else if (rule.kind === 'night' && isNight) chance = rule.chance;
+      else if (rule.kind === 'deep' && depthZone >= (rule.minZone || 2)) chance = rule.chance;
+      else if (rule.kind === 'mid_deep' && depthZone >= (rule.minZone || 1)) chance = rule.chance;
+      else if (rule.kind === 'abyss' && depthZone >= (rule.minZone || 3)) chance = rule.chance;
+
+      if (chance > 0 && Math.random() < chance) {
+        this.state.unlockedRods.push(rod.id);
+        this.sfx.playChestOpen();
+        this.particles.spawnLootSparkles(this.player.x, this.player.y + 1.5, this.player.z, 12, true);
+        this.ui.showLevelUpRibbon(t('toast_rod_fished', { n: tRod(rod).name }), true);
+        this.ui.showToast(t('toast_rod_fished', { n: tRod(rod).name }));
+        return rod;
+      }
+    }
+    return null;
+  }
+
+  getTrophyBuffs() {
+    const buffs = {
+      goldMult: 0,
+      biteSpeed: 0,
+      safeZone: 0,
+      autoSpeed: 0,
+      luckBonus: 0,
+      reelPower: 0,
+      lineStrength: 0,
+      castBonus: 0,
+      castFlatBonus: 0,
+      fishSlow: 0,
+      artifactBonus: 0,
+      giantBonus: 0,
+      rainLuck: 0,
+      nightLuck: 0,
+      rarityBoost: 0,
+    };
+    const equippedPieces = [
+      this.getEquippedRod(),
+      this.getEquippedReel(),
+      this.getEquippedLine(),
+      this.getEquippedBaitGear(),
+    ];
+    for (const piece of equippedPieces) {
+      const b = piece?.bonuses;
+      if (!b) continue;
+      if (b.goldMult)      buffs.goldMult += b.goldMult;
+      if (b.biteSpeed)     buffs.biteSpeed += b.biteSpeed;
+      if (b.safeZone)      buffs.safeZone += b.safeZone;
+      if (b.reelPower)     buffs.reelPower += b.reelPower;
+      if (b.lineStrength)  buffs.lineStrength += b.lineStrength;
+      if (b.luckBonus)     buffs.luckBonus += b.luckBonus;
+      if (b.castBonus)     buffs.castFlatBonus += b.castBonus;
+      if (b.fishSlow)      buffs.fishSlow += b.fishSlow;
+      if (b.artifactBonus) buffs.artifactBonus += b.artifactBonus;
+      if (b.giantBonus)    buffs.giantBonus += b.giantBonus;
+      if (b.rainLuck)      buffs.rainLuck += b.rainLuck;
+      if (b.nightLuck)     buffs.nightLuck += b.nightLuck;
+      if (b.rarityBoost)   buffs.rarityBoost += b.rarityBoost;
+    }
     return buffs;
   }
 
@@ -390,13 +751,14 @@ class RetroFishingGame {
   // LOOT ROUTING: KEYS, LOCKED CHESTS, TREASURE MAPS, QUESTS & TROPHIES!
   // =========================================================================
   processCaughtItemRouting(item, showVerboseToast = true) {
-    // Update Village Quest Progress!
+    // Update Accepted Fisherman Quest Progress!
     (this.state.activeQuests || []).forEach((q) => {
+      if (!q.accepted) return;
       const tpl = QUEST_TEMPLATES.find((t) => t.type === q.type);
       if (tpl && tpl.match(item) && q.progress < q.target) {
         q.progress += 1;
         if (q.progress === q.target && showVerboseToast) {
-          this.ui.showToast(`Quest Ready: "${q.title}" — Visit Crossroads Signpost!`);
+          this.ui.showToast(t('toast_quest_ready', { t: tQuest(q).title }));
         }
       }
     });
@@ -411,35 +773,15 @@ class RetroFishingGame {
       this.state.highestRarityCaught = item.rarityIndex;
     }
 
-    TROPHY_PLAQUES.forEach((pl) => {
-      if (!this.state.unlockedTrophies[pl.id] && pl.check(item)) {
-        this.state.unlockedTrophies[pl.id] = {
-          fishName: item.name,
-          itemId: item.itemId,
-          weightKg: item.weightKg,
-        };
-        if (showVerboseToast) {
-          this.ui.showToast(`Trophy Mounted: ${pl.title} (${pl.buffLabel})`);
-        }
-      }
-    });
+    // Unlock Bestiary milestone rods automatically if threshold reached
+    this.checkBestiaryRodUnlocks(showVerboseToast);
 
-    // Special Sheet 1 Artifact Roles: Keys, Locked Chests & Treasure Maps!
-    if (item.artifactRole === 'key') {
-      this.state.keys = (this.state.keys || 0) + 1;
-      if (showVerboseToast) this.ui.showToast(`Found ${item.name}! (+1 Chest Key)`);
-      return 'key';
-    }
-    if (item.artifactRole === 'chest') {
-      this.state.lockedChests.push(item);
-      if (showVerboseToast) this.ui.showToast(`Hauled up ${item.name}! Unlock it inside Angler's Cabin`);
-      return 'chest';
-    }
+    // Treasure Map bottle spawns a Golden Treasure Whirlpool + bonus gold; all other relics go straight into inventory!
     if (item.artifactRole === 'map') {
       const hs = this.lake.spawnHotspot('treasure');
       this.state.gold += Math.round(item.goldValue * 0.5);
       if (showVerboseToast && hs) {
-        this.ui.showToast(`${item.name} revealed a Golden Treasure Whirlpool on the lake!`);
+        this.ui.showToast(t('toast_found_map', { n: tItemName(item.name) }));
       }
       return 'map';
     }
@@ -454,16 +796,31 @@ class RetroFishingGame {
 
     // Tier-Scaled Retro Catch Effects: pixel confetti fountain + starbursts + stepped camera shake!
     const rIdx = item.rarityIndex || 0;
+    const isRareOrHigher = rIdx >= 3 && rIdx !== 5;
     this.particles.spawnRetroCatchBurst(
       this.player.x,
       this.player.y + 1.35,
       this.player.z,
-      rIdx,
+      rIdx === 5 ? 1 : rIdx,
       item.rarityColor || '#b8c7d4'
     );
-    if (rIdx >= 3) {
+    if (isRareOrHigher) {
       this.shakeTimer = rIdx >= 6 ? 0.42 : 0.24;
       this.shakeIntensity = rIdx >= 6 ? 0.24 : 0.13;
+    }
+
+    // Roll for ultra-rare fished-up unique rods on manual catches!
+    if (!String(item.uid || '').startsWith('qa_')) {
+      const env = this.computeEnvironmentState();
+      this.rollFishedUpRod({
+        depthZone: this.player?.bobber?.depthZone || 0,
+        hotspotType: this.player?.bobber?.hotspotHit?.type || null,
+        isNight: env.phaseName === 'night',
+      });
+    }
+
+    if ((this.state.tutorialStep ?? 0) < 2) {
+      this.setTutorialStep(2);
     }
 
     this.ui.showCatchBanner(item);
@@ -509,7 +866,8 @@ class RetroFishingGame {
   qaTriggerCatchByTier(tierId) {
     const item = this.makeQaSampleItem(tierId);
     if (!item) return;
-    if (this.sfx?.playCatch) this.sfx.playCatch(item.rarityIndex >= 5);
+    if (this.sfx?.playCatch) this.sfx.playCatch(item.rarityIndex >= 6);
+    if (this.player?.showTriumphForItem) this.player.showTriumphForItem(item);
     this.handleItemCaught(item);
   }
 
@@ -550,6 +908,15 @@ class RetroFishingGame {
     this.ui.openShop('sell');
     this.ui.refreshHUD(this.state, this.autoSystem);
     this.saveState();
+  }
+
+  qaResetProgress() {
+    try {
+      localStorage.removeItem(SAVE_KEY);
+    } catch {
+      // ignore storage errors
+    }
+    window.location.reload();
   }
 
   // =========================================================================
@@ -622,14 +989,15 @@ class RetroFishingGame {
   }
 
   buildWinchSlot(slotId) {
-    const def = WINCH_SLOT_DEFS[slotId];
-    const slot = this.state.winchSlots[slotId];
-    if (!def || !slot || slot.built) return;
+    const bId = this.state.currentBiomeId || 'peninsula';
+    const slot = this.getActiveBiomeWinch();
+    const costs = getBiomeWinchCosts(bId);
+    if (!slot || slot.built) return;
 
     if ((this.state.winchTokens || 0) > 0) {
       this.state.winchTokens -= 1;
-    } else if (this.state.gold >= def.buildCost) {
-      this.state.gold -= def.buildCost;
+    } else if (this.state.gold >= costs.buildCost) {
+      this.state.gold -= costs.buildCost;
     } else {
       return;
     }
@@ -638,16 +1006,17 @@ class RetroFishingGame {
     slot.tier = 1;
     this.sfx.playCraft();
     this.particles.spawnLootSparkles(this.player.x, this.player.y + 1.2, this.player.z, 7, false);
-    this.ui.showToast(`Built ${def.name}!`);
     this.ui.refreshHUD(this.state, this.autoSystem);
     this.ui.renderShopAndModals(this.state);
     this.saveState();
   }
 
   upgradeWinchSlot(slotId) {
-    const slot = this.state.winchSlots[slotId];
+    const bId = this.state.currentBiomeId || 'peninsula';
+    const slot = this.getActiveBiomeWinch();
     if (!slot || !slot.built || slot.tier >= 3) return;
-    const cost = slot.tier === 1 ? 85 : 190;
+    const costs = getBiomeWinchCosts(bId);
+    const cost = slot.tier === 1 ? costs.tier2Cost : costs.tier3Cost;
 
     if ((this.state.winchTokens || 0) > 0) {
       this.state.winchTokens -= 1;
@@ -659,17 +1028,30 @@ class RetroFishingGame {
 
     slot.tier += 1;
     this.sfx.playCoin();
-    this.ui.showLevelUpRibbon(`Winch Upgraded to Tier ${slot.tier}!`, slot.tier === 3);
+    this.ui.showLevelUpRibbon(`${t('winch_title')} ${slot.tier}/3`, slot.tier === 3);
     this.ui.refreshHUD(this.state, this.autoSystem);
     this.ui.renderShopAndModals(this.state);
     this.saveState();
   }
 
   setWinchMode(slotId, modeId) {
-    const slot = this.state.winchSlots[slotId];
+    const slot = this.getActiveBiomeWinch();
     if (!slot || !slot.built) return;
     slot.mode = modeId;
     this.sfx.playCraft();
+    this.ui.renderShopAndModals(this.state);
+    this.saveState();
+  }
+
+  acceptFishermanQuest(questId) {
+    const q = (this.state.activeQuests || []).find((x) => x.id === questId);
+    if (!q || q.accepted) return;
+    q.accepted = true;
+    if ((this.state.tutorialStep ?? 0) === 3) this.setTutorialStep(4);
+    this.sfx.playCraft();
+    this.ui.showToast(t('toast_accepted_quest', { t: tQuest(q).title }));
+    this.ui.refreshHUD(this.state, this.autoSystem);
+    this.ui.renderFishermanModal(this.state, this.computeEnvironmentState());
     this.ui.renderShopAndModals(this.state);
     this.saveState();
   }
@@ -678,29 +1060,58 @@ class RetroFishingGame {
     const idx = this.state.activeQuests.findIndex((q) => q.id === questId);
     if (idx === -1) return;
     const q = this.state.activeQuests[idx];
-    if (q.progress < q.target) return;
+    if (!q.accepted || q.progress < q.target) return;
 
     this.state.gold += q.rewardGold;
+    this.state.totalGoldEarned = (this.state.totalGoldEarned || 0) + q.rewardGold;
     this.state.scrap = (this.state.scrap || 0) + (q.rewardScrap || 0);
     this.state.keys = (this.state.keys || 0) + (q.rewardKeys || 0);
 
-    // Replace with a fresh village request!
+    // Replace with a fresh fisherman request (unaccepted until picked up)!
     const nextTplIdx = Math.floor(Math.random() * QUEST_TEMPLATES.length);
     this.state.activeQuests[idx] = this.generateQuestFromTemplate(nextTplIdx);
 
+    // Rare secret gift roll from Old Barnaby on quest turn-in!
+    const giftedRod = this.rollNpcQuestRodGift();
+
     this.sfx.playChestOpen();
-    this.ui.showToast(`Completed "${q.title}"! +${q.rewardGold}g`);
+    this.ui.showToast(t('toast_turned_in', { t: tQuest(q).title, g: q.rewardGold }));
     this.ui.refreshHUD(this.state, this.autoSystem);
+    this.ui.renderFishermanModal(this.state, this.computeEnvironmentState(), true, giftedRod);
     this.ui.renderShopAndModals(this.state);
     this.saveState();
   }
 
+  rollNpcQuestRodGift() {
+    if (!Array.isArray(this.state.unlockedRods)) this.state.unlockedRods = ['rod_01_driftwood'];
+    const lockedNpcRods = UNIQUE_RODS.filter(
+      (r) => r.source === 'npc' && !this.state.unlockedRods.includes(r.id)
+    );
+    if (lockedNpcRods.length === 0) return null;
+
+    for (const rod of lockedNpcRods) {
+      const chance = rod.npcDropChance || 0.025;
+      if (Math.random() < chance) {
+        this.state.unlockedRods.push(rod.id);
+        this.particles.spawnLootSparkles(this.player.x, this.player.y + 1.5, this.player.z, 12, true);
+        this.ui.showLevelUpRibbon(t('toast_rod_npc', { n: tRod(rod).name }), true);
+        this.ui.showToast(t('toast_rod_npc', { n: tRod(rod).name }));
+        return rod;
+      }
+    }
+    return null;
+  }
+
   selectBait(baitId) {
-    const b = BAIT_TYPES.find((x) => x.id === baitId);
-    if (!b || this.state.upgrades.baitPotency < b.unlockLvl) return;
+    const unlocked = Array.isArray(this.state.unlockedBaits) ? this.state.unlockedBaits : ['worm'];
+    const b = CRAFTABLE_BAITS.find((x) => x.id === baitId);
+    if (!b || !unlocked.includes(b.id)) return;
     this.state.selectedBaitId = b.id;
-    this.ui.showToast(`Equipped Bait: ${b.name}`);
+    this.syncGearLevels();
+    this.sfx.playCraft();
+    this.ui.showToast(t('toast_equipped_bait', { n: tGear(b).name }));
     this.ui.refreshHUD(this.state, this.autoSystem);
+    this.ui.renderShopAndModals(this.state);
     this.saveState();
   }
 
@@ -731,12 +1142,37 @@ class RetroFishingGame {
 
   sellAllItems() {
     if (this.state.inventory.length === 0) return;
-    const totalGold = this.state.inventory.reduce((sum, f) => sum + f.goldValue, 0);
-    const count = this.state.inventory.length;
+    const locked = this.ui?.lockedFishUids || new Set();
+    const { neededNames } = getWorkbenchStatus(this.state);
+    const reservedForWb = new Set();
+    const keptUids = new Set(locked);
+
+    // Keep 1 specimen of each species currently needed in any uncrafted Workbench recipe!
+    for (const f of this.state.inventory) {
+      if (keptUids.has(f.uid)) {
+        reservedForWb.add(f.name);
+        continue;
+      }
+      if (neededNames.has(f.name) && !reservedForWb.has(f.name)) {
+        reservedForWb.add(f.name);
+        keptUids.add(f.uid);
+      }
+    }
+
+    const toSell = this.state.inventory.filter((f) => !keptUids.has(f.uid));
+    if (toSell.length === 0) return;
+    const keptForWbCount = keptUids.size - locked.size;
+    const totalGold = toSell.reduce((sum, f) => sum + f.goldValue, 0);
+    const count = toSell.length;
     this.state.gold += totalGold;
-    this.state.inventory = [];
+    this.state.totalGoldEarned = (this.state.totalGoldEarned || 0) + totalGold;
+    this.state.inventory = this.state.inventory.filter((f) => keptUids.has(f.uid));
     this.sfx.playCoin();
-    this.ui.showToast(`Sold ${count} items for +${totalGold.toLocaleString()}g`);
+    this.ui.showToast(
+      keptForWbCount > 0
+        ? t('toast_sold_kept_wb', { c: count, g: totalGold.toLocaleString() })
+        : t('toast_sold_all', { c: count, g: totalGold.toLocaleString() })
+    );
     this.ui.refreshHUD(this.state, this.autoSystem);
     this.ui.renderShopAndModals(this.state);
     this.saveState();
@@ -747,17 +1183,40 @@ class RetroFishingGame {
     if (idx === -1) return;
     const [item] = this.state.inventory.splice(idx, 1);
     this.state.gold += item.goldValue;
+    this.state.totalGoldEarned = (this.state.totalGoldEarned || 0) + item.goldValue;
     this.sfx.playCoin();
     this.ui.refreshHUD(this.state, this.autoSystem);
     this.ui.renderShopAndModals(this.state);
     this.saveState();
   }
 
+  savePlayerName(name) {
+    const cleaned = String(name || '').trim().slice(0, 20);
+    if (!cleaned) return;
+    this.state.playerName = cleaned;
+    this.saveState();
+    this.ui.showToast(t('toast_nick_saved', { n: cleaned }));
+    this.ui.renderLeaderboardModal(this.state);
+    // Optional Pikabu / Cloudflare remote leaderboard sync hook
+    const apiUrl = typeof window !== 'undefined' ? window.RIFTWATER_LEADERBOARD_API : null;
+    if (apiUrl) {
+      fetch(apiUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name: cleaned,
+          gold: Math.max(this.state.gold || 0, this.state.totalGoldEarned || 0),
+          species: Object.keys(this.state.caughtSpecies || {}).length,
+        }),
+      }).catch(() => {});
+    }
+  }
+
   collectAutocatchCrate(silentIfEmpty = false) {
     const items = this.autoSystem.collectCrate();
     if (!items || items.length === 0) {
       if (!silentIfEmpty) {
-        this.ui.showToast('Autocatch Crate is empty — pier winches & drones are fishing');
+        this.ui.showToast(t('toast_crate_empty'));
       }
       return;
     }
@@ -781,12 +1240,7 @@ class RetroFishingGame {
     const chestLm = landmarks.chest || { x: 1.35, z: -0.85 };
     this.particles.spawnLootSparkles(chestLm.x, 1.3, chestLm.z, 6, false);
 
-    const extras = [];
-    if (chestsFound > 0) extras.push(`+${chestsFound} Chest`);
-    if (keysFound > 0) extras.push(`+${keysFound} Key`);
-    this.ui.showToast(
-      `Collected ${items.length} Auto-Caught Loot into Chest (${totalCoins.toLocaleString()}g value)${extras.length ? ' • ' + extras.join(' • ') : ''}`
-    );
+    this.ui.showToast(t('toast_autocatch_collected', { c: items.length, g: totalCoins.toLocaleString() }));
     this.ui.refreshHUD(this.state, this.autoSystem);
     this.saveState();
   }
@@ -794,8 +1248,23 @@ class RetroFishingGame {
   // Finds nearest physical interactable for the active biome!
   getNearestInteractable() {
     const biomeId = this.state.currentBiomeId;
-    const boatPrompt = this.player.isNearRowboatPrompt(biomeId);
-    if (this.player.inBoat) return boatPrompt;
+    const boatPrompt = this.player.isNearRowboatPrompt(biomeId, Boolean(this.state.boatUnlocked));
+    if (this.player.inBoat) {
+      if (boatPrompt) return boatPrompt;
+      // Allow building/configuring the Island Auto-Rod right from the boat when sailing beside the island!
+      const islandWinch = this.autoSystem.getNearestWinchSlot(this.player.x, this.player.z, biomeId, true);
+      if (islandWinch) {
+        const st = this.getActiveBiomeWinch();
+        return {
+          key: `winch_${islandWinch.id}`,
+          x: islandWinch.fixedX ?? islandWinch.standX,
+          z: islandWinch.z ?? islandWinch.standZ,
+          promptHeight: 2.1,
+          label: st?.built ? t('lm_winch_config') : t('lm_winch_build'),
+        };
+      }
+      return null;
+    }
 
     let best = null;
     let bestDist = Infinity;
@@ -811,15 +1280,29 @@ class RetroFishingGame {
       const dw = Math.hypot(this.player.x - winchSlot.standX, this.player.z - winchSlot.standZ);
       if (dw < bestDist) {
         bestDist = dw;
-        const st = this.state.winchSlots[winchSlot.id];
+        const st = this.getActiveBiomeWinch();
         best = {
           key: `winch_${winchSlot.id}`,
           x: winchSlot.rigX ?? winchSlot.standX,
           z: winchSlot.rigZ ?? winchSlot.standZ,
           promptHeight: 2.1,
-          label: st?.built ? `Configure ${winchSlot.name}` : `Build ${winchSlot.name}`,
+          label: st?.built ? t('lm_winch_config') : t('lm_winch_build'),
         };
       }
+    }
+
+    if (this.world.isInterior) {
+      const cabLandmarks = getCabinLandmarks();
+      let cabBest = null;
+      let cabDist = Infinity;
+      for (const [key, lm] of Object.entries(cabLandmarks)) {
+        const d = Math.hypot(this.player.x - lm.x, this.player.z - lm.z);
+        if (d <= lm.interactRadius && d < cabDist) {
+          cabDist = d;
+          cabBest = { key, ...lm };
+        }
+      }
+      return cabBest;
     }
 
     const landmarks = getLandmarksForBiome(biomeId);
@@ -835,18 +1318,62 @@ class RetroFishingGame {
 
   interactWithTargetKey(key) {
     if (key === 'boat') {
-      if (this.state.currentBiomeId !== 'peninsula') this.player.toggleRowboat();
-    } else if (key.startsWith('winch_')) {
-      if (this.state.currentBiomeId !== 'peninsula') {
-        const slotId = Number(key.split('_')[1]);
-        this.ui.openWinchModal(slotId);
+      if (!this.state.boatUnlocked) {
+        if ((this.state.gold || 0) < BOAT_PURCHASE_COST) {
+          this.ui.showToast(t('toast_boat_need_gold', { c: BOAT_PURCHASE_COST.toLocaleString() }));
+          return;
+        }
+        this.state.gold -= BOAT_PURCHASE_COST;
+        this.state.boatUnlocked = true;
+        this.sfx.playChestOpen();
+        this.particles.spawnLootSparkles(BOAT_DOCK_POS.x, 1.0, BOAT_DOCK_POS.z, 12, true);
+        this.ui.showLevelUpRibbon(t('toast_boat_bought_ribbon'), true);
+        this.ui.showToast(t('toast_boat_bought'));
+        this.ui.refreshHUD(this.state, this.autoSystem);
+        this.saveState();
+        this.player.toggleRowboat();
+        return;
       }
+      this.player.toggleRowboat();
+    } else if (key.startsWith('winch_')) {
+      const slotId = Number(key.split('_')[1]);
+      this.ui.openWinchModal(slotId);
+    } else if (key === 'fisherman') {
+      this.ui.openFishermanModal(this.state, this.computeEnvironmentState());
+    } else if (key === 'pier_sign') {
+      this.ui.openCatchOddsModal({
+        state: this.state,
+        envState: this.computeEnvironmentState(),
+        lake: this.lake,
+        trophyBuffs: this.getTrophyBuffs(),
+      });
     } else if (key === 'quests') {
-      this.ui.openQuestsModal();
+      this.ui.openFishermanModal(this.state, this.computeEnvironmentState(), true);
     } else if (key === 'shop') {
-      this.ui.openShop('upgrades');
-    } else if (key === 'trophy') {
-      this.ui.openTrophyModal();
+      if ((this.state.tutorialStep ?? 0) === 2) this.setTutorialStep(3);
+      this.enterCabinInterior();
+    } else if (key === 'cabin_exit') {
+      this.exitCabinInterior();
+    } else if (key === 'cabin_workbench') {
+      this.ui.openShop('workbench');
+    } else if (key === 'cabin_rods') {
+      this.ui.openShop('rods');
+    } else if (key === 'cabin_bestiary') {
+      this.ui.openShop('codex');
+    } else if (key === 'cabin_leaderboard') {
+      this.ui.openLeaderboardModal(this.state);
+    } else if (key === 'cabin_chest') {
+      this.world.setChestOpen(true);
+      this.ui.openShop('sell');
+    } else if (key === 'cabin_aquarium') {
+      this.ui.openCabinAquariumModal(this.state);
+    } else if (key === 'cabin_tv') {
+      this.ui.openCabinTvModal(this.computeEnvironmentState());
+    } else if (key === 'cabin_clock') {
+      this.advanceTimeAndWeather();
+    } else if (key === 'cabin_window') {
+      const env = this.computeEnvironmentState();
+      this.ui.showToast(t('toast_window_view', { d: env.dayNum, w: tWeather(env.weatherLabel), t: env.clockStr }));
     } else if (key === 'portal') {
       this.ui.openPortalModal();
     } else if (key === 'chest' || key === 'crate') {
@@ -915,37 +1442,54 @@ class RetroFishingGame {
       const landmarks = getLandmarksForBiome(this.state.currentBiomeId);
 
       const worldHit = this.screenToWaterPlane(e.clientX, e.clientY);
-      if (worldHit && (this.player.state === FISHING_STATES.IDLE || this.player.state === FISHING_STATES.WALKING)) {
-        if (!this.player.inBoat) {
-          if (!isTutorial) {
-            // Check click on moored Rowboat (Biome 2+)
-            if (Math.hypot(worldHit.x - BOAT_DOCK_POS.x, worldHit.z - BOAT_DOCK_POS.z) < 1.6) {
-              if (Math.hypot(this.player.x - BOAT_DOCK_POS.pierStandX, this.player.z - BOAT_DOCK_POS.pierStandZ) <= 2.15) {
-                this.player.toggleRowboat();
-              } else {
-                this.player.walkToPoint(BOAT_DOCK_POS.pierStandX, BOAT_DOCK_POS.pierStandZ, 'boat');
-              }
+      if (this.world.isInterior) {
+        if (worldHit) {
+          const cabLandmarks = getCabinLandmarks();
+          for (const [key, lm] of Object.entries(cabLandmarks)) {
+            if (Math.hypot(worldHit.x - lm.x, worldHit.z - (lm.z - 0.5)) < 2.0) {
+              this.player.autoWalkTarget = null;
+              this.interactWithTargetKey(key);
               return;
             }
+          }
+          if (this.world.isWalkable(worldHit.x, worldHit.z)) {
+            this.player.walkToPoint(worldHit.x, worldHit.z, null);
+          }
+        }
+        return;
+      }
 
-            // Check click on any Winch Stake / Built Winch (Biome 2+)
-            for (const rig of this.autoSystem.rigs) {
-              if (Math.hypot(worldHit.x - rig.rigX, worldHit.z - (rig.rigZ - 0.4)) < 1.35) {
-                const targetKey = `winch_${rig.def.id}`;
-                if (Math.hypot(this.player.x - rig.rigX, this.player.z - rig.rigZ) <= 2.15) {
-                  this.interactWithTargetKey(targetKey);
-                } else {
-                  this.player.walkToPoint(rig.def.standX, rig.def.standZ, targetKey);
-                }
-                return;
+      if (worldHit && (this.player.state === FISHING_STATES.IDLE || this.player.state === FISHING_STATES.WALKING)) {
+        if (!this.player.inBoat) {
+          // Check click on moored Rowboat in ORANGE zone below pier
+          if (Math.hypot(worldHit.x - BOAT_DOCK_POS.x, worldHit.z - BOAT_DOCK_POS.z) < 1.65) {
+            if (Math.hypot(this.player.x - BOAT_DOCK_POS.pierStandX, this.player.z - BOAT_DOCK_POS.pierStandZ) <= 2.35) {
+              this.player.toggleRowboat();
+            } else {
+              this.player.walkToPoint(BOAT_DOCK_POS.pierStandX, BOAT_DOCK_POS.pierStandZ, 'boat');
+            }
+            return;
+          }
+
+          // Check click on Shore Auto-Rod Stand in RED zone
+          for (const rig of this.autoSystem.rigs) {
+            if (Math.hypot(worldHit.x - rig.rigX, worldHit.z - (rig.rigZ - 0.4)) < 1.45) {
+              const targetKey = `winch_${rig.def.id}`;
+              if (Math.hypot(this.player.x - rig.rigX, this.player.z - rig.rigZ) <= 2.25) {
+                this.interactWithTargetKey(targetKey);
+              } else {
+                this.player.walkToPoint(rig.def.standX, rig.def.standZ, targetKey);
               }
+              return;
             }
           }
 
           // Check click on active Landmarks (Portal, Cabin, Loot Chest, plus Trophy/Quests on Biome 2+)
           // Always open reliably when clicked directly (no getting stuck on benches/lampposts!)
           for (const [key, lm] of Object.entries(landmarks)) {
-            if (Math.hypot(worldHit.x - lm.x, worldHit.z - (lm.z - 0.7)) < 2.45) {
+            const hitRad = key === 'pier_sign' ? 1.05 : 2.45;
+            const zOff = key === 'pier_sign' ? 0.35 : 0.7;
+            if (Math.hypot(worldHit.x - lm.x, worldHit.z - (lm.z - zOff)) < hitRad) {
               this.player.autoWalkTarget = null;
               this.interactWithTargetKey(key);
               return;
@@ -961,7 +1505,7 @@ class RetroFishingGame {
           }
           if (hitInWater && !this.player.canCastFromHere()) {
             this.player.walkToPoint(5.2, 0.9, null);
-            this.ui.showToast('Walking to the pier...');
+            this.ui.showToast(t('toast_walking_pier'));
             return;
           }
           this.lastClickWaterZOffset = hitInWater
@@ -972,6 +1516,13 @@ class RetroFishingGame {
 
       this.player.holdingAction = true;
       this.handlePrimaryActionDown(this.lastClickWaterZOffset, worldHit);
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (this.player.state === FISHING_STATES.CASTING && this.player.castCharging && this.player.holdingAction) {
+        const hit = this.screenToWaterPlane(e.clientX, e.clientY);
+        if (hit) this.player.setCastAimFromWorld(hit);
+      }
     });
 
     window.addEventListener('mouseup', (e) => {
@@ -1012,6 +1563,7 @@ class RetroFishingGame {
         this.getTrophyBuffs(),
         this.lastClickWaterZOffset
       );
+      if ((this.state.tutorialStep ?? 0) === 0) this.setTutorialStep(1);
     }
   }
 
@@ -1023,8 +1575,9 @@ class RetroFishingGame {
     this.elapsedTime += dt;
     if (this.shakeTimer > 0) this.shakeTimer = Math.max(0, this.shakeTimer - dt);
 
-    // Keep Starter Tutorial Biome 1 in warm, vibrant sunlit daylight by default (manual Skip Hour still works!)
-    if (this.state.currentBiomeId !== 'peninsula') {
+    // Allow gentle Day/Night & Weather progression across all biomes (paused on Peninsula only during tutorial)
+    const allowCycle = this.state.currentBiomeId !== 'peninsula' || (this.state.tutorialStep ?? 0) >= 4;
+    if (allowCycle) {
       this.timeHours = (this.timeHours + dt * 0.08) % 24;
       this.weatherTimer -= dt;
       if (this.weatherTimer <= 0) {
@@ -1032,13 +1585,14 @@ class RetroFishingGame {
         const nextRain = Math.random() < 0.30;
         if (nextRain !== this.isRaining) {
           this.isRaining = nextRain;
-          this.ui.showToast(this.isRaining ? 'Warm rain begins — Catfish & Eels are biting!' : 'The skies cleared up');
+          this.ui.showToast(this.isRaining ? t('toast_rain_start') : t('toast_rain_end'));
         }
       }
     }
 
     const envState = {
       ...this.computeEnvironmentState(),
+      isInterior: Boolean(this.world.isInterior),
       playerX: this.player.x,
       playerZ: this.player.z,
     };
@@ -1051,8 +1605,9 @@ class RetroFishingGame {
     const gameContext = {
       gold: this.state.gold,
       upgrades: this.state.upgrades,
-      winchSlots: this.state.winchSlots,
+      activeWinchSlot: this.getActiveBiomeWinch(),
       selectedBaitId: this.state.selectedBaitId,
+      equippedRodId: this.state.equippedRodId || 'rod_01_driftwood',
       trophyBuffs,
       biomeId: this.state.currentBiomeId,
       modalOpen: this.ui.isAnyModalOpen(),
@@ -1065,14 +1620,26 @@ class RetroFishingGame {
     this.world.update(dt, this.elapsedTime, this.particles, envState);
     this.particles.update(dt);
 
-    // Tightly frame the lush forest clearing + Portal + Cabin + Pier + Pond (never scrolls past forest wall!)
-    const maxCamX = this.player.inBoat ? 12.2 : 4.2;
-    let targetCamX = this.player.inBoat ? this.player.x * 0.78 : this.player.x * 0.30 + 0.25;
-    if (this.player.bobber.active) {
-      targetCamX = (this.player.x + this.player.bobber.x) * (this.player.inBoat ? 0.48 : 0.34) + 0.30;
+    // Auto-exit cabin when stepping onto the bottom doorway doormat!
+    if (this.world.isInterior && this.player.z >= 5.85 && Math.abs(this.player.x) <= 1.25) {
+      this.exitCabinInterior();
     }
-    targetCamX = Math.max(-2.2, Math.min(maxCamX, targetCamX));
-    const targetCamZ = Math.max(-1.6, Math.min(1.8, this.player.z * 0.32 - 0.55));
+
+    // Tightly frame the cabin interior or outdoor clearing
+    let targetCamX;
+    let targetCamZ;
+    if (this.world.isInterior) {
+      targetCamX = this.player.x * 0.14;
+      targetCamZ = this.player.z * 0.14 + 0.15;
+    } else {
+      const maxCamX = this.player.inBoat ? 12.2 : 4.2;
+      targetCamX = this.player.inBoat ? this.player.x * 0.78 : this.player.x * 0.30 + 0.25;
+      if (this.player.bobber.active) {
+        targetCamX = (this.player.x + this.player.bobber.x) * (this.player.inBoat ? 0.48 : 0.34) + 0.30;
+      }
+      targetCamX = Math.max(-2.2, Math.min(maxCamX, targetCamX));
+      targetCamZ = Math.max(-1.6, Math.min(1.8, this.player.z * 0.32 - 0.55));
+    }
 
     this.camFocus.x += (targetCamX - this.camFocus.x) * Math.min(1, dt * 4.5);
     this.camFocus.z += (targetCamZ - this.camFocus.z) * Math.min(1, dt * 4.5);

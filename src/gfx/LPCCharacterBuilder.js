@@ -214,9 +214,122 @@ function buildFishingActionStrip({ charLayers, rodBg, rodFg, cropBox = { x: 18, 
   return result;
 }
 
+/**
+ * Generates a unified, cohesive 4-frame SEATED ROWING animation (+ resting seated pose)
+ * for all 4 directions using the real animated LPC thrust upper body (moving arms, jacket
+ * sleeves, shoulders, and head) combined with bent seated knees & tucked boots on the bench!
+ * Frame 0: reach forward, Frame 1: catch water, Frame 2: lean back & pull, Frame 3: recover.
+ */
+function buildSeatedBoatStrip(idleStrip, thrustStrip) {
+  const baseStrip = thrustStrip || idleStrip;
+  if (!baseStrip) return null;
+  const dirs = ['up', 'left', 'down', 'right'];
+  const result = { up: [], left: [], down: [], right: [] };
+
+  // 4-frame full-body rowing cycle: [thrustFrameIdx, bodyLeanX, bodyDipY]
+  // Uses real animated LPC thrust arms (5 = extended forward -> 4 -> 2 = pulled back -> 3 = mid)
+  const ROW_PHASES = [
+    { tIdx: 5, lean: 2,  dip: 1 }, // 0: Reach forward (arms out, torso leaned forward)
+    { tIdx: 4, lean: 1,  dip: 0 }, // 1: Catch water
+    { tIdx: 2, lean: -2, dip: -1 }, // 2: Pull hard (torso leaned back, arms pulled to chest)
+    { tIdx: 3, lean: 0,  dip: 0 }, // 3: Smooth recovery / seated idle rest
+  ];
+
+  for (const dir of dirs) {
+    const seq = baseStrip[dir];
+    if (!seq || seq.length === 0) continue;
+
+    for (const phase of ROW_PHASES) {
+      const src = seq[Math.min(seq.length - 1, phase.tIdx)] || seq[0];
+      if (!src?.canvas) continue;
+      const w = src.canvas.width;
+      const h = src.canvas.height;
+
+      const c = document.createElement('canvas');
+      c.width = w;
+      c.height = h;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+
+      const px = (x, y, rw, rh, col) => {
+        ctx.fillStyle = col;
+        ctx.fillRect(Math.round(x), Math.round(y), Math.round(rw), Math.round(rh));
+      };
+
+      const isTall = h >= 58; // thrust strip is 52x58, idle is 36x54
+      const waistCutY = isTall ? 43 : 39;
+      const dropY = 7 + phase.dip;
+      const leanX =
+        dir === 'right' ? phase.lean :
+        dir === 'left'  ? -phase.lean :
+        0;
+      const leanYDown =
+        dir === 'down' ? phase.dip :
+        dir === 'up'   ? -phase.dip :
+        0;
+
+      // 1. Draw the FULL animated upper body (cap, head, shoulders, green coat, moving arms!)
+      ctx.drawImage(src.canvas, 0, 0, w, waistCutY, leanX, dropY + leanYDown, w, waistCutY);
+
+      // 2. Paint grounded seated bent knees & tucked boots fixed on the boat bench beneath the leaning torso!
+      const hipY = (isTall ? 47 : 44);
+      const cx = Math.floor(w / 2);
+      const DENIM_DK = '#364d69';
+      const DENIM = '#587aa2';
+      const DENIM_HI = '#789cc4';
+      const BOOT_DK = '#3b2112';
+      const BOOT = '#74482c';
+      const BOOT_HI = '#96613e';
+
+      if (dir === 'right' || dir === 'left') {
+        const s = dir === 'right' ? 1 : -1;
+        px(cx - (s > 0 ? 4 : 8), hipY, 12, 6, '#1a2330');
+        px(cx - (s > 0 ? 3 : 7), hipY + 1, 10, 4, DENIM);
+        px(cx - (s > 0 ? 2 : 6), hipY + 1, 8, 2, DENIM_HI);
+        const kneeX = cx + (s > 0 ? 3 : -7);
+        px(kneeX - 1, hipY + 4, 6, 5, '#1a2330');
+        px(kneeX, hipY + 4, 4, 4, DENIM_DK);
+        px(kneeX - 1, hipY + 7, 7, 4, BOOT_DK);
+        px(kneeX, hipY + 8, 5, 2, BOOT);
+        px(kneeX + (s > 0 ? 1 : 0), hipY + 8, 3, 1, BOOT_HI);
+      } else if (dir === 'down') {
+        px(cx - 7, hipY, 6, 6, '#1a2330');
+        px(cx + 1, hipY, 6, 6, '#1a2330');
+        px(cx - 6, hipY + 1, 4, 4, DENIM);
+        px(cx + 2, hipY + 1, 4, 4, DENIM);
+        px(cx - 6, hipY + 1, 3, 2, DENIM_HI);
+        px(cx + 2, hipY + 1, 3, 2, DENIM_HI);
+        px(cx - 7, hipY + 5, 6, 4, BOOT_DK);
+        px(cx + 1, hipY + 5, 6, 4, BOOT_DK);
+        px(cx - 6, hipY + 6, 4, 2, BOOT);
+        px(cx + 2, hipY + 6, 4, 2, BOOT);
+        px(cx - 5, hipY + 6, 2, 1, BOOT_HI);
+        px(cx + 3, hipY + 6, 2, 1, BOOT_HI);
+      } else {
+        px(cx - 6, hipY, 12, 5, '#1a2330');
+        px(cx - 5, hipY + 1, 10, 3, DENIM_DK);
+        px(cx - 6, hipY + 4, 5, 4, BOOT_DK);
+        px(cx + 1, hipY + 4, 5, 4, BOOT_DK);
+        px(cx - 5, hipY + 5, 3, 2, BOOT);
+        px(cx + 2, hipY + 5, 3, 2, BOOT);
+      }
+
+      result[dir].push({
+        canvas: c,
+        texture: canvasToPixelTexture(c),
+        dataUrl: c.toDataURL(),
+        width: c.width,
+        height: c.height,
+        isWideFishing: false,
+      });
+    }
+  }
+  return result;
+}
+
 export class LPCCharacterBuilder {
   static async loadSmoothPlayerAnimations(basePath = './assets/lpc') {
-    const anims = ['walk', 'run', 'idle', 'shoot', 'emote'];
+    const anims = ['walk', 'run', 'idle', 'shoot', 'slash', 'thrust', 'emote'];
     const parts = ['body', 'head', 'eyes', 'hair', 'cap', 'shirt', 'pants', 'boots'];
 
     const requests = {};
@@ -227,6 +340,8 @@ export class LPCCharacterBuilder {
     }
     requests.jacket_walk = loadImg(`${basePath}/jacket_walk.png`);
     requests.jacket_shoot = loadImg(`${basePath}/jacket_shoot.png`);
+    requests.jacket_slash = loadImg(`${basePath}/jacket_slash.png`);
+    requests.jacket_thrust = loadImg(`${basePath}/jacket_thrust.png`);
     requests.rod_bg = loadImg(`${basePath}/rod_bg.png`);
     requests.rod_fg = loadImg(`${basePath}/rod_fg.png`);
 
@@ -271,36 +386,36 @@ export class LPCCharacterBuilder {
       frameIndices: [1, 2, 3, 4, 5, 6, 7, 8],
     });
 
-    // 2. 8-Frame Brisk Run Loop (when holding Shift or auto-walking far!)
-    const run = loaded.body_run
-      ? buildDirectionalStrip({
-          layers: prepareAnimLayers('run', false),
-          cols: 8,
-          frameIndices: [0, 1, 2, 3, 4, 5, 6, 7],
-        })
-      : walk;
+    // 2. 8-Frame Brisk Run Loop (reuse full jacketed walk frames so his coat NEVER vanishes while sprinting!)
+    const run = walk;
 
-    // 3. Relaxed 2-Frame Standing Idle (standing neutral frame 0 of walk + gentle breath frame from idle.png!)
+    // 3. Crisp Standing Idle (uses jacketed neutral walk frame 0 so coat NEVER blinks off while standing!)
     const idleStand = buildDirectionalStrip({
       layers: prepareAnimLayers('walk', true),
       cols: 9,
       frameIndices: [0],
     });
-    const idleExtra = loaded.body_idle
-      ? buildDirectionalStrip({
-          layers: prepareAnimLayers('idle', false),
-          cols: 2,
-          frameIndices: [0, 1],
-        })
-      : null;
     const idle = {
-      up: [idleStand.up[0], ...(idleExtra?.up || [])],
-      down: [idleStand.down[0], ...(idleExtra?.down || [])],
-      left: [idleStand.left[0], ...(idleExtra?.left || [])],
-      right: [idleStand.right[0], ...(idleExtra?.right || [])],
+      up: [idleStand.up[0]],
+      down: [idleStand.down[0]],
+      left: [idleStand.left[0]],
+      right: [idleStand.right[0]],
     };
 
-    // 4. 11-Frame Smooth Fishing Rod Strip (Cast Charge, Whip-Cast Smear, Waiting Bob, High-Tension Fight!)
+    // 4. Full 8-Frame Two-Handed Fishing Stance (LPC thrust with full jacket & wide 52x58 crop — zero clipped/missing textures!)
+    const reelStrip = loaded.body_thrust
+      ? buildDirectionalStrip({
+          layers: prepareAnimLayers('thrust', true),
+          cols: 8,
+          cropBox: { x: 6, y: 4, w: 52, h: 58 },
+          frameIndices: [0, 1, 2, 3, 4, 5, 6, 7],
+        })
+      : null;
+
+    // Use the complete two-handed thrust strip for casting too so coat & arms NEVER vanish!
+    const castStrip = reelStrip;
+
+    // Legacy combined fishing strip (fallback)
     const fishing = loaded.body_shoot && loaded.rod_fg
       ? buildFishingActionStrip({
           charLayers: prepareAnimLayers('shoot', true),
@@ -318,11 +433,16 @@ export class LPCCharacterBuilder {
         })
       : null;
 
+    const seated = buildSeatedBoatStrip(idle, reelStrip);
+
     return {
       isSmoothLPC: true,
       idle,
       walk,
       run,
+      seated,
+      cast: castStrip,
+      reel: reelStrip,
       fishing,
       triumph: emoteStrip ? [emoteStrip.down[2], emoteStrip.down[1], emoteStrip.down[2]] : [],
     };

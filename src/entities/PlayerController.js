@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { BAIT_TYPES } from '../data/gameData.js';
-import { getShoreX, DOCK_BOUNDS } from '../world/WorldBuilder.js';
+import { getShoreX, DOCK_BOUNDS, AUTO_ISLAND } from '../world/WorldBuilder.js';
 import { SheetAssetCatalog } from '../gfx/SheetAssetCatalog.js';
+import { t, tRarity } from '../i18n.js';
 
 export const FISHING_STATES = {
   IDLE: 'IDLE',
@@ -12,7 +13,39 @@ export const FISHING_STATES = {
   REELING: 'REELING',
 };
 
-export const BOAT_DOCK_POS = { x: 7.55, z: 1.15, pierStandX: 6.25, pierStandZ: 0.95 };
+// Camera pitch unit vectors (camera at y=24, z=+20 looking at origin)
+// Used so Sprite vertical offsets map pixel-for-pixel into 3D world space for the fishing line!
+const CAM_DIST = Math.hypot(24.0, 20.0);
+const CAM_COS_PITCH = 20.0 / CAM_DIST; // camera.up.y
+const CAM_SIN_PITCH = 24.0 / CAM_DIST; // -camera.up.z
+
+// Moored Rowboat in the shallow water directly below the wooden pier (ORANGE zone)!
+export const BOAT_DOCK_POS = { x: 4.55, z: 3.15, pierStandX: 4.55, pierStandZ: 1.25 };
+export const BOAT_PURCHASE_COST = 5000;
+
+// Distinct 16-bit visual palettes for all 20 collectible rods so equipping any rod visibly changes the rod in hand!
+const ROD_VISUAL_STYLES = {
+  rod_01_driftwood:  { shaft: '#8b5a34', hi: '#b57e52', outline: '#2b180d', grip: '#634128', reel: '#9c7344', accent: '#c9a679', tipGlow: null, segments: false },
+  rod_02_bamboo:     { shaft: '#c4a149', hi: '#ebd078', outline: '#362a10', grip: '#3e6e48', reel: '#b3893b', accent: '#6e521b', tipGlow: null, segments: true },
+  rod_03_fiberglass: { shaft: '#339c88', hi: '#6de3c6', outline: '#123836', grip: '#2c3d52', reel: '#c2d4e0', accent: '#e6f5ff', tipGlow: null, segments: false },
+  rod_04_brass:      { shaft: '#c79136', hi: '#f7cf72', outline: '#3b240b', grip: '#6e3222', reel: '#e0a943', accent: '#fff0b3', tipGlow: null, segments: false },
+  rod_05_steel:      { shaft: '#7892ab', hi: '#c2dbf0', outline: '#1c2a38', grip: '#323c47', reel: '#4bb3fd', accent: '#e3f3ff', tipGlow: null, segments: false },
+  rod_06_marsh:      { shaft: '#38854e', hi: '#70e088', outline: '#132e1d', grip: '#4f3a25', reel: '#47b872', accent: '#a8ffba', tipGlow: '#6eff8d', segments: true },
+  rod_07_fjord:      { shaft: '#52b0e0', hi: '#baeeff', outline: '#15344f', grip: '#4b6885', reel: '#c9f0ff', accent: '#ffffff', tipGlow: '#8ce6ff', segments: false },
+  rod_08_atoll:      { shaft: '#24bfb3', hi: '#82fff5', outline: '#0f3d42', grip: '#d96b6b', reel: '#ffe5a3', accent: '#ffb3b3', tipGlow: '#52fff0', segments: false },
+  rod_09_chasm:      { shaft: '#4a2b29', hi: '#ff6e2b', outline: '#1c0c0b', grip: '#2b1c1c', reel: '#e05a26', accent: '#ffd166', tipGlow: '#ff7b29', segments: false },
+  rod_10_void:       { shaft: '#5c34a6', hi: '#b87dff', outline: '#1a0c36', grip: '#241b40', reel: '#c76dff', accent: '#e6c2ff', tipGlow: '#b86bff', segments: false },
+  rod_11_shipwreck:  { shaft: '#7a5436', hi: '#b8895e', outline: '#26170c', grip: '#9e8458', reel: '#4f8c7a', accent: '#d9c498', tipGlow: null, segments: true },
+  rod_12_captain:    { shaft: '#d49a2a', hi: '#ffe37a', outline: '#3d2508', grip: '#8c232f', reel: '#ffd166', accent: '#fff6c2', tipGlow: '#ffe066', segments: false },
+  rod_13_angler:     { shaft: '#1c6d8c', hi: '#54e3ff', outline: '#0a2536', grip: '#1b3545', reel: '#52e3ff', accent: '#c4f8ff', tipGlow: '#52e3ff', segments: false },
+  rod_14_bone:       { shaft: '#cfc6b2', hi: '#fff9eb', outline: '#363026', grip: '#6e4f3a', reel: '#8aa8a6', accent: '#ffffff', tipGlow: '#b8f5ee', segments: true },
+  rod_15_clockwork:  { shaft: '#b88228', hi: '#ffd45c', outline: '#332009', grip: '#4a2c1d', reel: '#ffb627', accent: '#fff0a6', tipGlow: '#ffc947', segments: false },
+  rod_16_royal:      { shaft: '#a82a3b', hi: '#ff6b7d', outline: '#360a12', grip: '#d49a2a', reel: '#ffd166', accent: '#fff2b2', tipGlow: '#ffd166', segments: false },
+  rod_17_celestial:  { shaft: '#e0bc4c', hi: '#fff8c2', outline: '#42300b', grip: '#394c7a', reel: '#ffe57f', accent: '#ffffff', tipGlow: '#fff099', segments: false },
+  rod_18_chrono:     { shaft: '#32b0ab', hi: '#9efffb', outline: '#0e3638', grip: '#b88228', reel: '#6ef0e8', accent: '#ffffff', tipGlow: '#6ef0e8', segments: false },
+  rod_19_eldritch:   { shaft: '#6e28bd', hi: '#d89eff', outline: '#1e083b', grip: '#2a163d', reel: '#ff52b8', accent: '#f5d6ff', tipGlow: '#d175ff', segments: false },
+  rod_20_singularity:{ shaft: '#d8ecff', hi: '#ffffff', outline: '#1b1d36', grip: '#1c1830', reel: '#ff6ec7', accent: '#75f5ff', tipGlow: '#ffffff', segments: false },
+};
 
 export class PlayerController {
   constructor(scene, catalog, world, lake, particles, sfx) {
@@ -42,24 +75,50 @@ export class PlayerController {
     this.inBoat = false;
     this.boatX = BOAT_DOCK_POS.x;
     this.boatZ = BOAT_DOCK_POS.z;
+    this.boatVelX = 0;
+    this.boatVelZ = 0;
     this.boatFacingLeft = false;
+    this.boatAngle = 0;          // Smooth 360° / 8-directional heading (radians, 0 = right, PI = left)
     this.oarTimer = 0;
+    this.oarPhase = 0;
+    this.boatTransition = null;  // Smooth parabolic jump when boarding or disembarking!
+    this.boatSplashDip = 0;      // Hull weight dip + ripple when landing in the boat!
+    this.boatStandLerp = 0;      // 0 = seated inside boat, 1 = standing up to cast/fish!
 
     this.state = FISHING_STATES.IDLE;
     this.walkAnimTime = 0;
     this.castAnimTime = 0;
     this.fightAnimTime = 0;
     this.stepSoundTimer = 0;
+    this.currentEquippedRodId = 'rod_01_driftwood';
+    this._rodTipWorld = { x: this.x + 1.2, y: this.y + 1.4, z: this.z };
+    this._lastRodDrawKey = '';
 
-    // Wooden Rowboat Sprite Group moored at South Pier Edge!
+    // Clean Symmetrical Top-Down Wooden Rowboat + Unified Seated Two-Oar Rowing Animation (all 360° / 8 directions!)
     this.boatGroup = new THREE.Group();
     this.boatGroup.position.set(this.boatX, 0.21, this.boatZ);
-    this.boatMat = new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false });
-    const boatGeo = new THREE.PlaneGeometry(2.55, 1.38);
+    this._boatTexCache = {};
+    const initSet = this.getBoatSpriteSet('peninsula');
+    this.boatMat = new THREE.MeshBasicMaterial({
+      map: initSet.empty,
+      transparent: true,
+      side: THREE.DoubleSide,
+      depthTest: false,
+      depthWrite: false,
+    });
+    // 96x88 canvas covers full boat hull + full sweep of both wooden oars on left & right sides!
+    const boatGeo = new THREE.PlaneGeometry(3.45, 3.16);
     boatGeo.rotateX(-Math.PI / 2);
     this.boatMesh = new THREE.Mesh(boatGeo, this.boatMat);
     this.boatMesh.renderOrder = 35;
+    this.boatMesh.frustumCulled = false;
     this.boatGroup.add(this.boatMesh);
+
+    // Animated Pixel-Art Stern Water Wake V-Foam (always trails directly behind the stern!)
+    this.boatWakeMesh = this.createBoatWakeMesh();
+    this.boatWakeMesh.position.set(-1.55, -0.02, 0.0);
+    this.boatWakeMesh.visible = false;
+    this.boatGroup.add(this.boatWakeMesh);
 
     const boatGlowGeo = new THREE.CircleGeometry(1.15, 12);
     boatGlowGeo.rotateX(-Math.PI / 2);
@@ -75,6 +134,7 @@ export class PlayerController {
     );
     this.boatLanternGlow.position.set(0.9, 0.02, 0);
     this.boatLanternGlow.renderOrder = 392;
+    this.boatLanternGlow.visible = false; // No flat cyan glow disc beneath the rowboat!
     this.boatGroup.add(this.boatLanternGlow);
     this.scene.add(this.boatGroup);
 
@@ -102,6 +162,31 @@ export class PlayerController {
     this.sprite.scale.set(1.5, 1.9, 1);
     this.sprite.frustumCulled = false;
     this.group.add(this.sprite);
+
+    // Dynamic 96x96 Pixel-Art Equipped Fishing Rod + Aligned Gripping Hands Overlay!
+    this.heldRodCanvas = document.createElement('canvas');
+    this.heldRodCanvas.width = 96;
+    this.heldRodCanvas.height = 96;
+    this.heldRodCtx = this.heldRodCanvas.getContext('2d');
+    this.heldRodCtx.imageSmoothingEnabled = false;
+    this.heldRodTex = new THREE.CanvasTexture(this.heldRodCanvas);
+    this.heldRodTex.minFilter = THREE.NearestFilter;
+    this.heldRodTex.magFilter = THREE.NearestFilter;
+    this.heldRodTex.generateMipmaps = false;
+    this.heldRodTex.colorSpace = THREE.SRGBColorSpace;
+    this.heldRodMat = new THREE.SpriteMaterial({
+      map: this.heldRodTex,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+    });
+    this.heldRodSprite = new THREE.Sprite(this.heldRodMat);
+    this.heldRodSprite.center.set(0.5, 0.14);
+    this.heldRodSprite.scale.set(3.55, 3.55, 1);
+    this.heldRodSprite.visible = false;
+    this.heldRodSprite.frustumCulled = false;
+    this.group.add(this.heldRodSprite);
+
     this.scene.add(this.group);
 
     // Layer 5 Triumph Starburst + Hoisted Caught Item Sprite
@@ -112,6 +197,22 @@ export class PlayerController {
     this.starburstSprite.renderOrder = 425;
     this.starburstSprite.frustumCulled = false;
     this.scene.add(this.starburstSprite);
+
+    this.caughtAuraMat = new THREE.SpriteMaterial({
+      transparent: true,
+      opacity: 0.78,
+      blending: THREE.AdditiveBlending,
+      depthTest: false,
+      depthWrite: false,
+    });
+    this.caughtAuraSprite = new THREE.Sprite(this.caughtAuraMat);
+    this.caughtAuraSprite.visible = false;
+    this.caughtAuraSprite.renderOrder = 427;
+    this.caughtAuraSprite.frustumCulled = false;
+    this.scene.add(this.caughtAuraSprite);
+    this.triumphRarityIdx = 0;
+    this.triumphColor = '#ffffff';
+    this.triumphSparkleAcc = 0;
 
     this.caughtSpriteMat = new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false });
     this.caughtSprite = new THREE.Sprite(this.caughtSpriteMat);
@@ -128,6 +229,12 @@ export class PlayerController {
     this.bobberSprite.renderOrder = 345;
     this.bobberSprite.frustumCulled = false;
     this.scene.add(this.bobberSprite);
+
+    // 360° / 9-Zone Pixel-Art Water Aim Reticle (visible while charging cast)
+    this.aimReticleMesh = this.createAimReticleMesh();
+    this.aimReticleMesh.visible = false;
+    this.scene.add(this.aimReticleMesh);
+    this.castNearZone = false;
 
     // 3D Curved Fishing Line
     this.linePointsCount = 20;
@@ -215,13 +322,6 @@ export class PlayerController {
     const s3Bob = this.catalog?.sheet3?.vfx?.bobberIndicators;
     const boatSpr = this.catalog?.custom?.rowboat;
 
-    if (boatSpr) {
-      const bTex = boatSpr.texture.clone();
-      bTex.needsUpdate = true;
-      bTex.wrapS = THREE.RepeatWrapping;
-      this.boatMat.map = bTex;
-      this.boatMat.needsUpdate = true;
-    }
     if (smooth?.idle?.right?.[0]) this.applyPlayerFrame(smooth.idle.right[0]);
     else if (p?.walkRight?.[0]) this.applyPlayerFrame(p.walkRight[0]);
     const ex = this.catalog?.extra || {};
@@ -247,16 +347,16 @@ export class PlayerController {
       this.spriteMat.map = spr.texture;
       this.spriteMat.needsUpdate = true;
 
-      // Pixel-locked consistent world scale between 54px locomotion & 74px wide fishing rod frames!
+      // Pixel-locked consistent world scale between 54px walk & 58px two-handed fishing frames!
       let h = 1.92;
       let centerY = 0.03;
       if (isSmooth) {
         if (spr.isWideFishing) {
-          h = 2.86;        // 74 * (2.08 / 54) -> identical character height & zero pop!
-          centerY = 0.068; // 5 / 74 -> feet locked at the exact same pixel height!
+          h = 2.86;
+          centerY = 0.068;
         } else {
-          h = 2.08;
-          centerY = 0.045;
+          h = 2.08 * (spr.height / 54);
+          centerY = 0.045 * (54 / Math.max(1, spr.height));
         }
       }
       const w = h * (spr.width / Math.max(1, spr.height));
@@ -280,51 +380,560 @@ export class PlayerController {
     this.sprite.position.y = yOffset;
   }
 
-  isNearRowboatPrompt(biomeId = 'peninsula') {
-    if (biomeId === 'peninsula') return null; // Rowboat unlocks after Tutorial Biome 1!
+  isNearRowboatPrompt(biomeId = 'peninsula', boatUnlocked = false) {
+    if (this.world?.isInterior) return null;
     if (this.inBoat) {
       const distPier = Math.hypot(this.boatX - BOAT_DOCK_POS.x, this.boatZ - BOAT_DOCK_POS.z);
       if (distPier <= 3.1) {
-        return { key: 'boat', label: 'Moor Rowboat on Pier' };
+        return { key: 'boat', label: t('lm_boat_moor') };
       }
       return null;
     }
     const d = Math.hypot(this.x - BOAT_DOCK_POS.pierStandX, this.z - BOAT_DOCK_POS.pierStandZ);
-    if (d <= 2.15) {
-      return { key: 'boat', label: 'Board Wooden Rowboat' };
+    if (d <= 2.35) {
+      return {
+        key: 'boat',
+        label: boatUnlocked
+          ? t('lm_boat_board')
+          : t('lm_boat_buy', { c: BOAT_PURCHASE_COST.toLocaleString() }),
+      };
     }
     return null;
   }
 
+  /**
+   * Builds and caches a complete, unified 96x88 pixel-art top-down boat sprite set for a biome:
+   * - empty: unoccupied boat with oars neatly tucked along gunwales (also used when standing to cast!)
+   * - seatedIdle: our green-coat fisherman seated on the bench holding BOTH oars poised in water
+   * - rowFrames[0..3]: unified 4-frame full-body rowing animation where left hand grips left oar,
+   *   right hand grips right oar, shoulders/torso/head lean together, legs brace cleanly inside the
+   *   hull, and paddles splash water symmetrically on both sides!
+   */
+  getBoatSpriteSet(biomeId = 'peninsula') {
+    const key = biomeId || 'peninsula';
+    if (this._boatTexCache[key]) return this._boatTexCache[key];
+
+    const PALS = {
+      peninsula: { rim: '#b87c44', rimHi: '#dba065', rimDk: '#693c1c', deck: '#8a552c', deckDk: '#6e4120', bench: '#a86f3c', outline: '#241209' },
+      marsh:     { rim: '#6b7a4a', rimHi: '#8fa165', rimDk: '#3d4729', deck: '#544a34', deckDk: '#3d3626', bench: '#786646', outline: '#1a1f12' },
+      fjord:     { rim: '#96a8b8', rimHi: '#c4d6e6', rimDk: '#526475', deck: '#736558', deckDk: '#574b41', bench: '#9e8b76', outline: '#1c2630' },
+      atoll:     { rim: '#c98a4b', rimHi: '#ebc07c', rimDk: '#7d4c22', deck: '#a36b38', deckDk: '#825228', bench: '#d1985a', outline: '#2e190b' },
+      chasm:     { rim: '#5e433c', rimHi: '#8a5948', rimDk: '#33201c', deck: '#422d2a', deckDk: '#2e1d1b', bench: '#6e4538', outline: '#170c0a' },
+      void:      { rim: '#6a569e', rimHi: '#9b82d9', rimDk: '#3b2d63', deck: '#483b70', deckDk: '#322852', bench: '#7b66b5', outline: '#150f29' },
+    };
+    const p = PALS[key] || PALS.peninsula;
+    const W = 96;
+    const H = 88;
+    const cy = H * 0.5; // 44
+    const bx0 = 14;     // boat stern X inside 96x88 canvas (boat spans x=14..80, centered at 47)
+
+    const halfWidthAt = (x) => {
+      const lx = x - bx0;
+      if (lx < 0 || lx > 66) return 0;
+      const u = lx / 66;
+      if (u < 0.16) return 10 + (u / 0.16) * 5;
+      if (u < 0.62) return 15;
+      const t = (u - 0.62) / 0.38;
+      return Math.max(0, 15 * Math.pow(1 - t, 0.78));
+    };
+
+    // Helper: draw crisp pixel-art line segment with 1px dark outline
+    const drawPixelSeg = (px, x0, y0, x1, y1, thick, col, hiCol = null, outlineCol = '#241209') => {
+      const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0)));
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const x = Math.round(x0 + (x1 - x0) * t);
+        const y = Math.round(y0 + (y1 - y0) * t);
+        px(x - Math.floor(thick / 2) - 1, y - Math.floor(thick / 2) - 1, thick + 2, thick + 2, outlineCol);
+      }
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const x = Math.round(x0 + (x1 - x0) * t);
+        const y = Math.round(y0 + (y1 - y0) * t);
+        px(x - Math.floor(thick / 2), y - Math.floor(thick / 2), thick, thick, col);
+        if (hiCol && i % 2 === 0) px(x, y - Math.floor(thick / 2), 1, 1, hiCol);
+      }
+    };
+
+    const renderBoatFrame = ({ seated = false, stroke = 0, splash = false } = {}) => {
+      const c = document.createElement('canvas');
+      c.width = W;
+      c.height = H;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      const px = (x, y, rw, rh, col) => {
+        ctx.fillStyle = col;
+        ctx.fillRect(Math.round(x), Math.round(y), Math.round(rw), Math.round(rh));
+      };
+
+      // 1. BOAT HULL (Symmetrical Top-Down, bow pointing +X right)
+      for (let x = bx0 - 2; x <= bx0 + 68; x++) {
+        const hw = halfWidthAt(x);
+        if (hw <= 0) continue;
+        px(x, Math.round(cy - hw) - 2, 1, Math.round(hw * 2) + 4, p.outline);
+      }
+      for (let x = bx0; x <= bx0 + 66; x++) {
+        const hw = halfWidthAt(x);
+        if (hw < 1) continue;
+        const y0 = Math.round(cy - hw);
+        const y1 = Math.round(cy + hw);
+        px(x, y0, 1, y1 - y0, p.rim);
+        px(x, y0, 1, 2, p.rimHi);
+        px(x, y1 - 2, 1, 2, p.rimDk);
+        if (x >= bx0 + 3 && x <= bx0 + 60 && hw > 4) {
+          const iy0 = y0 + 3;
+          const iy1 = y1 - 3;
+          px(x, iy0, 1, iy1 - iy0, p.deck);
+          for (let py = iy0 + 3; py < iy1 - 1; py += 4) px(x, py, 1, 1, p.deckDk);
+          if ((x - bx0) % 9 === 0) px(x, iy0, 1, iy1 - iy0, p.deckDk);
+        }
+      }
+      // Stern seat, center bench, bow seat
+      px(bx0 + 4, cy - 11, 6, 22, p.outline);
+      px(bx0 + 5, cy - 10, 4, 20, p.bench);
+      px(bx0 + 27, cy - 13, 8, 26, p.outline);
+      px(bx0 + 28, cy - 12, 6, 24, p.bench);
+      px(bx0 + 28, cy - 12, 6, 2, p.rimHi);
+      for (let x = bx0 + 52; x <= bx0 + 62; x++) {
+        const hw = Math.max(0, halfWidthAt(x) - 3);
+        if (hw > 1) px(x, Math.round(cy - hw), 1, Math.round(hw * 2), p.bench);
+      }
+      // Oarlock pins at top (left oar) & bottom (right oar) gunwales
+      const lockX = bx0 + 32; // x = 46
+      const lockTopY = cy - 14; // y = 30
+      const lockBotY = cy + 14; // y = 58
+      px(lockX - 1, lockTopY - 1, 3, 2, '#f2c138');
+      px(lockX - 1, lockBotY, 3, 2, '#f2c138');
+
+      if (!seated) {
+        // Unoccupied / standing-to-cast: both wooden oars tucked cleanly along top & bottom gunwales!
+        drawPixelSeg(px, bx0 + 16, cy - 15, bx0 + 48, cy - 16, 2, '#8f5b32', '#c99359');
+        drawPixelSeg(px, bx0 + 16, cy + 15, bx0 + 48, cy + 16, 2, '#8f5b32', '#c99359');
+        // Paddle blades resting near stern
+        px(bx0 + 10, cy - 18, 9, 5, '#241209');
+        px(bx0 + 11, cy - 17, 7, 3, '#d6a063');
+        px(bx0 + 10, cy + 13, 9, 5, '#241209');
+        px(bx0 + 11, cy + 14, 7, 3, '#d6a063');
+      } else {
+        // =========================================================================
+        // UNIFIED SEATED TWO-OAR ROWING FISHERMAN (Left hand -> Left oar, Right hand -> Right oar!)
+        // stroke: -1 (reach forward), 0 (mid), +1 (pull hard back)
+        // =========================================================================
+        const leanX = Math.round(stroke * -3.5); // pulls torso backward (-X) on power stroke, leans forward (+X) on reach!
+        const seatX = bx0 + 31;                  // bench center x = 45
+        const torsoX = seatX + leanX;
+
+        // 2. SEATED LEGS & BOOTS braced naturally forward toward the bow inside the boat!
+        // Left leg (top) & Right leg (bottom) in denim jeans + chestnut boots
+        px(seatX + 1, cy - 7, 13, 5, '#1a2330');
+        px(seatX + 2, cy - 6, 11, 3, '#587aa2');
+        px(seatX + 3, cy - 6, 8, 1, '#7ca0c9');
+        px(seatX + 12, cy - 7, 6, 5, '#2b160b');
+        px(seatX + 13, cy - 6, 4, 3, '#74482c');
+        px(seatX + 14, cy - 6, 2, 1, '#9c6642');
+
+        px(seatX + 1, cy + 2, 13, 5, '#1a2330');
+        px(seatX + 2, cy + 3, 11, 3, '#587aa2');
+        px(seatX + 3, cy + 3, 8, 1, '#7ca0c9');
+        px(seatX + 12, cy + 2, 6, 5, '#2b160b');
+        px(seatX + 13, cy + 3, 4, 3, '#74482c');
+        px(seatX + 14, cy + 3, 2, 1, '#9c6642');
+
+        // 3. BOTH WOODEN OARS pivoting cleanly through left & right oarlocks!
+        // Hand positions move forward (+X) on reach and pull back (-X) on power stroke
+        const handX = torsoX + 6;
+        const handTopY = cy - 6; // Left hand gripping Left oar handle
+        const handBotY = cy + 6; // Right hand gripping Right oar handle
+
+        // Blade outer tips sweep in the opposite X direction across the oarlock fulcrum!
+        const bladeX = lockX + (lockX - handX) * 2.15;
+        const bladeTopY = lockTopY - 22;
+        const bladeBotY = lockBotY + 22;
+
+        // Water foam splashes around both paddle blades during the power stroke!
+        if (splash) {
+          px(bladeX - 5, bladeTopY - 4, 11, 7, 'rgba(232, 253, 255, 0.85)');
+          px(bladeX - 3, bladeTopY - 6, 6, 2, 'rgba(180, 245, 255, 0.75)');
+          px(bladeX - 5, bladeBotY - 3, 11, 7, 'rgba(232, 253, 255, 0.85)');
+          px(bladeX - 3, bladeBotY + 4, 6, 2, 'rgba(180, 245, 255, 0.75)');
+        }
+
+        // Left Oar (top) & Right Oar (bottom) from gripping hands through oarlocks to water blades
+        drawPixelSeg(px, handX, handTopY, bladeX, bladeTopY, 2, '#8f5b32', '#c99359');
+        drawPixelSeg(px, handX, handBotY, bladeX, bladeBotY, 2, '#8f5b32', '#c99359');
+        // Broad paddle blades at the outer tips
+        drawPixelSeg(px, bladeX + (lockX - bladeX) * 0.25, bladeTopY + (lockTopY - bladeTopY) * 0.25, bladeX, bladeTopY, 5, '#c99359', '#ebd098');
+        drawPixelSeg(px, bladeX + (lockX - bladeX) * 0.25, bladeBotY + (lockBotY - bladeBotY) * 0.25, bladeX, bladeBotY, 5, '#c99359', '#ebd098');
+
+        // 4. FISHERMAN'S FULL TORSO + SHOULDERS (Olive-Green Field Jacket)
+        px(torsoX - 6, cy - 10, 12, 20, '#182412');
+        px(torsoX - 5, cy - 9, 10, 18, '#3f5c2d');
+        px(torsoX - 4, cy - 8, 8, 16, '#52753b');
+        px(torsoX - 2, cy - 7, 4, 14, '#6d9450'); // sunlit jacket back/shoulders
+        // Coat collar
+        px(torsoX - 1, cy - 5, 4, 10, '#2c4220');
+
+        // 5. BOTH ANIMATED ARMS (Olive-Green Coat Sleeves + Skin Hands GRIPPING Left & Right Oars!)
+        // Left arm (top shoulder -> left hand on left oar)
+        drawPixelSeg(px, torsoX, cy - 8, handX, handTopY, 4, '#4e6e37', '#739954', '#182412');
+        // Right arm (bottom shoulder -> right hand on right oar)
+        drawPixelSeg(px, torsoX, cy + 8, handX, handBotY, 4, '#4e6e37', '#739954', '#182412');
+        // Left hand fingers wrapped around Left Oar handle
+        px(handX - 2, handTopY - 2, 5, 5, '#3b2216');
+        px(handX - 1, handTopY - 1, 3, 3, '#f2c29b');
+        px(handX, handTopY - 1, 2, 1, '#ffe0c4');
+        // Right hand fingers wrapped around Right Oar handle
+        px(handX - 2, handBotY - 2, 5, 5, '#3b2216');
+        px(handX - 1, handBotY - 1, 3, 3, '#f2c29b');
+        px(handX, handBotY - 1, 2, 1, '#ffe0c4');
+
+        // 6. FISHERMAN'S HEAD & KHAKI-BROWN HAT WITH RED FEATHER (top-down view facing +X!)
+        const headX = torsoX + 1;
+        // Hat brim
+        px(headX - 6, cy - 7, 13, 14, '#24130b');
+        px(headX - 5, cy - 6, 11, 12, '#7d4c2a');
+        px(headX - 4, cy - 5, 9, 10, '#9c643b');
+        // Hat crown highlight
+        px(headX - 3, cy - 4, 7, 8, '#b87c4f');
+        px(headX - 2, cy - 3, 4, 5, '#d4996a');
+        // Iconic red feather tucked into hatband
+        px(headX - 6, cy - 5, 5, 2, '#b82828');
+        px(headX - 7, cy - 6, 3, 2, '#e64545');
+        // Nose/face peek under front brim (+X)
+        px(headX + 5, cy - 2, 2, 4, '#f2c29b');
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.minFilter = THREE.NearestFilter;
+      tex.magFilter = THREE.NearestFilter;
+      tex.generateMipmaps = false;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.needsUpdate = true;
+      return tex;
+    };
+
+    const set = {
+      empty: renderBoatFrame({ seated: false }),
+      seatedIdle: renderBoatFrame({ seated: true, stroke: 0, splash: false }),
+      rowFrames: [
+        renderBoatFrame({ seated: true, stroke: -1.0, splash: false }), // 0: Reach forward
+        renderBoatFrame({ seated: true, stroke: -0.2, splash: true }),  // 1: Dip & catch water
+        renderBoatFrame({ seated: true, stroke: 1.0,  splash: true }),  // 2: Full two-handed pull back!
+        renderBoatFrame({ seated: true, stroke: 0.2,  splash: false }), // 3: Smooth recovery
+      ],
+    };
+    this._boatTexCache[key] = set;
+    return set;
+  }
+
+  /**
+   * Animated 16-bit pixel-art V-shaped white foam wake streaming behind the rowboat stern!
+   */
+  createBoatWakeMesh() {
+    const c = document.createElement('canvas');
+    c.width = 40;
+    c.height = 28;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    const px = (x, y, w, h, col) => {
+      ctx.fillStyle = col;
+      ctx.fillRect(x, y, w, h);
+    };
+    for (let i = 0; i < 18; i++) {
+      const x = 36 - i * 2;
+      const spread = 2 + Math.floor(i * 0.62);
+      const alpha = Math.max(0.18, 0.85 - i * 0.038);
+      px(x, 13 - spread, 3, 2, `rgba(235, 253, 255, ${alpha.toFixed(2)})`);
+      px(x, 14 + spread, 3, 2, `rgba(235, 253, 255, ${alpha.toFixed(2)})`);
+      if (i % 2 === 0 && i < 12) {
+        px(x, 13, 2, 2, `rgba(182, 244, 250, ${(alpha * 0.65).toFixed(2)})`);
+      }
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.minFilter = THREE.NearestFilter;
+    tex.magFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+
+    const geo = new THREE.PlaneGeometry(1.75, 1.25);
+    geo.rotateX(-Math.PI / 2);
+    const mat = new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      opacity: 0.82,
+      depthTest: false,
+      depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.renderOrder = 32;
+    mesh.frustumCulled = false;
+    return mesh;
+  }
+
+  /**
+   * Renders the currently equipped fishing rod (20 unique styles!) locked pixel-for-pixel
+   * onto the active LPC slash/thrust animation frame's real hand grip position, and updates
+   * this._rodTipWorld so the fishing line always originates from the exact rod tip!
+   */
+  drawDynamicHeldRod(rodId, dir, mode, phase, bend, thrashing, yOffset = 0, animFrameIdx = 0) {
+    const style = ROD_VISUAL_STYLES[rodId] || ROD_VISUAL_STYLES.rod_01_driftwood;
+    const quantPhase = Math.round(phase * 24);
+    const quantBend = Math.round(bend * 20);
+    const key = `${rodId}|${dir}|${mode}|${quantPhase}|${quantBend}|${thrashing ? 1 : 0}|${animFrameIdx}`;
+
+    // Calibrated exact hand pixels on the 96x96 rod canvas (character feet at x=48, y=82;
+    // head is y=38..52; real LPC thrust hands sit at y=63..66 — NEVER near the face!)
+    const isLeft = dir === 'left';
+    const isUp = dir === 'up';
+    const isDown = dir === 'down';
+    const signX = isLeft ? -1 : 1;
+
+    const THRUST_HAND_R = [
+      [53, 66], [55, 65], [56, 65], [57, 64], [59, 63], [60, 63], [58, 64], [56, 65],
+    ];
+
+    let gripX = 57;
+    let gripY = 64;
+    const fIdx = Math.max(0, animFrameIdx | 0);
+    const [rxBase, ryBase] = THRUST_HAND_R[Math.min(THRUST_HAND_R.length - 1, fIdx)];
+
+    if (isLeft) { gripX = 96 - rxBase; gripY = ryBase; }
+    else if (isUp) { gripX = 52; gripY = 58; }
+    else if (isDown) { gripX = 48; gripY = 66; }
+    else { gripX = rxBase; gripY = ryBase; }
+
+    // Compute rod angle (radians, 0 = straight right, -PI/2 = straight up) & dynamic tip bend
+    let baseAngle = isLeft ? -Math.PI + 0.50 : -0.50;
+    let tipBend = 0;
+
+    if (isUp) {
+      baseAngle = -Math.PI * 0.5 + 0.14;
+    } else if (isDown) {
+      baseAngle = Math.PI * 0.36;
+    }
+
+    if (mode === 'charge') {
+      // Rod handle stays LOCKED in the fisherman's real front hands (NEVER floating behind back!)
+      // while the rod shaft lifts high overhead and arches back with castPower (0..1)!
+      const p = Math.max(0, Math.min(1, phase));
+      if (isLeft) {
+        gripX = 96 - 58;
+        gripY = 63 - p * 2;
+        baseAngle = (-Math.PI + 0.75) + p * 1.15; // sweeps from forward-up to high vertical-back!
+      } else if (isUp) {
+        gripX = 52;
+        gripY = 58 - p * 2;
+        baseAngle = -Math.PI * 0.5 + 0.15 + p * 0.35;
+      } else if (isDown) {
+        gripX = 48;
+        gripY = 65 - p * 2;
+        baseAngle = Math.PI * 0.15 - p * 1.15;
+      } else {
+        gripX = 58;
+        gripY = 63 - p * 2;
+        baseAngle = -0.75 - p * 1.15; // sweeps from forward-up (-43°) to high overhead-back (-109°)!
+      }
+      tipBend = -p * 5.5; // elastic back-flex under charge tension!
+    } else if (mode === 'release') {
+      // Snappy forward whip cast from high overhead down toward the water!
+      const t = Math.max(0, Math.min(1, phase));
+      const ease = 1 - Math.pow(1 - t, 3);
+      if (isLeft) {
+        gripX = 96 - (58 + ease * 2);
+        gripY = 61 + ease * 2;
+        baseAngle = (-Math.PI + 1.90) * (1 - ease) + (-Math.PI + 0.48) * ease;
+      } else if (isUp) {
+        baseAngle = (-Math.PI * 0.5 + 0.50) * (1 - ease) + (-Math.PI * 0.5 + 0.08) * ease;
+      } else if (isDown) {
+        baseAngle = (-1.0) * (1 - ease) + (Math.PI * 0.34) * ease;
+      } else {
+        gripX = 58 + ease * 2;
+        gripY = 61 + ease * 2;
+        baseAngle = (-1.90) * (1 - ease) + (-0.48) * ease;
+      }
+      tipBend = Math.sin(t * Math.PI) * 5.5;
+    } else if (mode === 'wait') {
+      const bob = Math.sin(phase) * 0.04;
+      baseAngle += bob * (isLeft ? -1 : 1);
+      tipBend = 2.5 + Math.sin(phase) * 0.8;
+    } else if (mode === 'bite') {
+      baseAngle += (isLeft ? -0.14 : 0.14);
+      tipBend = 9.5;
+    } else if (mode === 'fight') {
+      const pullLift = this.holdingAction ? 0.22 : 0.04;
+      const shake = Math.sin(phase * (thrashing ? 2.4 : 1.3)) * (thrashing ? 0.11 : 0.05);
+      if (isLeft) baseAngle = -Math.PI + 0.72 + pullLift + shake;
+      else if (isUp) baseAngle = -Math.PI * 0.5 + 0.12 + shake;
+      else if (isDown) baseAngle = Math.PI * 0.28 - pullLift * 0.5 + shake;
+      else baseAngle = -0.72 - pullLift + shake;
+      tipBend = 10.5 + bend * 6.0 + (thrashing ? Math.sin(phase * 3.2) * 3.5 : 0);
+    }
+
+    const rodLen = 35;
+    const endRawX = gripX + Math.cos(baseAngle) * rodLen;
+    const endRawY = gripY + Math.sin(baseAngle) * rodLen;
+    // Bend pulls rod tip downward/toward water naturally
+    const tipX = Math.max(4, Math.min(91, endRawX + (isUp ? 0 : signX * tipBend * 0.18)));
+    const tipY = Math.max(4, Math.min(91, endRawY + tipBend));
+
+    // Exact 3D world-space rod tip coordinates projected along camera.up so fishing line attaches PIXEL-PERFECTLY!
+    const scaleWorld = this.heldRodSprite.scale.x; // 3.55 world units across 96 px
+    const pxToWorld = scaleWorld / 96;
+    const tipOffsetX = (tipX - 48) * pxToWorld;
+    // Sprite center.y = 0.14 -> canvas y = 96 * (1 - 0.14) = 82.56 maps to sprite anchor y = yOffset
+    const tipOffsetY = (82.56 - tipY) * pxToWorld;
+    this._rodTipWorld.x = this.x + tipOffsetX;
+    this._rodTipWorld.y = this.y + yOffset + tipOffsetY * CAM_COS_PITCH;
+    this._rodTipWorld.z = this.z - tipOffsetY * CAM_SIN_PITCH;
+
+    if (this._lastRodDrawKey === key) return;
+    this._lastRodDrawKey = key;
+
+    const ctx = this.heldRodCtx;
+    ctx.clearRect(0, 0, 96, 96);
+
+    const px = (x, y, w, h, col) => {
+      ctx.fillStyle = col;
+      ctx.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+    };
+
+    // Quadratic bezier control point along straight shaft for natural parabolic rod bend!
+    const ctrlX = gripX + Math.cos(baseAngle) * (rodLen * 0.58);
+    const ctrlY = gripY + Math.sin(baseAngle) * (rodLen * 0.58);
+
+    // 1. Optional whip smear during release
+    if (mode === 'release' && phase < 0.65) {
+      ctx.fillStyle = 'rgba(235, 250, 255, 0.35)';
+      for (let i = 6; i < 24; i++) {
+        const t = i / 24;
+        const bx = (1 - t) * (1 - t) * gripX + 2 * (1 - t) * t * ctrlX + t * t * tipX;
+        const by = (1 - t) * (1 - t) * gripY + 2 * (1 - t) * t * ctrlY + t * t * tipY;
+        px(bx - signX * 2, by - 3, 2, 2, 'rgba(235, 250, 255, 0.42)');
+      }
+    }
+
+    // 2. Rod butt extending slightly behind hand grip
+    const buttX = gripX - Math.cos(baseAngle) * 5;
+    const buttY = gripY - Math.sin(baseAngle) * 5;
+    for (let i = 0; i <= 5; i++) {
+      const t = i / 5;
+      const rx = buttX + (gripX - buttX) * t;
+      const ry = buttY + (gripY - buttY) * t;
+      px(rx - 1, ry - 1, 4, 4, style.outline);
+      px(rx, ry, 2, 2, style.grip);
+    }
+
+    // 3. Curved Rod Shaft (crisp 1px dark outline + primary shaft + highlight + optional bamboo segments)
+    const steps = 36;
+    const pts = [];
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const mt = 1 - t;
+      const rx = mt * mt * gripX + 2 * mt * t * ctrlX + t * t * tipX;
+      const ry = mt * mt * gripY + 2 * mt * t * ctrlY + t * t * tipY;
+      pts.push({ x: rx, y: ry, t });
+    }
+    // Outline pass
+    for (const p of pts) {
+      const thick = p.t < 0.35 ? 4 : p.t < 0.72 ? 3 : 2;
+      px(p.x - Math.floor(thick / 2), p.y - Math.floor(thick / 2), thick + 1, thick + 1, style.outline);
+    }
+    // Core shaft pass
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i];
+      const isSeg = style.segments && i > 4 && i < steps - 3 && i % 7 === 0;
+      const col = isSeg ? style.accent : (p.t < 0.20 ? style.grip : style.shaft);
+      const thick = p.t < 0.35 ? 2 : p.t < 0.78 ? 2 : 1;
+      px(p.x, p.y, thick, thick, col);
+      if (!isSeg && p.t >= 0.20 && p.t < 0.85 && i % 2 === 0) {
+        px(p.x, p.y - 1, 1, 1, style.hi);
+      }
+      // Metallic line guide rings along the shaft
+      if (i === 14 || i === 24 || i === 32) {
+        px(p.x, p.y + 1, 2, 1, style.accent);
+      }
+    }
+
+    // 4. Reel mounted cleanly right in front of the gripping hand
+    const reelPt = pts[4];
+    px(reelPt.x - 1, reelPt.y + 1, 5, 5, style.outline);
+    px(reelPt.x, reelPt.y + 2, 3, 3, style.reel);
+    px(reelPt.x + 1, reelPt.y + 2, 1, 1, style.hi);
+
+    // 5. Special Tip Gem / Magical Glow for Biome, Boss & Endgame Rods!
+    if (style.tipGlow) {
+      px(tipX - 2, tipY - 2, 5, 5, style.tipGlow + '55');
+      px(tipX - 1, tipY - 1, 3, 3, style.tipGlow);
+      px(tipX, tipY, 1, 1, '#ffffff');
+    } else {
+      px(tipX, tipY, 2, 2, style.accent);
+    }
+
+    // 6. Clean gripping hands locked on the rod handle (both hands visibly holding the grip!)
+    if (!isUp) {
+      const h2 = pts[3];
+      px(gripX - 1, gripY - 1, 4, 4, '#3b2216');
+      px(gripX, gripY, 2, 2, '#f2c29b');
+      px(h2.x - 1, h2.y - 1, 4, 4, '#3b2216');
+      px(h2.x, h2.y, 2, 2, '#eab58c');
+    }
+
+    this.heldRodTex.needsUpdate = true;
+  }
+
   toggleRowboat() {
+    if (this.boatTransition) return false;
     if (this.state !== FISHING_STATES.IDLE && this.state !== FISHING_STATES.WALKING) return false;
     this.autoWalkTarget = null;
 
     if (!this.inBoat) {
+      // Start smooth parabolic boarding hop from pier right into the boat seat!
       this.inBoat = true;
-      this.x = this.boatX;
-      this.z = this.boatZ;
-      this.y = 0.25;
+      this.boatVelX = 0;
+      this.boatVelZ = 0;
+      this.boatStandLerp = 0;
       this.shadowMesh.visible = false;
-      this.particles.spawnRipple(this.boatX, this.boatZ, 1.35);
-      this.sfx.playOarRow();
-      if (this.onToast) this.onToast('Aboard Rowboat — Sail with WASD & cast into deep waters!');
+      this.boatTransition = {
+        type: 'board',
+        t: 0,
+        dur: 0.36,
+        fromX: this.x,
+        fromY: this.y,
+        fromZ: this.z,
+        toX: this.boatX,
+        toY: 0.25,
+        toZ: this.boatZ - 0.04,
+      };
+      this.sfx.playStep();
+      if (this.onToast) this.onToast(t('toast_boat_board'));
       return true;
     } else {
       const distPier = Math.hypot(this.boatX - BOAT_DOCK_POS.x, this.boatZ - BOAT_DOCK_POS.z);
       if (distPier > 3.2) {
-        if (this.onToast) this.onToast('Row back to the wooden pier to disembark');
+        if (this.onToast) this.onToast(t('toast_boat_need_pier'));
         return false;
       }
+      // Smooth parabolic hop from boat back onto the wooden pier!
       this.inBoat = false;
+      this.boatVelX = 0;
+      this.boatVelZ = 0;
+      this.boatStandLerp = 0;
+      this.boatTransition = {
+        type: 'disembark',
+        t: 0,
+        dur: 0.34,
+        fromX: this.x,
+        fromY: this.y,
+        fromZ: this.z,
+        toX: BOAT_DOCK_POS.pierStandX,
+        toY: DOCK_BOUNDS.deckY,
+        toZ: BOAT_DOCK_POS.pierStandZ,
+      };
       this.boatX = BOAT_DOCK_POS.x;
       this.boatZ = BOAT_DOCK_POS.z;
-      this.x = BOAT_DOCK_POS.pierStandX;
-      this.z = BOAT_DOCK_POS.pierStandZ;
-      this.y = DOCK_BOUNDS.deckY;
-      this.shadowMesh.visible = true;
-      this.sfx.playStep();
-      if (this.onToast) this.onToast('Moored Rowboat at the pier');
+      this.sfx.playOarRow();
+      if (this.onToast) this.onToast(t('toast_boat_moored'));
       return true;
     }
   }
@@ -338,6 +947,15 @@ export class PlayerController {
       return false;
     }
     if (bx < 4.1 && bz > -2.6 && bz < 4.2) return false;
+    // Steer cleanly around the Top-Right Auto-Rod Island!
+    if (
+      bx > AUTO_ISLAND.minX - 0.85 &&
+      bx < AUTO_ISLAND.maxX + 0.85 &&
+      bz > AUTO_ISLAND.minZ - 0.75 &&
+      bz < AUTO_ISLAND.maxZ + 0.75
+    ) {
+      return false;
+    }
     return true;
   }
 
@@ -348,6 +966,7 @@ export class PlayerController {
   }
 
   canCastFromHere() {
+    if (this.world?.isInterior) return false;
     if (this.inBoat) return true;
     const onDock =
       this.x >= DOCK_BOUNDS.minX + 0.3 &&
@@ -359,30 +978,161 @@ export class PlayerController {
   }
 
   getMaxCastDistance(upgrades, trophyBuffs) {
-    const rangeLvl = upgrades.castRange || 1;
-    const bonus = 1 + (trophyBuffs.castBonus || 0);
-    return (5.8 + (rangeLvl - 1) * 1.35) * bonus;
+    const bonus = 1 + (trophyBuffs?.castBonus || 0);
+    return (6.5 + (trophyBuffs?.castFlatBonus || 0)) * bonus;
+  }
+
+  createAimReticleMesh() {
+    const c = document.createElement('canvas');
+    c.width = 24;
+    c.height = 24;
+    const ctx = c.getContext('2d');
+    ctx.imageSmoothingEnabled = false;
+    const px = (x, y, w, h, col) => {
+      ctx.fillStyle = col;
+      ctx.fillRect(x, y, w, h);
+    };
+    // Crisp 16-bit water target ring + crosshair
+    for (let y = 0; y < 24; y++) {
+      for (let x = 0; x < 24; x++) {
+        const d = Math.hypot(x - 11.5, y - 11.5);
+        if (d >= 8.2 && d <= 10.2) {
+          px(x, y, 1, 1, 'rgba(255, 248, 198, 0.92)');
+        } else if (d >= 10.2 && d <= 11.2) {
+          px(x, y, 1, 1, 'rgba(18, 42, 56, 0.65)');
+        }
+      }
+    }
+    px(11, 2, 2, 4, '#fff8c6');
+    px(11, 18, 2, 4, '#fff8c6');
+    px(2, 11, 4, 2, '#fff8c6');
+    px(18, 11, 4, 2, '#fff8c6');
+    px(11, 11, 2, 2, '#ff6b57');
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.minFilter = THREE.NearestFilter;
+    tex.magFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+
+    const geo = new THREE.PlaneGeometry(0.95, 0.95);
+    geo.rotateX(-Math.PI / 2);
+    const mat = new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      opacity: 0.9,
+      depthTest: false,
+      depthWrite: false,
+    });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.renderOrder = 340;
+    mesh.frustumCulled = false;
+    return mesh;
+  }
+
+  setCastAimFromWorld(aimWorldPoint) {
+    if (!aimWorldPoint) return;
+    const dx = aimWorldPoint.x - this.x;
+    const dz = aimWorldPoint.z - this.z;
+    const len = Math.hypot(dx, dz);
+
+    // 9-Zone 360° Aiming around the player:
+    // Zone 0 (Center/Near): short cast right beside the player into adjacent water
+    // Zones 1..8 (N, NE, E, SE, S, SW, W, NW): full 360° directional cast!
+    if (len < 1.35) {
+      this.castNearZone = true;
+      const fallbackX = this.facing === 'left' ? -1 : this.facing === 'right' ? 1 : 0;
+      const fallbackZ = this.facing === 'up' ? -1 : this.facing === 'down' ? 1 : 0;
+      const fx = len > 0.15 ? dx / len : (fallbackX || 1);
+      const fz = len > 0.15 ? dz / len : fallbackZ;
+      const fl = Math.hypot(fx, fz) || 1;
+      this.castDirX = fx / fl;
+      this.castDirZ = fz / fl;
+    } else {
+      this.castNearZone = false;
+      // Snap cleanly into 8 compass sectors (45° each) around the player for crisp 9-zone feel
+      const rawAng = Math.atan2(dz, dx);
+      const sectorAng = Math.round(rawAng / (Math.PI / 4)) * (Math.PI / 4);
+      // Blend 70% snapped 8-way sector + 30% exact mouse angle for natural 360° control
+      const exactX = dx / len;
+      const exactZ = dz / len;
+      const bx = Math.cos(sectorAng) * 0.65 + exactX * 0.35;
+      const bz = Math.sin(sectorAng) * 0.65 + exactZ * 0.35;
+      const bl = Math.hypot(bx, bz) || 1;
+      this.castDirX = bx / bl;
+      this.castDirZ = bz / bl;
+    }
+
+    if (Math.abs(this.castDirX) >= Math.abs(this.castDirZ)) {
+      this.facing = this.castDirX < 0 ? 'left' : 'right';
+    } else {
+      this.facing = this.castDirZ < 0 ? 'up' : 'down';
+    }
+  }
+
+  computeCastTarget(upgrades, trophyBuffs) {
+    const maxDist = this.getMaxCastDistance(upgrades, trophyBuffs);
+    const minDist = this.castNearZone ? 1.35 : (this.inBoat ? 1.8 : 2.1);
+    const effMax = this.castNearZone ? Math.min(3.0, maxDist) : maxDist;
+    const dist = minDist + (effMax - minDist) * Math.max(0.08, this.castPower);
+
+    let targetX = this.x + this.castDirX * dist;
+    let targetZ = Math.max(-9.2, Math.min(9.2, this.z + this.castDirZ * dist));
+
+    // Keep bobber off dry land — clamp gently to the nearest water edge along the cast line
+    const minWaterX = getShoreX(targetZ) + 0.85;
+    if (targetX < minWaterX) targetX = minWaterX;
+
+    // Avoid landing directly on top of the wooden pier planks
+    const onPierPlanks =
+      !this.inBoat &&
+      targetX >= DOCK_BOUNDS.minX - 0.15 &&
+      targetX <= DOCK_BOUNDS.maxX + 0.15 &&
+      targetZ >= DOCK_BOUNDS.minZ - 0.15 &&
+      targetZ <= DOCK_BOUNDS.maxZ + 0.15;
+    if (onPierPlanks) {
+      if (Math.abs(this.castDirZ) > 0.35) {
+        targetZ = this.castDirZ < 0 ? DOCK_BOUNDS.minZ - 0.65 : DOCK_BOUNDS.maxZ + 0.65;
+      } else {
+        targetX = DOCK_BOUNDS.maxX + 0.65;
+      }
+    }
+
+    targetX = Math.min(18.5, targetX);
+    return { x: targetX, z: targetZ };
   }
 
   beginCastCharge(aimWorldPoint = null) {
     this.autoWalkTarget = null;
     if (this.state !== FISHING_STATES.IDLE && this.state !== FISHING_STATES.WALKING) return false;
     if (!this.canCastFromHere()) {
-      if (this.onToast) this.onToast('Walk onto the pier, shoreline, or rowboat to cast');
+      if (this.onToast) this.onToast(t('toast_walk_to_cast'));
       return false;
     }
 
-    if (aimWorldPoint && this.inBoat) {
-      const dx = aimWorldPoint.x - this.x;
-      const dz = aimWorldPoint.z - this.z;
-      const len = Math.hypot(dx, dz) || 1;
-      this.castDirX = dx / len;
-      this.castDirZ = dz / len;
-      this.facing = dx < 0 ? 'left' : 'right';
+    if (aimWorldPoint) {
+      this.setCastAimFromWorld(aimWorldPoint);
     } else {
-      this.castDirX = 1;
-      this.castDirZ = 0;
-      this.facing = 'right';
+      // Full 360° keyboard aiming via held WASD/Arrow keys (or current facing direction)
+      let kx = 0;
+      let kz = 0;
+      if (this.keys['KeyW'] || this.keys['ArrowUp']) kz -= 1;
+      if (this.keys['KeyS'] || this.keys['ArrowDown']) kz += 1;
+      if (this.keys['KeyA'] || this.keys['ArrowLeft']) kx -= 1;
+      if (this.keys['KeyD'] || this.keys['ArrowRight']) kx += 1;
+      this.castNearZone = false;
+      if (kx !== 0 || kz !== 0) {
+        const kl = Math.hypot(kx, kz);
+        this.castDirX = kx / kl;
+        this.castDirZ = kz / kl;
+        if (Math.abs(kx) >= Math.abs(kz)) this.facing = kx < 0 ? 'left' : 'right';
+        else this.facing = kz < 0 ? 'up' : 'down';
+      } else {
+        this.castDirX = this.facing === 'left' ? -1 : this.facing === 'right' ? 1 : 0;
+        this.castDirZ = this.facing === 'up' ? -1 : this.facing === 'down' ? 1 : 0;
+        if (this.castDirX === 0 && this.castDirZ === 0) this.castDirX = 1;
+      }
     }
 
     this.state = FISHING_STATES.CASTING;
@@ -398,25 +1148,18 @@ export class PlayerController {
     return true;
   }
 
-  releaseCastCharge(upgrades, trophyBuffs, targetWorldZOffset = 0) {
+  releaseCastCharge(upgrades, trophyBuffs) {
     if (this.state !== FISHING_STATES.CASTING || !this.castCharging) return;
     this.castCharging = false;
     this.castAnimTime = 0;
+    if (this.aimReticleMesh) this.aimReticleMesh.visible = false;
 
-    const maxDist = this.getMaxCastDistance(upgrades, trophyBuffs);
-    const minDist = this.inBoat ? 1.8 : 2.4;
-    const dist = minDist + (maxDist - minDist) * Math.max(0.08, this.castPower);
-
-    let targetX = this.x + this.castDirX * dist;
-    let targetZ = Math.max(-9.0, Math.min(9.0, this.z + (this.inBoat ? this.castDirZ * dist : targetWorldZOffset)));
-    const minWaterX = getShoreX(targetZ) + 1.15;
-    if (targetX < minWaterX) targetX = minWaterX;
-    targetX = Math.min(20.5, targetX);
+    const { x: targetX, z: targetZ } = this.computeCastTarget(upgrades, trophyBuffs);
 
     this.bobber.active = true;
     this.bobber.inWater = false;
-    this.bobber.startX = this.x + (this.facing === 'left' ? -0.6 : 0.65);
-    this.bobber.startZ = this.z;
+    this.bobber.startX = this.x + this.castDirX * 0.55;
+    this.bobber.startZ = this.z + this.castDirZ * 0.35;
     this.bobber.targetX = targetX;
     this.bobber.targetZ = targetZ;
     this.bobber.x = this.bobber.startX;
@@ -435,13 +1178,49 @@ export class PlayerController {
   cancelFishing() {
     this.state = FISHING_STATES.IDLE;
     this.castCharging = false;
+    if (this.aimReticleMesh) this.aimReticleMesh.visible = false;
     this.bobber.active = false;
     this.bobber.inWater = false;
     this.bobberSprite.visible = false;
     this.fishingLine.visible = false;
     this.caughtSprite.visible = false;
+    this.caughtAuraSprite.visible = false;
     this.starburstSprite.visible = false;
     this.pendingCatch = null;
+  }
+
+  showTriumphForItem(item) {
+    if (!item || !item.sprite) return;
+    const cSpr = item.sprite;
+    const rIdx = item.rarityIndex || 0;
+    const isRare = rIdx >= 3 && rIdx !== 5;
+    this.caughtSpriteMat.map = cSpr.texture;
+    this.caughtSpriteMat.needsUpdate = true;
+    const baseH = rIdx >= 6 ? 1.25 : 0.92;
+    const aspect = cSpr.width / Math.max(1, cSpr.height);
+    this.caughtSprite.scale.set(Math.min(2.4, baseH * aspect), baseH, 1);
+    this.caughtSprite.position.set(this.x, this.y + 2.2, this.z + 0.05);
+    this.caughtSprite.visible = true;
+
+    this.triumphRarityIdx = rIdx;
+    this.triumphColor = item.rarityColor || '#74f7ff';
+    this.triumphSparkleAcc = 0;
+    this.triumphTimer = isRare ? 2.2 : 1.55;
+
+    this.starburstSprite.position.set(this.x, this.y + 2.18, this.z + 0.02);
+    this.starburstSprite.visible = rIdx !== 5;
+
+    if (isRare && this.catalog?.custom?.fishAura?.texture) {
+      this.caughtAuraMat.map = this.catalog.custom.fishAura.texture;
+      this.caughtAuraMat.color.set(this.triumphColor);
+      this.caughtAuraMat.needsUpdate = true;
+      const s = rIdx >= 6 ? 2.55 : 1.95;
+      this.caughtAuraSprite.scale.set(s, s * 0.85, 1);
+      this.caughtAuraSprite.position.set(this.x, this.y + 2.2, this.z + 0.04);
+      this.caughtAuraSprite.visible = true;
+    } else {
+      this.caughtAuraSprite.visible = false;
+    }
   }
 
   triggerHookAttempt(upgrades, trophyBuffs) {
@@ -449,7 +1228,7 @@ export class PlayerController {
     if (this.nibbleStage === 'BITE_ACTIVE' && this.pendingCatch) {
       this.enterFightingState(upgrades, trophyBuffs, true);
     } else if (this.onToast) {
-      this.onToast('Wait a moment for the fish to bite (or walk with WASD to reel back)');
+      this.onToast(t('toast_wait_bite'));
     }
   }
 
@@ -478,11 +1257,18 @@ export class PlayerController {
   }
 
   updateFishingLine(endX, endY, endZ, taut = false) {
+    this._lineTarget = { x: endX, y: endY, z: endZ, taut };
+    this.syncFishingLineGeometry();
+  }
+
+  syncFishingLineGeometry() {
+    if (!this._lineTarget || !this.fishingLine.visible) return;
+    const { x: endX, y: endY, z: endZ, taut } = this._lineTarget;
+    const tip = this._rodTipWorld;
     const dirSign = this.facing === 'left' ? -1 : 1;
-    const isSmooth = Boolean(this.catalog?.smoothPlayer?.isSmoothLPC);
-    const startX = this.x + (isSmooth ? 1.50 : 0.66) * dirSign;
-    const startY = this.y + (this.state === FISHING_STATES.FIGHTING ? (isSmooth ? 1.60 : 1.42) : (isSmooth ? 1.38 : 1.18));
-    const startZ = this.z + 0.03;
+    const startX = tip ? tip.x : (this.x + 1.15 * dirSign);
+    const startY = tip ? tip.y : (this.y + 1.42);
+    const startZ = tip ? tip.z : (this.z + 0.03);
 
     const pos = this.lineGeo.attributes.position.array;
     for (let i = 0; i < this.linePointsCount; i++) {
@@ -495,18 +1281,14 @@ export class PlayerController {
   }
 
   update(dt, elapsedTime, gameContext) {
-    const { upgrades, selectedBaitId, trophyBuffs, modalOpen, envState, biomeId } = gameContext;
+    const { upgrades, selectedBaitId, equippedRodId, trophyBuffs, modalOpen, envState, biomeId } = gameContext;
+    if (equippedRodId) this.currentEquippedRodId = equippedRodId;
     const pAnims = this.catalog?.sheet3?.player;
 
-    // Hide Rowboat on Starter Tutorial Biome 1!
-    const allowBoat = biomeId !== 'peninsula';
+    // Show Unified 8-Directional Top-Down Rowboat across all 6 biomes!
+    const allowBoat = !this.world?.isInterior;
     this.boatGroup.visible = allowBoat;
-    if (!allowBoat && this.inBoat) {
-      this.inBoat = false;
-      this.x = 5.2;
-      this.z = 0.9;
-      this.shadowMesh.visible = true;
-    }
+    const boatSet = allowBoat ? this.getBoatSpriteSet(biomeId || 'peninsula') : null;
 
     // Allow cancelling NIBBLING/WAITING naturally if the player presses WASD to walk away
     if (
@@ -521,14 +1303,62 @@ export class PlayerController {
     if (this.triumphTimer > 0) {
       this.triumphTimer -= dt;
       this.starburstMat.rotation = elapsedTime * 2.0;
+      const isRareTriumph = this.triumphRarityIdx >= 3 && this.triumphRarityIdx !== 5;
+      if (isRareTriumph && this.caughtAuraSprite.visible) {
+        const pulse = 1.0 + Math.sin(elapsedTime * 7.5) * 0.14;
+        const baseScale = this.triumphRarityIdx >= 6 ? 2.55 : 1.95;
+        this.caughtAuraSprite.scale.set(baseScale * pulse, baseScale * 0.85 * pulse, 1);
+        this.caughtAuraMat.opacity = (this.triumphRarityIdx >= 6 ? 0.84 : 0.66) + Math.sin(elapsedTime * 6.0) * 0.14;
+        this.caughtAuraSprite.position.set(this.caughtSprite.position.x, this.caughtSprite.position.y, this.caughtSprite.position.z - 0.01);
+        if (this.particles) {
+          this.triumphSparkleAcc -= dt;
+          if (this.triumphSparkleAcc <= 0) {
+            this.triumphSparkleAcc = this.triumphRarityIdx >= 6 ? 0.09 : 0.16;
+            const ox = (Math.random() - 0.5) * 1.1;
+            const oy = (Math.random() - 0.5) * 0.7;
+            this.particles.spawnWaterGlint(
+              this.caughtSprite.position.x + ox,
+              this.caughtSprite.position.y + oy,
+              this.caughtSprite.position.z + 0.05,
+              this.triumphColor,
+              this.triumphRarityIdx >= 6 ? 0.42 : 0.30
+            );
+          }
+        }
+      }
       if (this.triumphTimer <= 0 && this.state === FISHING_STATES.IDLE) {
         this.caughtSprite.visible = false;
+        this.caughtAuraSprite.visible = false;
         this.starburstSprite.visible = false;
       }
     }
 
+    // 0. SMOOTH PARABOLIC BOARDING / DISEMBARKING JUMP ANIMATION!
+    if (this.boatTransition) {
+      this.boatTransition.t += dt / this.boatTransition.dur;
+      const tr = this.boatTransition;
+      const p = Math.min(1, tr.t);
+      const ease = 1 - Math.pow(1 - p, 2);
+      this.x = tr.fromX + (tr.toX - tr.fromX) * ease;
+      this.z = tr.fromZ + (tr.toZ - tr.fromZ) * ease;
+      this.y = tr.fromY + (tr.toY - tr.fromY) * ease + Math.sin(p * Math.PI) * 0.95;
+      this.facing = tr.toZ > tr.fromZ ? 'down' : 'up';
+      if (p >= 1) {
+        if (tr.type === 'board') {
+          this.boatSplashDip = 1.0;
+          this.particles.spawnRipple(this.boatX, this.boatZ, 1.45);
+          this.sfx.playSplash(false);
+          this.facing = this.boatFacingLeft ? 'left' : 'right';
+        } else {
+          this.shadowMesh.visible = true;
+          this.sfx.playStep();
+        }
+        this.boatTransition = null;
+      }
+    }
+
     // 1. WALKING ON LAND/PIER OR SAILING WOODEN ROWBOAT ON THE LAKE!
-    if ((this.state === FISHING_STATES.IDLE || this.state === FISHING_STATES.WALKING) && !modalOpen) {
+    if (!this.boatTransition && (this.state === FISHING_STATES.IDLE || this.state === FISHING_STATES.WALKING) && !modalOpen) {
       let mx = 0;
       let mz = 0;
       if (this.keys['KeyW'] || this.keys['ArrowUp']) mz -= 1;
@@ -537,9 +1367,12 @@ export class PlayerController {
       if (this.keys['KeyD'] || this.keys['ArrowRight']) mx += 1;
 
       if (this.inBoat) {
+        let targetBx = 0;
+        let targetBz = 0;
         if (mx !== 0 || mz !== 0) {
           this.triumphTimer = 0;
           this.caughtSprite.visible = false;
+          this.caughtAuraSprite.visible = false;
           this.starburstSprite.visible = false;
 
           const len = Math.hypot(mx, mz);
@@ -548,26 +1381,62 @@ export class PlayerController {
           if (Math.abs(mx) > 0.1) {
             this.facing = mx < 0 ? 'left' : 'right';
             this.boatFacingLeft = mx < 0;
+          } else if (Math.abs(mz) > 0.1) {
+            this.facing = mz < 0 ? 'up' : 'down';
+          }
+          const boatSpeed = 5.0;
+          targetBx = mx * boatSpeed;
+          targetBz = mz * boatSpeed;
+        }
+
+        // Smooth aquatic inertia & glide (feels like a real wooden rowboat on water!)
+        const boatBlend = (mx !== 0 || mz !== 0) ? Math.min(1, dt * 6.5) : Math.min(1, dt * 4.2);
+        this.boatVelX += (targetBx - this.boatVelX) * boatBlend;
+        this.boatVelZ += (targetBz - this.boatVelZ) * boatBlend;
+        const boatSpd = Math.hypot(this.boatVelX, this.boatVelZ);
+
+        if (boatSpd > 0.12) {
+          const nx = this.boatX + this.boatVelX * dt;
+          const nz = this.boatZ + this.boatVelZ * dt;
+          if (this.isBoatWaterValid(nx, this.boatZ)) this.boatX = nx;
+          else this.boatVelX = 0;
+          if (this.isBoatWaterValid(this.boatX, nz)) this.boatZ = nz;
+          else this.boatVelZ = 0;
+
+          // Smooth 360° / 8-directional boat heading toward actual sailing vector!
+          const targetAng = Math.atan2(-this.boatVelZ, this.boatVelX);
+          let diff = targetAng - this.boatAngle;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          this.boatAngle += diff * Math.min(1, dt * 10.5);
+
+          // Sync fisherman facing direction to the 4 cardinal headings
+          if (Math.abs(this.boatVelX) >= Math.abs(this.boatVelZ)) {
+            this.facing = this.boatVelX < 0 ? 'left' : 'right';
+          } else {
+            this.facing = this.boatVelZ < 0 ? 'up' : 'down';
           }
 
-          const boatSpeed = 4.8;
-          const nx = this.boatX + mx * boatSpeed * dt;
-          const nz = this.boatZ + mz * boatSpeed * dt;
-          if (this.isBoatWaterValid(nx, this.boatZ)) this.boatX = nx;
-          if (this.isBoatWaterValid(this.boatX, nz)) this.boatZ = nz;
-
           this.x = this.boatX;
-          this.z = this.boatZ - 0.05;
+          this.z = this.boatZ - 0.04;
           this.state = FISHING_STATES.WALKING;
+          this.oarPhase += dt * (4.8 + boatSpd * 0.55);
 
           this.oarTimer -= dt;
           if (this.oarTimer <= 0) {
-            this.oarTimer = 0.42;
+            this.oarTimer = 0.44;
             this.sfx.playOarRow();
-            this.particles.spawnRipple(this.boatX, this.boatZ, 1.2);
+            // Spawn ripple directly behind the rotated stern!
+            const sternX = this.boatX - Math.cos(this.boatAngle) * 1.15;
+            const sternZ = this.boatZ + Math.sin(this.boatAngle) * 1.15;
+            this.particles.spawnRipple(sternX, sternZ, 1.15);
             this.lake.scareNear(this.boatX, this.boatZ, 1.8);
           }
         } else {
+          this.boatVelX = 0;
+          this.boatVelZ = 0;
+          this.x = this.boatX;
+          this.z = this.boatZ - 0.04;
           this.state = FISHING_STATES.IDLE;
         }
       } else {
@@ -600,6 +1469,7 @@ export class PlayerController {
         if (mx !== 0 || mz !== 0) {
           this.triumphTimer = 0;
           this.caughtSprite.visible = false;
+          this.caughtAuraSprite.visible = false;
           this.starburstSprite.visible = false;
 
           const len = Math.hypot(mx, mz);
@@ -692,83 +1562,161 @@ export class PlayerController {
       this.squashPop = Math.max(0, this.squashPop - dt * 5.2);
     }
 
-    // Update Rowboat Bobbing, Orientation & Seated Rowing Sprite Frames (Sheet 5!)
-    const ex = this.catalog?.extra || {};
-    const boatBob = Math.sin(elapsedTime * 3.1) * 0.025;
-    this.boatGroup.position.set(this.boatX, 0.20 + boatBob, this.boatZ);
-    this.boatMesh.rotation.z = Math.sin(elapsedTime * 2.4) * 0.035;
-    if (this.inBoat && ex.boat_row_r1 && ex.boat_row_l1) {
-      const rowing = this.state === FISHING_STATES.WALKING;
-      const stroke = rowing ? (Math.floor(elapsedTime * 3.8) % 2) : 0;
-      const rowSpr = this.boatFacingLeft
-        ? (stroke === 0 ? ex.boat_row_l1 : (ex.boat_row_l2 || ex.boat_row_l1))
-        : (stroke === 0 ? ex.boat_row_r1 : (ex.boat_row_r2 || ex.boat_row_r1));
-      if (rowSpr && this.boatMat.map !== rowSpr.texture) {
-        this.boatMat.map = rowSpr.texture;
-        this.boatMat.needsUpdate = true;
-      }
-      this.boatMesh.scale.set(1.22, 1.0, 1.55);
-      this.sprite.visible = this.state !== FISHING_STATES.IDLE && this.state !== FISHING_STATES.WALKING;
-    } else {
-      const emptyBoat = this.catalog?.custom?.rowboat;
-      if (emptyBoat && this.boatMat.map !== emptyBoat.texture) {
-        const bTex = emptyBoat.texture.clone();
-        bTex.needsUpdate = true;
-        bTex.wrapS = THREE.RepeatWrapping;
-        this.boatMat.map = bTex;
-        this.boatMat.needsUpdate = true;
-      }
-      if (this.boatMat.map) {
-        this.boatMat.map.repeat.x = this.boatFacingLeft ? -1 : 1;
-        this.boatMat.map.offset.x = this.boatFacingLeft ? 1 : 0;
-      }
-      this.boatMesh.scale.set(1.0, 1.0, 1.0);
-      this.sprite.visible = true;
+    // Update 8-Directional Rotating Rowboat Hull, Animated Wooden Oars & Stern Water Wake!
+    if (this.boatSplashDip > 0) {
+      this.boatSplashDip = Math.max(0, this.boatSplashDip - dt * 3.6);
     }
-    this.boatLanternGlow.position.x = this.boatFacingLeft ? -0.9 : 0.9;
+    const splashDipY = -Math.sin(this.boatSplashDip * Math.PI) * 0.14;
+    const boatSpeedNow = Math.hypot(this.boatVelX, this.boatVelZ);
+    const isRowingNow = this.inBoat && !this.boatTransition && boatSpeedNow > 0.15;
+    const strokePulse = isRowingNow ? Math.sin(this.oarPhase) : 0;
+    const boatBob = Math.sin(elapsedTime * 2.8) * 0.032 + (isRowingNow ? Math.abs(strokePulse) * 0.022 : 0) + splashDipY;
+    const boatTilt =
+      Math.sin(elapsedTime * 2.1) * 0.028 +
+      (isRowingNow ? strokePulse * 0.042 : 0) +
+      Math.sin(this.boatSplashDip * Math.PI * 2) * 0.06;
+
+    // Smoothly reset moored boat angle to 0 (facing right along pier) when unoccupied
+    if (!this.inBoat && !this.boatTransition) {
+      let diff0 = 0 - this.boatAngle;
+      while (diff0 > Math.PI) diff0 -= Math.PI * 2;
+      while (diff0 < -Math.PI) diff0 += Math.PI * 2;
+      this.boatAngle += diff0 * Math.min(1, dt * 6.0);
+    }
+
+    this.boatGroup.position.set(this.boatX, 0.20 + boatBob, this.boatZ);
+    this.boatGroup.rotation.y = this.boatAngle;
+    this.boatMesh.rotation.z = boatTilt;
+
+    // Subtle hull squash/stretch pulse on splash landing & rowing surge!
+    const hullScaleX = 1.0 + (isRowingNow ? Math.max(0, strokePulse) * 0.035 : 0);
+    const hullScaleZ = 1.0 + Math.sin(this.boatSplashDip * Math.PI) * 0.06;
+
+    // Unified Seated Rowing Sprite (when aboard) vs Classic Biome Moored Boat Texture (when docked at pier!)
+    const fishingOrTriumphNow =
+      this.state === FISHING_STATES.CASTING ||
+      this.state === FISHING_STATES.NIBBLING ||
+      this.state === FISHING_STATES.FIGHTING ||
+      this.state === FISHING_STATES.REELING ||
+      this.triumphTimer > 0;
+    const showUnifiedSeatedRow = allowBoat && this.inBoat && !this.boatTransition && !fishingOrTriumphNow;
+
+    if (!this.inBoat && !this.boatTransition) {
+      // Docked at the pier: show the original biome-matched moored boat texture at its classic proportions!
+      const bm = this.catalog?.biomes || {};
+      const mooredSpr =
+        biomeId === 'marsh' && bm.marsh_boat ? bm.marsh_boat :
+        biomeId === 'fjord' && bm.fjord_boat ? bm.fjord_boat :
+        biomeId === 'atoll' && bm.atoll_boat ? bm.atoll_boat :
+        biomeId === 'chasm' && bm.chasm_boat ? bm.chasm_boat :
+        biomeId === 'void'  && bm.void_boat  ? bm.void_boat  :
+        bm.peninsula_boat || this.catalog?.custom?.rowboat;
+      const desiredTex = mooredSpr?.texture || boatSet?.empty;
+      if (desiredTex && this.boatMat.map !== desiredTex) {
+        this.boatMat.map = desiredTex;
+        this.boatMat.needsUpdate = true;
+      }
+      // Classic moored boat footprint (2.55 x 1.38 mapped onto 3.45 x 3.16 plane)
+      this.boatMesh.scale.set(0.74, 1.0, 0.44);
+    } else if (boatSet) {
+      let desiredBoatTex = boatSet.empty;
+      if (showUnifiedSeatedRow) {
+        if (isRowingNow) {
+          const normPhase = (((this.oarPhase / (Math.PI * 2)) % 1) + 1) % 1;
+          const fIdx = Math.floor(normPhase * boatSet.rowFrames.length) % boatSet.rowFrames.length;
+          desiredBoatTex = boatSet.rowFrames[fIdx];
+        } else {
+          desiredBoatTex = boatSet.seatedIdle;
+        }
+      }
+      if (this.boatMat.map !== desiredBoatTex) {
+        this.boatMat.map = desiredBoatTex;
+        this.boatMat.needsUpdate = true;
+      }
+      this.boatMesh.scale.set(hullScaleX, 1.0, hullScaleZ);
+    }
+    // Hide standalone billboard sprite while seated inside the unified rowing boat; show it when standing to cast/fish or on land!
+    this.sprite.visible = !showUnifiedSeatedRow;
+
+    // Animated Stern Water Wake V-Foam (fixed at boat-local stern x = -1.55, rotates with boat!)
+    if (this.boatWakeMesh) {
+      this.boatWakeMesh.visible = allowBoat && isRowingNow;
+      if (this.boatWakeMesh.visible) {
+        this.boatWakeMesh.position.set(-1.55, -0.02, 0.0);
+        this.boatWakeMesh.scale.set(0.88 + Math.abs(strokePulse) * 0.24, 1, 0.92 + Math.abs(strokePulse) * 0.16);
+        this.boatWakeMesh.material.opacity = 0.55 + Math.abs(strokePulse) * 0.30;
+      }
+    }
+
+    this.boatLanternGlow.position.x = 0.95;
     this.boatLanternGlow.material.opacity = envState?.phaseName === 'night' ? 0.36 : 0.14;
-    if (this.inBoat) {
+    if (this.inBoat && !this.boatTransition) {
       this.y = 0.25 + boatBob;
     }
 
     // 2. CASTING
     if (this.state === FISHING_STATES.CASTING) {
       if (this.castCharging) {
+        // Allow live 360° keyboard re-aiming while charging cast!
+        let kx = 0;
+        let kz = 0;
+        if (this.keys['KeyW'] || this.keys['ArrowUp']) kz -= 1;
+        if (this.keys['KeyS'] || this.keys['ArrowDown']) kz += 1;
+        if (this.keys['KeyA'] || this.keys['ArrowLeft']) kx -= 1;
+        if (this.keys['KeyD'] || this.keys['ArrowRight']) kx += 1;
+        if (kx !== 0 || kz !== 0) {
+          const kl = Math.hypot(kx, kz);
+          this.castDirX = kx / kl;
+          this.castDirZ = kz / kl;
+          this.castNearZone = false;
+          if (Math.abs(kx) >= Math.abs(kz)) this.facing = kx < 0 ? 'left' : 'right';
+          else this.facing = kz < 0 ? 'up' : 'down';
+        }
+
         this.castPower += this.castPowerDir * dt * 1.28;
         if (this.castPower >= 1.0) { this.castPower = 1.0; this.castPowerDir = -1; }
         else if (this.castPower <= 0.08) { this.castPower = 0.08; this.castPowerDir = 1; }
+
+        if (this.aimReticleMesh) {
+          const aimPt = this.computeCastTarget(upgrades, trophyBuffs);
+          this.aimReticleMesh.visible = true;
+          this.aimReticleMesh.position.set(aimPt.x, 0.22, aimPt.z);
+          const pulse = 0.92 + Math.sin(elapsedTime * 7.5) * 0.10;
+          this.aimReticleMesh.scale.set(pulse, 1, pulse);
+        }
       } else if (this.bobber.active && !this.bobber.inWater) {
+        if (this.aimReticleMesh) this.aimReticleMesh.visible = false;
         this.castAnimTime += dt;
         this.bobber.flightT += dt * 2.25;
-        const t = Math.min(1, this.bobber.flightT);
-        this.bobber.x = this.bobber.startX + (this.bobber.targetX - this.bobber.startX) * t;
-        this.bobber.z = this.bobber.startZ + (this.bobber.targetZ - this.bobber.startZ) * t;
-        this.bobber.y = (1 - t) * (this.y + 1.0) + t * 0.20 + Math.sin(t * Math.PI) * 2.35;
+        const ft = Math.min(1, this.bobber.flightT);
+        this.bobber.x = this.bobber.startX + (this.bobber.targetX - this.bobber.startX) * ft;
+        this.bobber.z = this.bobber.startZ + (this.bobber.targetZ - this.bobber.startZ) * ft;
+        this.bobber.y = (1 - ft) * (this.y + 1.0) + ft * 0.20 + Math.sin(ft * Math.PI) * 2.35;
 
         this.bobberSprite.position.set(this.bobber.x, this.bobber.y, this.bobber.z);
         this.updateFishingLine(this.bobber.x, this.bobber.y + 0.1, this.bobber.z, false);
 
-        if (t >= 1) {
+        if (ft >= 1) {
           this.bobber.inWater = true;
           this.bobber.hotspotHit = this.lake.findHotspotAt(this.bobber.x, this.bobber.z);
           this.state = FISHING_STATES.NIBBLING;
           this.nibbleStage = 'WAITING';
 
-          const baitObj = BAIT_TYPES.find((b) => b.id === selectedBaitId) || BAIT_TYPES[0];
           const rainBite = envState?.isRaining ? 0.25 : 0;
-          const hsSpeed = this.bobber.hotspotHit ? 2.4 : 1.0;
-          const speedBoost = (1 + ((upgrades.baitPotency || 1) - 1) * 0.09 + baitObj.biteBonus + (trophyBuffs.biteSpeed || 0) + rainBite) * hsSpeed;
+          const hsSpeed = this.bobber.hotspotHit ? 2.0 : 1.0;
+          const speedBoost = (1 + (trophyBuffs?.biteSpeed || 0) + rainBite) * hsSpeed;
 
-          this.waitTimer = (0.85 + Math.random() * 0.75) / speedBoost;
-          this.nextRippleTimer = 0.45;
+          // Base starter wait: 4.5–7.0s (Worm T1), scaling smoothly down to ~1.9–3.0s on T5 Star-Bait!
+          this.waitTimer = Math.max(0.85, (4.5 + Math.random() * 2.5) / speedBoost);
+          this.nextRippleTimer = 0.75;
           this.particles.spawnSplashSequence(this.bobber.x, this.bobber.z, 1.25, 11);
           this.sfx.playSplash(false);
 
           if (this.bobber.hotspotHit && this.onToast) {
             this.onToast(
               this.bobber.hotspotHit.type === 'treasure'
-                ? 'Bullseye! Cast landed inside the Golden Treasure Whirlpool!'
-                : 'Cast landed inside a Boiling Feeding Frenzy!'
+                ? t('toast_bullseye_treasure')
+                : t('toast_bullseye_frenzy')
             );
           }
         }
@@ -855,7 +1803,8 @@ export class PlayerController {
       if (this.reel.barPos < 0) { this.reel.barPos = 0; this.reel.barVel = 0; }
       else if (this.reel.barPos > maxBarPos) { this.reel.barPos = maxBarPos; this.reel.barVel = 0; }
 
-      const diff = this.pendingCatch.difficulty * (this.reel.thrashing ? 1.35 : 1.0);
+      const fishSlowMult = Math.max(0.55, 1 - (trophyBuffs?.fishSlow || 0));
+      const diff = this.pendingCatch.difficulty * (this.reel.thrashing ? 1.35 : 1.0) * fishSlowMult;
       this.reel.fishRetargetTimer -= dt;
       if (this.reel.fishRetargetTimer <= 0) {
         this.reel.fishRetargetTimer = Math.max(0.26, 1.02 - diff * 0.50) + Math.random() * 0.40;
@@ -863,7 +1812,7 @@ export class PlayerController {
         this.reel.fishTarget = 0.06 + Math.random() * span;
       }
 
-      const fishSpring = (this.reel.fishTarget - this.reel.fishPos) * (2.2 + diff * 3.7);
+      const fishSpring = (this.reel.fishTarget - this.reel.fishPos) * (2.2 + diff * 3.7) * fishSlowMult;
       this.reel.fishVel += fishSpring * dt;
       this.reel.fishVel *= Math.pow(0.16, dt);
       this.reel.fishPos = Math.max(0.04, Math.min(0.96, this.reel.fishPos + this.reel.fishVel * dt));
@@ -872,13 +1821,14 @@ export class PlayerController {
         this.reel.fishPos >= this.reel.barPos - 0.03 &&
         this.reel.fishPos <= this.reel.barPos + this.reel.barWidth + 0.03;
 
+      const lineStrength = Math.min(0.85, trophyBuffs?.lineStrength || 0);
       const fillRate = (0.37 / this.pendingCatch.fightTime) * pullBonus;
-      const drainRate = Math.max(0.10, 0.16 - (reelLvl - 1) * 0.01);
+      const drainRate = Math.max(0.06, (0.16 - (reelLvl - 1) * 0.01) * (1 - lineStrength * 0.45));
 
       if (this.reel.thrashing) {
-        // During Red Boss Thrash: holding the line taut strains it; releasing slack absorbs the thrash!
+        // During Red Boss Thrash: holding the line taut strains it; stronger lines reduce strain!
         if (this.holdingAction) {
-          this.reel.progress -= Math.max(0.12, 0.28 - (reelLvl - 1) * 0.018) * dt;
+          this.reel.progress -= Math.max(0.07, (0.28 - (reelLvl - 1) * 0.018) * (1 - lineStrength * 0.55)) * dt;
         } else {
           this.reel.progress += 0.07 * dt;
         }
@@ -918,10 +1868,24 @@ export class PlayerController {
         const cSpr = this.pendingCatch.sprite;
         this.caughtSpriteMat.map = cSpr.texture;
         this.caughtSpriteMat.needsUpdate = true;
-        const baseH = this.pendingCatch.rarityIndex >= 6 ? 1.25 : 0.92;
+        const rIdx = this.pendingCatch.rarityIndex || 0;
+        const isRareCatch = rIdx >= 3 && rIdx !== 5;
+        const baseH = rIdx >= 6 ? 1.25 : 0.92;
         const aspect = cSpr.width / Math.max(1, cSpr.height);
         this.caughtSprite.scale.set(Math.min(2.4, baseH * aspect), baseH, 1);
         this.caughtSprite.visible = true;
+
+        this.triumphRarityIdx = rIdx;
+        this.triumphColor = this.pendingCatch.rarityColor || '#74f7ff';
+        this.triumphSparkleAcc = 0;
+        if (isRareCatch && this.catalog?.custom?.fishAura?.texture) {
+          this.caughtAuraMat.map = this.catalog.custom.fishAura.texture;
+          this.caughtAuraMat.color.set(this.triumphColor);
+          this.caughtAuraMat.needsUpdate = true;
+          this.caughtAuraSprite.visible = true;
+        } else {
+          this.caughtAuraSprite.visible = false;
+        }
 
         this.particles.spawnSplashSequence(this.bobber.x, this.bobber.z, 1.6, 12);
         this.sfx.playSplash(true);
@@ -929,8 +1893,8 @@ export class PlayerController {
         if (this.onToast) {
           this.onToast(
             this.reel.thrashing
-              ? 'Line snapped during Boss Thrash — release SPACE when red warning flashes!'
-              : `${this.pendingCatch.rarityName} catch broke free — upgrade Rod & Reel!`
+              ? t('toast_line_snapped')
+              : t('toast_fish_escaped', { r: tRarity(this.pendingCatch.rarityId, this.pendingCatch.rarityName) })
           );
         }
         this.sfx.playEscape();
@@ -951,33 +1915,77 @@ export class PlayerController {
       const fz = this.bobber.z + (endZ - this.bobber.z) * t;
       const fy = (1 - t) * 0.25 + t * endY + Math.sin(t * Math.PI) * 1.85;
       this.caughtSprite.position.set(fx, fy, fz);
+      const pendingRIdx = this.pendingCatch.rarityIndex || 0;
+      if (pendingRIdx >= 3 && pendingRIdx !== 5) {
+        if (this.caughtAuraSprite.visible) {
+          const s = pendingRIdx >= 6 ? 2.4 : 1.85;
+          this.caughtAuraSprite.scale.set(s, s * 0.85, 1);
+          this.caughtAuraSprite.position.set(fx, fy, fz - 0.01);
+        }
+        this.triumphSparkleAcc -= dt;
+        if (this.triumphSparkleAcc <= 0 && this.particles) {
+          this.triumphSparkleAcc = pendingRIdx >= 6 ? 0.045 : 0.085;
+          this.particles.spawnWaterGlint(
+            fx + (Math.random() - 0.5) * 0.65,
+            fy + (Math.random() - 0.5) * 0.5,
+            fz + 0.05,
+            this.triumphColor,
+            pendingRIdx >= 6 ? 0.44 : 0.32
+          );
+        }
+      }
 
       if (t >= 1) {
         const landed = this.pendingCatch;
+        const landedRIdx = landed.rarityIndex || 0;
+        const isRareLanded = landedRIdx >= 3 && landedRIdx !== 5;
         this.pendingCatch = null;
         this.bobber.active = false;
         this.bobber.inWater = false;
         this.state = FISHING_STATES.IDLE;
-        this.triumphTimer = 1.55;
+        this.triumphTimer = isRareLanded ? 2.2 : 1.55;
 
         this.starburstSprite.position.set(this.x, this.y + 2.12, this.z + 0.02);
-        this.starburstSprite.visible = true;
+        this.starburstSprite.visible = landedRIdx !== 5;
         this.caughtSprite.position.set(this.x, this.y + 2.15, this.z + 0.05);
-
-        if (landed.rarityIndex >= 3) {
-          this.particles.spawnLootSparkles(this.x, this.y + 1.8, this.z, 7, landed.rarityIndex >= 6);
+        if (this.caughtAuraSprite.visible) {
+          this.caughtAuraSprite.position.set(this.x, this.y + 2.15, this.z + 0.04);
         }
-        this.sfx.playCatch(landed.rarityIndex >= 6 ? 5 : 2);
+
+        if (isRareLanded) {
+          this.particles.spawnLootSparkles(this.x, this.y + 1.9, this.z, landedRIdx >= 6 ? 12 : 8, landedRIdx >= 6);
+        }
+        this.sfx.playCatch(landedRIdx >= 6 ? 5 : 2);
         if (this.onCatchComplete) this.onCatchComplete(landed);
       }
     }
 
-    // 6. CRISP STARDEW-STYLE PIXEL ANIMATION (100% rigid pixel proportions — zero rubbery squash/stretch!)
+    // 6. CRISP STARDEW-STYLE PIXEL ANIMATION + SEATED-IN-BOAT / STAND-TO-CAST TRANSITION!
     this.group.position.set(this.x, this.y, this.z);
     this.sprite.renderOrder = 100 + Math.round((this.z + 20) * 10) + 4;
 
     const smooth = this.catalog?.smoothPlayer;
-    let yOffset = 0.0;
+    const isFishingPose =
+      this.state === FISHING_STATES.CASTING ||
+      this.state === FISHING_STATES.NIBBLING ||
+      this.state === FISHING_STATES.FIGHTING ||
+      this.state === FISHING_STATES.REELING;
+
+    // Smoothly stand up when casting/fishing/triumph in boat, and sit back down inside the hull when sailing/idle!
+    const wantStandInBoat = isFishingPose || this.triumphTimer > 0;
+    if (this.inBoat && !this.boatTransition) {
+      const targetStand = wantStandInBoat ? 1.0 : 0.0;
+      this.boatStandLerp += (targetStand - this.boatStandLerp) * Math.min(1, dt * 11.0);
+    } else {
+      this.boatStandLerp = 1.0;
+    }
+
+    // Seated on center bench (-0.12, using true bent-knee seated sprite!) -> stands up (-0.04) when casting/fishing!
+    let yOffset = (this.inBoat && !this.boatTransition)
+      ? (-0.12 * (1 - this.boatStandLerp) + -0.04 * this.boatStandLerp)
+      : 0.0;
+
+    let activeFishingFrameIdx = 0;
 
     if (smooth?.isSmoothLPC) {
       let chosenSpr = null;
@@ -986,38 +1994,53 @@ export class PlayerController {
       if (this.triumphTimer > 0 && this.state === FISHING_STATES.IDLE && smooth.triumph.length > 0) {
         const idx = Math.floor(elapsedTime * 2.5) % smooth.triumph.length;
         chosenSpr = smooth.triumph[idx];
-        yOffset = Math.abs(Math.sin(elapsedTime * 3.6)) * 0.06;
+        yOffset += Math.abs(Math.sin(elapsedTime * 3.6)) * 0.06;
         this.caughtSprite.position.set(this.x, this.y + 2.28 + yOffset, this.z + 0.05);
         this.starburstSprite.position.set(this.x, this.y + 2.25 + yOffset, this.z + 0.02);
-      } else if ((this.state === FISHING_STATES.FIGHTING || this.state === FISHING_STATES.REELING) && smooth.fishing) {
-        const fSeq = smooth.fishing[dir] || smooth.fishing.right;
-        const pullFps = this.reel.thrashing ? 8.0 : 5.0;
-        const fightIdx = 7 + (Math.floor(this.fightAnimTime * pullFps) % 4);
-        chosenSpr = fSeq[Math.min(fSeq.length - 1, fightIdx)];
-      } else if (this.state === FISHING_STATES.CASTING && smooth.fishing) {
-        const fSeq = smooth.fishing[dir] || smooth.fishing.right;
+      } else if (this.state === FISHING_STATES.CASTING && smooth.cast) {
+        // Two-handed LPC thrust stance with front hands extended gripping the rod!
+        const cSeq = smooth.cast[dir] || smooth.cast.right;
         if (this.castCharging) {
-          const chargeIdx = Math.min(2, Math.floor(this.castPower * 2.95));
-          chosenSpr = fSeq[chargeIdx];
+          activeFishingFrameIdx = this.castPower > 0.5 ? 4 : 3;
         } else {
-          const relIdx = Math.min(5, 2 + Math.floor(this.castAnimTime * 7.5));
-          chosenSpr = fSeq[relIdx];
+          activeFishingFrameIdx = Math.min(6, 5 + Math.floor(this.castAnimTime * 8.0));
         }
-      } else if (this.state === FISHING_STATES.NIBBLING && smooth.fishing) {
-        const fSeq = smooth.fishing[dir] || smooth.fishing.right;
-        if (this.nibbleStage === 'BITE_ACTIVE') {
-          chosenSpr = fSeq[7] || fSeq[6];
+        chosenSpr = cSeq[Math.min(cSeq.length - 1, activeFishingFrameIdx)];
+      } else if (this.state === FISHING_STATES.NIBBLING && smooth.reel) {
+        // Real LPC Thrust Two-Handed Braced Fishing Hold (gentle breathing 3<->4, sharp brace 2 on bite!)
+        const rSeq = smooth.reel[dir] || smooth.reel.right;
+        activeFishingFrameIdx = this.nibbleStage === 'BITE_ACTIVE' ? 2 : (Math.sin(elapsedTime * 2.1) > 0.25 ? 4 : 3);
+        chosenSpr = rSeq[Math.min(rSeq.length - 1, activeFishingFrameIdx)];
+      } else if ((this.state === FISHING_STATES.FIGHTING || this.state === FISHING_STATES.REELING) && smooth.reel) {
+        // Energetic Two-Handed Pulling & Bracing Cycle (thrust frames 2..6!)
+        const rSeq = smooth.reel[dir] || smooth.reel.right;
+        const fightCycle = [2, 3, 4, 5, 6, 5, 4, 3];
+        const pullFps = this.reel.thrashing ? 11.0 : (this.holdingAction ? 8.5 : 5.5);
+        activeFishingFrameIdx = fightCycle[Math.floor(this.fightAnimTime * pullFps) % fightCycle.length];
+        chosenSpr = rSeq[Math.min(rSeq.length - 1, activeFishingFrameIdx)];
+      } else if (isFishingPose) {
+        const idleSeq = smooth.idle[dir] || smooth.idle.right;
+        chosenSpr = idleSeq[0];
+      } else if (this.inBoat && !this.boatTransition && !wantStandInBoat && smooth.seated) {
+        // Unified 4-frame full-body seated rowing animation (head, shoulders, coat, and both real arms!)
+        const sSeq = smooth.seated[dir] || smooth.seated.right;
+        if (isRowingNow) {
+          const normPhase = (((this.oarPhase / (Math.PI * 2)) % 1) + 1) % 1;
+          const rowFrame = Math.floor(normPhase * sSeq.length) % sSeq.length;
+          chosenSpr = sSeq[rowFrame];
+          const lean = Math.sin(this.oarPhase) * 0.05;
+          this.group.position.x = this.x + Math.cos(this.boatAngle) * lean;
+          this.group.position.z = this.z - Math.sin(this.boatAngle) * lean;
         } else {
-          const waitFrames = [4, 5, 6, 5];
-          const wIdx = waitFrames[Math.floor(elapsedTime * 1.2) % waitFrames.length];
-          chosenSpr = fSeq[wIdx] || fSeq[4];
+          // Resting seated frame (frame 3 = neutral seated posture with hands poised)
+          chosenSpr = sSeq[Math.min(sSeq.length - 1, 3)];
         }
       } else if (this.state === FISHING_STATES.WALKING && !this.inBoat) {
         const strip = (this.isSprinting ? smooth.run : smooth.walk)[dir] || smooth.walk.right;
         const frameIdx = Math.floor(this.walkPhase * 4.0) % strip.length;
         chosenSpr = strip[frameIdx];
       } else {
-        // Crisp standing Idle (clean pixel frame shift only, zero rubbery stretching!)
+        // Crisp standing Idle (or seated boat idle!)
         const idleSeq = smooth.idle[dir] || smooth.idle.right;
         const idleIdx = idleSeq.length > 1 ? (Math.sin(elapsedTime * 0.75) > 0.72 ? 1 : 0) : 0;
         chosenSpr = idleSeq[idleIdx];
@@ -1033,19 +2056,6 @@ export class PlayerController {
         chosenSpr = pAnims.triumphPoses[idx];
         this.caughtSprite.position.set(this.x, this.y + 2.15, this.z + 0.05);
         this.starburstSprite.position.set(this.x, this.y + 2.12, this.z + 0.02);
-      } else if (this.state === FISHING_STATES.FIGHTING || this.state === FISHING_STATES.REELING) {
-        const seq = pAnims.reelingRod;
-        if (seq.length > 0) chosenSpr = seq[Math.floor(this.fightAnimTime * 12) % seq.length];
-      } else if (this.state === FISHING_STATES.CASTING) {
-        const seq = pAnims.castingRod;
-        if (seq.length > 0) {
-          chosenSpr = this.castCharging
-            ? seq[0]
-            : seq[Math.min(seq.length - 1, Math.floor(this.castAnimTime * 12))];
-        }
-      } else if (this.state === FISHING_STATES.NIBBLING) {
-        const seq = pAnims.castingRod;
-        if (seq.length > 0) chosenSpr = seq[seq.length - 1];
       } else {
         const dirSeq =
           this.facing === 'up' ? pAnims.walkUp :
@@ -1060,6 +2070,35 @@ export class PlayerController {
         }
       }
       if (chosenSpr) this.applyPlayerFrame(chosenSpr, { scaleXMult: 1.0, scaleYMult: 1.0, yOffset });
+    }
+
+    // Update Dynamic Equipped Fishing Rod + Gripping Hand Overlay!
+    if (this.heldRodSprite) {
+      if (isFishingPose) {
+        const dir = this.facing || 'right';
+        let mode = 'wait';
+        let phase = elapsedTime * 2.2;
+        let bend = 0.2;
+        if (this.state === FISHING_STATES.CASTING) {
+          mode = this.castCharging ? 'charge' : 'release';
+          phase = this.castCharging ? this.castPower : Math.min(1, this.castAnimTime * 3.5);
+        } else if (this.state === FISHING_STATES.NIBBLING) {
+          mode = this.nibbleStage === 'BITE_ACTIVE' ? 'bite' : 'wait';
+        } else if (this.state === FISHING_STATES.FIGHTING || this.state === FISHING_STATES.REELING) {
+          mode = 'fight';
+          phase = this.fightAnimTime * 7.5;
+          bend = this.holdingAction ? 0.95 : 0.45;
+        }
+        this.drawDynamicHeldRod(this.currentEquippedRodId, dir, mode, phase, bend, Boolean(this.reel.thrashing), yOffset, activeFishingFrameIdx);
+        this.heldRodSprite.visible = true;
+        this.heldRodSprite.position.set(0, yOffset, 0);
+        // Rod stays cleanly in front of fisherman's hands (except when facing UP)
+        this.heldRodSprite.renderOrder = this.sprite.renderOrder + (dir === 'up' ? -1 : 1);
+        // Sync fishing line geometry AFTER _rodTipWorld is computed so line attaches PIXEL-PERFECTLY!
+        this.syncFishingLineGeometry();
+      } else {
+        this.heldRodSprite.visible = false;
+      }
     }
   }
 }
