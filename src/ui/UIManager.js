@@ -3,18 +3,30 @@ import {
   BIOMES,
   RARITY_TIERS,
   BAIT_TYPES,
-  DRONE_MODES,
-  WORKBENCH_RECIPES,
   UPGRADE_TRACKS,
   UNIQUE_RODS,
   CRAFTABLE_REELS,
   CRAFTABLE_LINES,
   CRAFTABLE_BAITS,
+  DONATE_PACK_ITEMS,
   evaluateCraftRecipe,
   getWorkbenchStatus,
   getUpgradeCost,
 } from '../data/gameData.js';
-import { WINCH_SLOT_DEFS, getAutoRodCycleSec, getBiomeWinchCosts } from '../entities/AutoFisherSystem.js';
+import {
+  WINCH_SLOT_DEFS,
+  AUTO_ROD_UPGRADES,
+  MAX_AUTO_ROD_STARS,
+  normalizeWinchSlotState,
+  getBiomeWinchCosts,
+  getAutoRodUpgradeCost,
+  getAutoRodTotalStars,
+  getAutoRodCycleSec,
+  getAutoRodOfflineSlowdown,
+  getAutoRodOfflineCycleSec,
+  getAutoRodOfflineMaxHours,
+  getAutoRodDoubleCatchChance,
+} from '../entities/AutoFisherSystem.js';
 import { FISHING_STATES } from '../entities/PlayerController.js';
 import { CatchCinemaFX } from './CatchCinemaFX.js';
 import {
@@ -33,6 +45,7 @@ import {
   tRod,
   tGear,
   tRodBonuses,
+  tDonatShowcase,
   toggleLang,
   applyDomTranslations,
 } from '../i18n.js';
@@ -43,22 +56,32 @@ export class UIManager {
     this.cb = callbacks;
 
     this.catchBannerTimer = 0;
-    this.levelUpTimer = 0;
     this.crankAngle = 0;
     this.activeWinchSlotId = 0;
     this.projVec = new THREE.Vector3();
     this.cinemaFX = new CatchCinemaFX();
     this.selectedMarketUid = null;
     this.lockedFishUids = new Set();
+    this.manuallyUnlockedFishUids = new Set();
+    this.workbenchAutoLockedUids = new Set();
     this._lastShopState = null;
     this.codexTierFilter = 'all';
     this.codexStatusFilter = 'all';
     this.codexOrderDesc = false;
     this.codexSelectedId = null;
     this.rodSourceFilter = 'all';
+    this.rodOwnedFilter = 'all';
+    document.querySelectorAll('#rods-owned-row [data-rod-owned]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.rodOwnedFilter = btn.getAttribute('data-rod-owned') || 'all';
+        document.querySelectorAll('#rods-owned-row [data-rod-owned]').forEach((b) => {
+          b.classList.toggle('active', b === btn);
+        });
+        if (this._lastShopState) this.renderRodsTab(this._lastShopState);
+      });
+    });
     this.gearCatFilter = 'reel';
     this.wbCatFilter = 'rod';
-    this.chestFilter = 'all';
     this.hudStatsMode = (() => {
       try {
         const s = localStorage.getItem('riftwater_stats_mode_v1');
@@ -79,8 +102,6 @@ export class UIManager {
   }
 
   cacheDOM() {
-    this.elHearts = document.getElementById('hearts-row');
-    this.elStaminaFill = document.getElementById('hud-stamina-fill');
     this.elDay = document.getElementById('hud-day-text');
     this.elGold = document.getElementById('hud-gold-amount');
     this.elCoinIcon = document.getElementById('hud-coin-icon');
@@ -89,7 +110,6 @@ export class UIManager {
     this.elBiomeName = document.getElementById('hud-biome-name');
     this.elBiomeDot = document.getElementById('hud-biome-dot');
     this.elKeysCount = document.getElementById('hud-keys-count');
-    this.elScrapCount = document.getElementById('hud-scrap-count');
 
     this.elHotbar = document.getElementById('stardew-hotbar');
     this.activeHotbarSlot = 0;
@@ -113,10 +133,6 @@ export class UIManager {
     this.elBite = document.getElementById('bite-indicator');
     this.elBiteAlert = document.getElementById('bite-alert-img');
     this.elBiteBadge = document.getElementById('bite-badge-img') || document.querySelector('.bite-action-badge');
-
-    this.elLevelUp = document.getElementById('levelup-banner');
-    this.elLevelUpImg = document.getElementById('levelup-ribbon-img');
-    this.elLevelUpText = document.getElementById('levelup-caption');
 
     this.elCatchBanner = document.getElementById('catch-banner');
     this.elCatchCard = document.getElementById('catch-banner-card');
@@ -144,6 +160,7 @@ export class UIManager {
 
     this.modalShop = document.getElementById('modal-shop');
     this.modalWinch = document.getElementById('modal-winch');
+    this.modalAutoCatch = document.getElementById('modal-autocatch');
     this.modalQuests = document.getElementById('modal-quests');
     this.modalFisherman = document.getElementById('modal-fisherman');
     this.modalCabinAquarium = document.getElementById('modal-cabin-aquarium');
@@ -151,12 +168,23 @@ export class UIManager {
     this.modalCatchOdds = document.getElementById('modal-catch-odds');
     this.modalPortal = document.getElementById('modal-portal');
     this.modalLeaderboard = document.getElementById('modal-leaderboard');
+    this.activeLeaderboardTab = 'gold';
     this.modalGuide = document.getElementById('modal-guide');
+    this.modalDonatePack = document.getElementById('modal-donate-pack');
+    this.btnHudDonate = document.getElementById('btn-hud-donate');
+    this.elHudDonateLabel = document.getElementById('hud-donate-label');
+    this.modalAdOverlay = document.getElementById('modal-ad-overlay');
+    this.btnAdBoost = document.getElementById('btn-ad-boost');
     this.mainMenuOverlay = document.getElementById('main-menu-overlay');
-    this.tutorialBanner = document.getElementById('tutorial-banner');
     this.elToastStack = document.getElementById('toast-stack');
+    this.elQuestTrackerBox = document.getElementById('hud-quest-tracker');
+    this.elQuestTrackerTitle = this.elQuestTrackerBox?.querySelector('.hqt-title') || null;
     this.elQuestTrackerList = document.getElementById('hqt-list');
     this.elQuestTrackerCount = document.getElementById('hqt-count');
+    this.elTouchControls = document.getElementById('mobile-touch-controls');
+    this.elTouchActionBtn = document.getElementById('touch-action-btn');
+    this.elTouchActionLabel = document.getElementById('touch-action-label');
+    this.elTouchInteractBtn = document.getElementById('touch-interact-btn');
     this._fishermanEnvState = null;
   }
 
@@ -188,7 +216,20 @@ export class UIManager {
       });
     });
 
-    [this.modalShop, this.modalWinch, this.modalQuests, this.modalPortal, this.modalLeaderboard, this.modalGuide].forEach((m) => {
+    [
+      this.modalShop,
+      this.modalWinch,
+      this.modalAutoCatch,
+      this.modalFisherman,
+      this.modalCabinAquarium,
+      this.modalCabinTv,
+      this.modalCatchOdds,
+      this.modalQuests,
+      this.modalPortal,
+      this.modalLeaderboard,
+      this.modalGuide,
+      this.modalDonatePack,
+    ].forEach((m) => {
       if (!m) return;
       m.addEventListener('mousedown', (e) => {
         if (e.target === m) m.classList.add('hidden');
@@ -206,7 +247,102 @@ export class UIManager {
       }
     });
 
+    document.querySelectorAll('[data-lb-tab]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.activeLeaderboardTab = btn.getAttribute('data-lb-tab') || 'gold';
+        document.querySelectorAll('[data-lb-tab]').forEach((b) => {
+          b.classList.toggle('active', b === btn);
+        });
+        if (this._lastLbState) this.renderLeaderboardModal(this._lastLbState);
+      });
+    });
+
+    document.getElementById('btn-autocatch-take-all')?.addEventListener('click', () => {
+      if (this.cb.onCollectCrateToInventory) this.cb.onCollectCrateToInventory();
+    });
+
+    document.getElementById('btn-autocatch-sell-all')?.addEventListener('click', () => {
+      if (this.cb.onSellAllCrate) this.cb.onSellAllCrate();
+    });
+
+    document.getElementById('btn-autocatch-sell-2x')?.addEventListener('click', () => {
+      if (this.cb.onSellAllCrate2xAd) this.cb.onSellAllCrate2xAd();
+    });
+
+    this.btnAdBoost?.addEventListener('click', () => {
+      if (this.cb.onActivateAdBoost) this.cb.onActivateAdBoost();
+    });
+
+    this.btnHudDonate?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.openDonateModal(this._lastHudState);
+    });
+
+    document.getElementById('btn-donate-action')?.addEventListener('click', () => {
+      if (this._lastHudState?.donatePackUnlocked) {
+        if (this.cb.onEquipDonatePack) this.cb.onEquipDonatePack();
+      } else if (this.cb.onBuyDonatePack) {
+        this.cb.onBuyDonatePack();
+      }
+    });
+
+    document.getElementById('btn-donate-bobber-toggle')?.addEventListener('click', () => {
+      if (this.cb.onToggleDonateBobber) this.cb.onToggleDonateBobber();
+    });
+
+    document.getElementById('btn-hud-menu')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.openMainMenu(this._lastHudState);
+    });
+
+    this.btnMusicToggle = document.getElementById('btn-music-toggle');
+    this.btnMmMusic = document.getElementById('btn-mm-music');
+    this.syncMusicButton = () => {
+      const on = this.cb.isMusicEnabled ? Boolean(this.cb.isMusicEnabled()) : true;
+      const label = on ? t('hud_music_on') : t('hud_music_off');
+      if (this.btnMusicToggle) {
+        this.btnMusicToggle.textContent = label;
+        this.btnMusicToggle.classList.toggle('is-muted', !on);
+      }
+      if (this.btnMmMusic) {
+        this.btnMmMusic.textContent = label;
+        this.btnMmMusic.classList.toggle('is-muted', !on);
+      }
+    };
+    const toggleMusic = (e) => {
+      e.stopPropagation();
+      if (this.cb.onToggleMusic) this.cb.onToggleMusic();
+      this.syncMusicButton();
+    };
+    this.btnMusicToggle?.addEventListener('click', toggleMusic);
+    this.btnMmMusic?.addEventListener('click', toggleMusic);
+    this.syncMusicButton();
+
+    const toggleQuestCollapse = (e) => {
+      e.stopPropagation();
+      this.elQuestTrackerBox?.classList.toggle('is-collapsed');
+      const collapsed = this.elQuestTrackerBox?.classList.contains('is-collapsed');
+      const btn = document.getElementById('btn-hqt-toggle');
+      if (btn) btn.textContent = collapsed ? '▸' : '▾';
+    };
+    document.getElementById('hqt-head-toggle')?.addEventListener('click', toggleQuestCollapse);
+
+    document.getElementById('btn-autocatch-back-winch')?.addEventListener('click', () => {
+      this.openWinchModal(this.activeWinchSlotId ?? 'pier_north');
+    });
+
+    // Make floating [E] interact prompt directly tappable on touch/mobile screens
+    this.elPrompt?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyE', key: 'e', bubbles: true }));
+    });
+
     this.marketSortMode = 'rarity-desc';
+    const marketSortSelect = document.getElementById('market-sort-select');
+    marketSortSelect?.addEventListener('change', () => {
+      this.marketSortMode = marketSortSelect.value || 'rarity-desc';
+      this.cb.onRefreshModals();
+    });
     document.querySelectorAll('.sort-chip').forEach((btn) => {
       btn.addEventListener('click', () => {
         this.marketSortMode = btn.getAttribute('data-sort') || 'rarity-desc';
@@ -218,15 +354,33 @@ export class UIManager {
     });
 
     document.getElementById('btn-sell-all')?.addEventListener('click', () => this.cb.onSellAll());
+    document.getElementById('btn-sell-all-ad')?.addEventListener('click', () => {
+      if (this.cb.onSellAll2xAd) this.cb.onSellAll2xAd();
+    });
     document.getElementById('btn-salvage-junk')?.addEventListener('click', () => this.cb.onSalvageJunk());
 
     document.getElementById('btn-scale-lock')?.addEventListener('click', () => {
       if (!this.selectedMarketUid) return;
       if (this.lockedFishUids.has(this.selectedMarketUid)) {
         this.lockedFishUids.delete(this.selectedMarketUid);
+        this.workbenchAutoLockedUids.delete(this.selectedMarketUid);
+        this.manuallyUnlockedFishUids.add(this.selectedMarketUid);
       } else {
+        this.manuallyUnlockedFishUids.delete(this.selectedMarketUid);
         this.lockedFishUids.add(this.selectedMarketUid);
       }
+      if (this._lastShopState) this.renderShopAndModals(this._lastShopState);
+    });
+
+    const codexTierSelect = document.getElementById('codex-tier-select');
+    codexTierSelect?.addEventListener('change', () => {
+      const val = codexTierSelect.value;
+      this.codexTierFilter = val === 'all' ? 'all' : Number(val);
+      if (this._lastShopState) this.renderShopAndModals(this._lastShopState);
+    });
+    const codexStatusSelect = document.getElementById('codex-status-select');
+    codexStatusSelect?.addEventListener('change', () => {
+      this.codexStatusFilter = codexStatusSelect.value || 'all';
       if (this._lastShopState) this.renderShopAndModals(this._lastShopState);
     });
 
@@ -276,16 +430,6 @@ export class UIManager {
       });
     });
 
-    document.querySelectorAll('[data-chest-filter]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        this.chestFilter = btn.getAttribute('data-chest-filter') || 'all';
-        document.querySelectorAll('[data-chest-filter]').forEach((b) => {
-          b.classList.toggle('active', b === btn);
-        });
-        if (this._lastShopState) this.renderChestTab(this._lastShopState);
-      });
-    });
-
     document.getElementById('btn-codex-order')?.addEventListener('click', (e) => {
       this.codexOrderDesc = !this.codexOrderDesc;
       e.currentTarget.textContent = this.codexOrderDesc ? t('codex_order_desc') : t('codex_order_asc');
@@ -322,29 +466,70 @@ export class UIManager {
       this.modalGuide?.classList.remove('hidden');
     });
 
-    document.getElementById('btn-mm-sound')?.addEventListener('click', (e) => {
-      const on = this.cb.onToggleSound ? this.cb.onToggleSound() : true;
-      e.currentTarget.textContent = on ? t('mm_sound_on') : t('mm_sound_off');
-      if (this.btnSound) this.btnSound.textContent = `SFX: ${on ? 'ON' : 'OFF'}`;
+    document.getElementById('btn-mm-donate')?.addEventListener('click', () => {
+      this.closeMainMenu();
+      this.openDonateModal(this._lastHudState);
     });
 
-    document.getElementById('btn-mm-lang')?.addEventListener('click', () => {
+    document.getElementById('btn-mm-boost')?.addEventListener('click', () => {
+      this.closeMainMenu();
+      if (this.cb.onActivateAdBoost) this.cb.onActivateAdBoost();
+    });
+
+    document.getElementById('btn-mm-leaderboard')?.addEventListener('click', () => {
+      this.closeMainMenu();
+      this.openLeaderboardModal(this._lastHudState || this._lastShopState);
+    });
+
+    document.getElementById('btn-mm-qa')?.addEventListener('click', () => {
+      this.closeMainMenu();
+      this.qaDrawer?.classList.remove('hidden');
+    });
+
+    this._soundEnabled = true;
+    const syncSoundButtons = () => {
+      const on = this._soundEnabled !== false;
+      const mmBtn = document.getElementById('btn-mm-sound');
+      if (mmBtn) mmBtn.textContent = on ? t('mm_sound_on') : t('mm_sound_off');
+      if (this.btnSound) this.btnSound.textContent = `SFX: ${on ? 'ON' : 'OFF'}`;
+    };
+    this._syncSoundButtons = syncSoundButtons;
+
+    document.getElementById('btn-mm-sound')?.addEventListener('click', () => {
+      this._soundEnabled = this.cb.onToggleSound ? Boolean(this.cb.onToggleSound()) : !this._soundEnabled;
+      syncSoundButtons();
+    });
+
+    const handleLangSwitch = () => {
       toggleLang();
+      syncSoundButtons();
+      if (this.syncMusicButton) this.syncMusicButton();
       if (this._lastHudState) {
         this.refreshHUD(this._lastHudState);
         this.updateMainMenuLabels(this._lastHudState);
         this.renderTutorial(this._lastHudState.tutorialStep ?? 0);
       }
-      if (this._lastShopState) this.renderShopAndModals(this._lastShopState);
-      if (this.cb.onRefreshModals) this.cb.onRefreshModals();
-    });
+      if (this._oddsContext) this.renderCatchOddsModal(this._oddsContext);
+      if ((this._lastShopState || this._lastHudState) && this._fishermanEnvState) {
+        this.renderFishermanModal(this._lastShopState || this._lastHudState, this._fishermanEnvState, false);
+      }
+      if (this._lastLbState && this.modalLeaderboard && !this.modalLeaderboard.classList.contains('hidden')) {
+        this.renderLeaderboardModal(this._lastLbState);
+      }
+      if (this._lastHudState && this.modalCabinAquarium && !this.modalCabinAquarium.classList.contains('hidden')) {
+        this.renderCabinAquariumModal(this._lastHudState);
+      }
+      if (this.modalCabinTv && !this.modalCabinTv.classList.contains('hidden')) {
+        this.renderCabinTvChannel(1);
+      }
+      if (this.cb.onRefreshModals) {
+        this.cb.onRefreshModals();
+      } else if (this._lastShopState) {
+        this.renderShopAndModals(this._lastShopState);
+      }
+    };
 
-    document.getElementById('btn-tut-skip')?.addEventListener('click', () => {
-      if (this.cb.onTutorialAdvance) this.cb.onTutorialAdvance(4);
-    });
-    document.getElementById('btn-tut-done')?.addEventListener('click', () => {
-      if (this.cb.onTutorialAdvance) this.cb.onTutorialAdvance(4);
-    });
+    document.getElementById('btn-mm-lang')?.addEventListener('click', handleLangSwitch);
 
     const saveStatsMode = (mode) => {
       this.hudStatsMode = mode;
@@ -366,18 +551,7 @@ export class UIManager {
 
     document.getElementById('btn-lang-toggle')?.addEventListener('click', (e) => {
       e.stopPropagation();
-      toggleLang();
-      if (this._lastHudState) {
-        this.refreshHUD(this._lastHudState);
-        this.updateMainMenuLabels(this._lastHudState);
-        this.renderTutorial(this._lastHudState.tutorialStep ?? 0);
-      }
-      if (this._lastShopState) this.renderShopAndModals(this._lastShopState);
-      if (this._oddsContext) this.renderCatchOddsModal(this._oddsContext);
-      if ((this._lastShopState || this._lastHudState) && this._fishermanEnvState) {
-        this.renderFishermanModal(this._lastShopState || this._lastHudState, this._fishermanEnvState, false);
-      }
-      if (this.cb.onRefreshModals) this.cb.onRefreshModals();
+      handleLangSwitch();
     });
 
     document.getElementById('btn-close-spotlight')?.addEventListener('click', () => {
@@ -391,8 +565,8 @@ export class UIManager {
     });
 
     this.btnSound?.addEventListener('click', () => {
-      const on = this.cb.onToggleSound();
-      this.btnSound.textContent = `SFX: ${on ? 'ON' : 'OFF'}`;
+      this._soundEnabled = this.cb.onToggleSound ? Boolean(this.cb.onToggleSound()) : !this._soundEnabled;
+      syncSoundButtons();
     });
 
     document.getElementById('btn-help-toggle')?.addEventListener('click', () => {
@@ -406,13 +580,13 @@ export class UIManager {
 
     // QA Animation Tester Drawer
     const qaToggleBtn = document.getElementById('btn-qa-tester');
-    const qaDrawer = document.getElementById('qa-tester-drawer');
+    this.qaDrawer = document.getElementById('qa-tester-drawer');
     qaToggleBtn?.addEventListener('click', (e) => {
       e.stopPropagation();
-      qaDrawer?.classList.toggle('hidden');
+      this.qaDrawer?.classList.toggle('hidden');
     });
     document.getElementById('btn-close-qa')?.addEventListener('click', () => {
-      qaDrawer?.classList.add('hidden');
+      this.qaDrawer?.classList.add('hidden');
     });
     document.querySelectorAll('[data-qa-tier]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -424,12 +598,11 @@ export class UIManager {
       if (this.cb.onQaPlayAllTiers) this.cb.onQaPlayAllTiers();
     });
     document.getElementById('btn-qa-minigame')?.addEventListener('click', () => {
+      if (this.qaDrawer && window.innerWidth <= 900) this.qaDrawer.classList.add('hidden');
       if (this.cb.onQaTriggerMinigame) this.cb.onQaTriggerMinigame();
     });
-    document.getElementById('btn-qa-levelup')?.addEventListener('click', () => {
-      this.showLevelUpRibbon('Cosmic Rod Lv12!', true);
-    });
     document.getElementById('btn-qa-fill-chest')?.addEventListener('click', () => {
+      this.qaDrawer?.classList.add('hidden');
       if (this.cb.onQaFillChest) this.cb.onQaFillChest();
     });
     document.getElementById('btn-qa-weather')?.addEventListener('click', () => {
@@ -470,8 +643,10 @@ export class UIManager {
     });
     document.getElementById('btn-tv-radio')?.addEventListener('click', () => {
       if (this.cb.onToggleSound) {
-        const muted = this.cb.onToggleSound();
-        this.showToast(muted ? 'Marine Radio: Audio Muted' : 'Marine Radio: Audio On');
+        const enabled = Boolean(this.cb.onToggleSound());
+        this._soundEnabled = enabled;
+        syncSoundButtons();
+        this.showToast(enabled ? t('toast_radio_on') : t('toast_radio_muted'));
       }
     });
     this._oddsZone = 0;
@@ -553,7 +728,6 @@ export class UIManager {
     this.closeAllModals();
     if (state) this.updateMainMenuLabels(state);
     this.mainMenuOverlay?.classList.remove('hidden');
-    this.tutorialBanner?.classList.add('hidden');
   }
 
   closeMainMenu() {
@@ -569,32 +743,22 @@ export class UIManager {
         (state.gold || 0) !== 50;
       playBtn.textContent = hasProgress ? t('mm_continue') : t('mm_start');
     }
+    this.syncMusicButton?.();
+    this.updateDonateHudButton(state || this._lastHudState);
+    this.updateAdBoostHUD();
   }
 
-  renderTutorial(step = 0) {
-    if (!this.tutorialBanner) return;
-    const menuOpen = this.mainMenuOverlay && !this.mainMenuOverlay.classList.contains('hidden');
-    if (menuOpen || step >= 4 || step < 0) {
-      this.tutorialBanner.classList.add('hidden');
-      return;
-    }
-    const cur = step + 1;
-    const badgeEl = document.getElementById('tut-badge');
-    const titleEl = document.getElementById('tut-title');
-    const bodyEl = document.getElementById('tut-body');
-    const actionsEl = document.getElementById('tut-actions');
-    if (badgeEl) badgeEl.textContent = t('tut_badge', { cur });
-    if (titleEl) titleEl.textContent = t(`tut_step_${cur}_title`);
-    if (bodyEl) bodyEl.textContent = t(`tut_step_${cur}_body`);
-    if (actionsEl) actionsEl.classList.toggle('hidden', cur < 4);
-    this.tutorialBanner.classList.remove('hidden');
+  renderTutorial() {
+    if (this._lastHudState) this.renderHudQuestTracker(this._lastHudState);
   }
 
   isAnyModalOpen() {
     return (
+      (this.modalAdOverlay && !this.modalAdOverlay.classList.contains('hidden')) ||
       (this.mainMenuOverlay && !this.mainMenuOverlay.classList.contains('hidden')) ||
       !this.modalShop.classList.contains('hidden') ||
       !this.modalWinch.classList.contains('hidden') ||
+      (this.modalAutoCatch && !this.modalAutoCatch.classList.contains('hidden')) ||
       !this.modalQuests.classList.contains('hidden') ||
       (this.modalFisherman && !this.modalFisherman.classList.contains('hidden')) ||
       (this.modalCabinAquarium && !this.modalCabinAquarium.classList.contains('hidden')) ||
@@ -602,14 +766,109 @@ export class UIManager {
       (this.modalCatchOdds && !this.modalCatchOdds.classList.contains('hidden')) ||
       !this.modalPortal.classList.contains('hidden') ||
       (this.modalLeaderboard && !this.modalLeaderboard.classList.contains('hidden')) ||
+      (this.modalDonatePack && !this.modalDonatePack.classList.contains('hidden')) ||
       !this.modalGuide.classList.contains('hidden') ||
       !this.baitPopover.classList.contains('hidden')
     );
   }
 
+  showAdOverlay({ kind = 'rewarded', durationSec = 5, rewardLabel = '' } = {}) {
+    if (!this.modalAdOverlay) return Promise.resolve(true);
+    const titleEl = document.getElementById('ad-modal-title');
+    const rewardEl = document.getElementById('ad-reward-pill');
+    const descEl = document.getElementById('ad-desc-text');
+    const fillEl = document.getElementById('ad-progress-fill');
+    const confirmBtn = document.getElementById('btn-ad-confirm');
+    const cancelBtn = document.getElementById('btn-ad-cancel');
+
+    const totalSec = Math.max(1, Number(durationSec) || (kind === 'interstitial' ? 3 : 5));
+    const isRewarded = kind === 'rewarded';
+    const rewardText = rewardLabel || t('ad_reward_boost');
+
+    if (titleEl) {
+      titleEl.textContent = isRewarded ? t('ad_title_rewarded') : t('ad_title_interstitial');
+    }
+    const tagEl = document.getElementById('ad-banner-tag');
+    if (tagEl) {
+      tagEl.textContent = t('ad_banner_tag');
+    }
+    if (rewardEl) {
+      rewardEl.textContent = isRewarded ? rewardText : t('mm_title');
+    }
+    if (fillEl) fillEl.style.width = '0%';
+    if (cancelBtn) {
+      cancelBtn.title = isRewarded ? t('ad_cancel_btn') : t('ad_skip_btn');
+      cancelBtn.classList.toggle('hidden', !isRewarded);
+    }
+
+    this.modalAdOverlay.classList.remove('hidden');
+
+    return new Promise((resolve) => {
+      let remaining = totalSec;
+      let settled = false;
+
+      const updateUi = () => {
+        if (descEl) {
+          descEl.textContent = isRewarded
+            ? t('ad_desc_rewarded', { r: rewardText, s: remaining })
+            : t('ad_desc_interstitial', { s: remaining });
+        }
+        if (fillEl) {
+          const pct = Math.min(100, Math.round(((totalSec - remaining) / totalSec) * 100));
+          fillEl.style.width = `${pct}%`;
+        }
+        if (confirmBtn) {
+          if (remaining > 0) {
+            confirmBtn.disabled = true;
+            confirmBtn.textContent = t('ad_wait_btn', { s: remaining });
+          } else {
+            confirmBtn.disabled = false;
+            confirmBtn.textContent = isRewarded ? t('ad_claim_btn') : t('ad_skip_btn');
+          }
+        }
+      };
+
+      const cleanup = () => {
+        clearInterval(iv);
+        confirmBtn?.removeEventListener('click', onConfirm);
+        cancelBtn?.removeEventListener('click', onCancel);
+        this.modalAdOverlay?.classList.add('hidden');
+      };
+
+      const finish = (ok) => {
+        if (settled) return;
+        settled = true;
+        cleanup();
+        resolve(ok);
+      };
+
+      const onConfirm = () => {
+        if (remaining > 0) return;
+        finish(true);
+      };
+
+      const onCancel = () => {
+        finish(!isRewarded);
+      };
+
+      confirmBtn?.addEventListener('click', onConfirm);
+      cancelBtn?.addEventListener('click', onCancel);
+      updateUi();
+
+      const iv = setInterval(() => {
+        remaining = Math.max(0, remaining - 1);
+        updateUi();
+        if (remaining <= 0) {
+          clearInterval(iv);
+        }
+      }, 1000);
+    });
+  }
+
   closeAllModals() {
     this.modalShop.classList.add('hidden');
     this.modalWinch.classList.add('hidden');
+    this.modalAutoCatch?.classList.add('hidden');
     this.modalQuests.classList.add('hidden');
     this.modalFisherman?.classList.add('hidden');
     this.modalCabinAquarium?.classList.add('hidden');
@@ -617,6 +876,7 @@ export class UIManager {
     this.modalCatchOdds?.classList.add('hidden');
     this.modalPortal.classList.add('hidden');
     this.modalLeaderboard?.classList.add('hidden');
+    this.modalDonatePack?.classList.add('hidden');
     this.modalGuide.classList.add('hidden');
     this.baitPopover.classList.add('hidden');
   }
@@ -630,6 +890,89 @@ export class UIManager {
     });
   }
 
+  openAutoCatchModal(state, items = [], maxCap = 15) {
+    this.closeAllModals();
+    this.renderAutoCatchModal(state, items, maxCap);
+    this.modalAutoCatch?.classList.remove('hidden');
+  }
+
+  renderAutoCatchModal(state, items = [], maxCap = 15) {
+    if (!this.modalAutoCatch) return;
+    const grid = document.getElementById('autocatch-grid');
+    const summaryEl = document.getElementById('autocatch-summary-text');
+    const takeBtn = document.getElementById('btn-autocatch-take-all');
+    const sellBtn = document.getElementById('btn-autocatch-sell-all');
+    if (!grid) return;
+
+    const pool = this.catalog?.lootCatalog || [];
+    const totalGold = items.reduce((s, it) => s + (Number(it.goldValue) || 0), 0);
+    const totalWeight = items.reduce((s, it) => s + (Number(it.weightKg) || 0), 0);
+
+    if (summaryEl) {
+      summaryEl.textContent = t('autocatch_summary', {
+        c: items.length,
+        max: maxCap,
+        g: totalGold.toLocaleString(),
+        w: totalWeight.toFixed(1),
+      });
+    }
+    if (takeBtn) {
+      takeBtn.disabled = items.length === 0;
+      takeBtn.textContent = t('autocatch_take_all');
+    }
+    if (sellBtn) {
+      sellBtn.disabled = items.length === 0;
+      sellBtn.textContent = t('autocatch_sell_all', { g: totalGold.toLocaleString() });
+    }
+    const sell2xBtn = document.getElementById('btn-autocatch-sell-2x');
+    if (sell2xBtn) {
+      sell2xBtn.disabled = items.length === 0;
+      sell2xBtn.textContent = t('ad_autocatch_sell_2x', { g: (totalGold * 2).toLocaleString() });
+    }
+
+    grid.innerHTML = '';
+    if (items.length === 0) {
+      grid.innerHTML = `<div class="autocatch-empty-state">${t('autocatch_empty')}</div>`;
+      return;
+    }
+
+    const sorted = [...items].sort((a, b) => (b.rarityIndex - a.rarityIndex) || (b.goldValue - a.goldValue));
+    sorted.forEach((item) => {
+      const catalogEntry =
+        pool.find((p) => p.id === item.itemId && (!item.name || p.name === item.name)) ||
+        (item.name ? pool.find((p) => p.name === item.name) : null) ||
+        pool.find((p) => p.id === item.itemId) ||
+        pool[0];
+      const sprUrl = item.sprite?.dataUrl || catalogEntry?.sprite?.dataUrl || '';
+      const rIdx = item.rarityIndex ?? catalogEntry?.rarityIndex ?? 0;
+      const rColor = item.rarityColor || catalogEntry?.rarityColor || RARITY_TIERS[rIdx]?.color || '#6ba6be';
+      const rName = item.rarityName || catalogEntry?.rarityName || RARITY_TIERS[rIdx]?.name || 'COMMON';
+      const isRareGlow = rIdx >= 3;
+      const isLegendGlow = rIdx >= 5;
+      const locName = tItemName(item.name || 'Unknown Catch');
+      const locSizeTag = item.sizeShort ? `[${tSizeShort(item.sizeShort)}] ` : '';
+
+      const card = document.createElement('div');
+      card.className = `ice-catch-card autocatch-fish-card ${isLegendGlow ? 'card-cosmic is-legend-glow' : ''} ${isRareGlow ? 'is-rare-glow' : ''}`.trim();
+      card.dataset.rarity = item.rarityId || RARITY_TIERS[rIdx]?.id || 'common';
+      card.style.setProperty('--card-accent', rColor);
+      card.innerHTML = `
+        <div class="ice-card-top">
+          <span class="ice-tier-pill">${tRarity(item.rarityId, rName).toUpperCase()}</span>
+        </div>
+        <div class="ice-card-icon-wrap">
+          <img class="ice-card-sprite" src="${sprUrl}" alt="" />
+        </div>
+        <div class="ice-card-name" title="${locName}">${locSizeTag}${locName}</div>
+        <div class="ice-card-footer">
+          <span class="ice-card-weight">${Number(item.weightKg || 0).toFixed(2)} ${t('unit_kg')}</span>
+          <span class="ice-paper-tag">+${(item.goldValue ?? 0).toLocaleString()} ${t('unit_gold')}</span>
+        </div>
+      `;
+      grid.appendChild(card);
+    });
+  }
+
   openLeaderboardModal(state) {
     this.closeAllModals();
     this.renderLeaderboardModal(state);
@@ -638,6 +981,12 @@ export class UIManager {
 
   async renderLeaderboardModal(state) {
     if (!this.modalLeaderboard || !state) return;
+    this._lastLbState = state;
+    const mode = this.activeLeaderboardTab === 'collection' ? 'collection' : 'gold';
+    document.querySelectorAll('[data-lb-tab]').forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-lb-tab') === mode);
+    });
+
     const playerName = (state.playerName || t('lb_default_nick')).trim() || t('lb_default_nick');
     const nameInput = document.getElementById('lb-player-name-input');
     if (nameInput && document.activeElement !== nameInput) {
@@ -646,16 +995,17 @@ export class UIManager {
 
     const totalGold = Math.max(state.gold || 0, state.totalGoldEarned || 0);
     const speciesCount = Object.keys(state.caughtSpecies || {}).length;
+    const totalSpeciesPool = (this.catalog?.lootCatalog?.length || 158);
 
     // Seeded harbor & Pikabu community rivals (replaced/merged seamlessly if window.RIFTWATER_LEADERBOARD_API is configured!)
     let entries = [
       { name: 'Капитан_Краб',   gold: 540000, species: 132, isMe: false },
-      { name: 'Щукарь_49.5',    gold: 215000, species: 108, isMe: false },
-      { name: 'Старый_Барнаби', gold: 98500,  species: 84,  isMe: false },
-      { name: 'Рыбак_с_Пикабу', gold: 42000,  species: 62,  isMe: false },
-      { name: 'Сом_Глубинный',  gold: 18500,  species: 41,  isMe: false },
-      { name: 'Карась_Мастер',  gold: 6400,   species: 24,  isMe: false },
-      { name: 'Ёрш_Новичок',    gold: 1200,   species: 9,   isMe: false },
+      { name: 'Щукарь_49.5',    gold: 215000, species: 118, isMe: false },
+      { name: 'Старый_Барнаби', gold: 98500,  species: 141, isMe: false },
+      { name: 'Рыбак_с_Пикабу', gold: 42000,  species: 74,  isMe: false },
+      { name: 'Сом_Глубинный',  gold: 18500,  species: 56,  isMe: false },
+      { name: 'Карась_Мастер',  gold: 6400,   species: 29,  isMe: false },
+      { name: 'Ёрш_Новичок',    gold: 1200,   species: 11,  isMe: false },
     ];
 
     const apiUrl = typeof window !== 'undefined' ? window.RIFTWATER_LEADERBOARD_API : null;
@@ -685,37 +1035,61 @@ export class UIManager {
       species: speciesCount,
       isMe: true,
     });
-    entries.sort((a, b) => b.gold - a.gold);
+    if (mode === 'collection') {
+      entries.sort((a, b) => (b.species - a.species) || (b.gold - a.gold));
+    } else {
+      entries.sort((a, b) => (b.gold - a.gold) || (b.species - a.species));
+    }
 
     const myRank = entries.findIndex((e) => e.isMe) + 1;
     const summaryEl = document.getElementById('lb-my-summary');
     if (summaryEl) {
-      summaryEl.textContent = t('lb_my_summary', {
-        rank: myRank,
-        gold: totalGold.toLocaleString(),
-      });
+      if (mode === 'collection') {
+        const pct = Math.min(100, Math.round((speciesCount / Math.max(1, totalSpeciesPool)) * 100));
+        summaryEl.textContent = t('lb_my_collection_summary', {
+          rank: myRank,
+          c: speciesCount,
+          total: totalSpeciesPool,
+          pct,
+        });
+      } else {
+        summaryEl.textContent = t('lb_my_summary', {
+          rank: myRank,
+          gold: totalGold.toLocaleString(),
+        });
+      }
+    }
+
+    const footerEl = document.getElementById('lb-footer-note');
+    if (footerEl) {
+      footerEl.textContent = mode === 'collection' ? t('lb_footer_collection') : t('lb_footer_note');
     }
 
     const wrap = document.getElementById('lb-table-wrap');
     if (wrap) {
       wrap.innerHTML = `
-        <div class="lb-row is-head">
+        <div class="lb-row is-head ${mode === 'collection' ? 'mode-collection' : 'mode-gold'}">
           <span class="lb-rank">#</span>
           <span>${t('lb_col_angler')}</span>
           <span class="lb-gold">${t('lb_col_gold')}</span>
           <span class="lb-species">${t('lb_col_species')}</span>
         </div>
       `;
+      const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
       entries.slice(0, 12).forEach((row, idx) => {
         const rank = idx + 1;
+        const pct = Math.min(100, Math.round((row.species / Math.max(1, totalSpeciesPool)) * 100));
         const div = document.createElement('div');
-        div.className = `lb-row${row.isMe ? ' is-me' : ''}`;
+        div.className = `lb-row${row.isMe ? ' is-me' : ''} ${mode === 'collection' ? 'mode-collection' : 'mode-gold'}`;
         const rankCls = rank === 1 ? 'top-1' : rank === 2 ? 'top-2' : rank === 3 ? 'top-3' : '';
         div.innerHTML = `
           <span class="lb-rank ${rankCls}">#${rank}</span>
-          <span>${row.name}${row.isMe ? ` (${t('lb_you')})` : ''}</span>
+          <span>${esc(row.name)}${row.isMe ? ` (${t('lb_you')})` : ''}</span>
           <span class="lb-gold">${row.gold.toLocaleString()} ${t('unit_gold')}</span>
-          <span class="lb-species">${row.species}</span>
+          <span class="lb-species">
+            <span class="lb-species-val">${row.species}/${totalSpeciesPool}</span>
+            ${mode === 'collection' ? `<span class="lb-species-bar"><i style="width:${pct}%"></i></span>` : ''}
+          </span>
         `;
         wrap.appendChild(div);
       });
@@ -761,24 +1135,17 @@ export class UIManager {
     if (!metaEl || !listEl || !ctx?.lake) return;
 
     const { state, envState, lake, trophyBuffs } = ctx;
-    const selectedBiomeId = this._oddsBiomeId || state.currentBiomeId || 'peninsula';
+    // Strictly lock Catch Odds Signpost to the player's current biome only!
+    const selectedBiomeId = state.currentBiomeId || 'peninsula';
+    this._oddsBiomeId = selectedBiomeId;
     const selectedBiome = BIOMES.find((b) => b.id === selectedBiomeId) || BIOMES[0];
 
-    // 0. Render All 6 Biome Selector Tabs
+    const titleEl = document.getElementById('odds-modal-title');
+    if (titleEl) {
+      titleEl.textContent = `${t('odds_title')} · ${tBiome(selectedBiome).name}`;
+    }
     if (biomeTabsEl) {
       biomeTabsEl.innerHTML = '';
-      BIOMES.forEach((b) => {
-        const unlocked = this.cb.isBiomeUnlocked ? this.cb.isBiomeUnlocked(b) : b.index === 0;
-        const btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = `odds-biome-btn ${b.id === selectedBiomeId ? 'active' : ''} ${!unlocked ? 'is-locked' : ''}`.trim();
-        btn.innerHTML = `<span class="odds-biome-dot" style="background:${b.swatch}"></span><span>${tBiome(b).name}</span>`;
-        btn.addEventListener('click', () => {
-          this._oddsBiomeId = b.id;
-          this.renderCatchOddsModal(ctx);
-        });
-        biomeTabsEl.appendChild(btn);
-      });
     }
 
     const isNight = envState?.phaseName === 'night';
@@ -854,8 +1221,8 @@ export class UIManager {
           <div class="odds-fish-meta">
             <div class="odds-fish-name">${tItemName(f.name)}</div>
             <div class="odds-fish-sub">
-              <span class="odds-fish-tier" style="color:${tier.color}">${tRarity(tier.id, tier.name)}</span>
-              <span>· ${depthHint}</span>
+              <span class="odds-fish-tier" style="background:${tier.color};color:#ffffff">${tRarity(tier.id, tier.name)}</span>
+              <span class="odds-fish-hint">${depthHint}</span>
             </div>
           </div>
         `;
@@ -880,16 +1247,20 @@ export class UIManager {
 
     const pool = (this.catalog?.lootCatalog || []).filter((it) => it.category === 'fish');
     const discovered = pool.filter((f) => Boolean(state.caughtSpecies?.[f.id]));
-    const displayList = discovered.length > 0 ? discovered : pool.slice(0, 6);
 
     grid.innerHTML = '';
-    displayList.forEach((f) => {
+    if (discovered.length === 0) {
+      grid.innerHTML = `<div class="empty-state-box">${t('aq_empty_hint')}</div>`;
+      return;
+    }
+    discovered.forEach((f) => {
       const inTank = tankIds.includes(f.id);
       const card = document.createElement('button');
       card.type = 'button';
       card.className = `aq-fish-card${inTank ? ' in-tank' : ''}`;
+      const imgUrl = f.sprite?.dataUrl || (f.sprite?.canvas ? f.sprite.canvas.toDataURL() : '');
       card.innerHTML = `
-        <img src="${f.sprite?.dataUrl || ''}" alt="${tItemName(f.name)}" />
+        <img src="${imgUrl}" alt="${tItemName(f.name)}" />
         <span class="aq-fish-name">${tItemName(f.name)}</span>
         <span class="aq-fish-badge">${inTank ? t('aq_in_tank') : t('aq_place')}</span>
       `;
@@ -997,13 +1368,16 @@ export class UIManager {
     const tipTitleEl = document.getElementById('fisherman-tip-title');
     if (tipTitleEl) tipTitleEl.textContent = tipTitle;
 
-    // Pick 3 deterministic-per-weather/day recommended fish species from the live catalog
+    // Pick 3 deterministic-per-weather/day recommended fish species NATIVE TO THE CURRENT BIOME
     const tipWrap = document.getElementById('fisherman-tip-fish');
     if (tipWrap) {
       tipWrap.innerHTML = '';
-      const pool = (this.catalog?.lootCatalog || []).filter(
-        (it) => it.category === 'fish' && targetTiers.includes(it.rarityIndex)
+      const curBiome = state.currentBiomeId || 'peninsula';
+      const biomeFish = (this.catalog?.lootCatalog || []).filter(
+        (it) => it.category === 'fish' && it.biomeId === curBiome
       );
+      let pool = biomeFish.filter((it) => targetTiers.includes(it.rarityIndex));
+      if (pool.length === 0) pool = biomeFish;
       const picks = [];
       if (pool.length > 0) {
         const seed = (dayNum * 7 + weather.length * 13) % pool.length;
@@ -1113,6 +1487,36 @@ export class UIManager {
 
   renderHudQuestTracker(state) {
     if (!this.elQuestTrackerList || !state) return;
+    const tutStep = state.tutorialStep ?? 0;
+    const inTutorial = tutStep >= 0 && tutStep < 4;
+
+    if (inTutorial) {
+      const cur = tutStep + 1;
+      const pct = Math.round((tutStep / 4) * 100);
+      if (this.elQuestTrackerTitle) {
+        this.elQuestTrackerTitle.textContent = t('tut_header');
+      }
+      if (this.elQuestTrackerCount) {
+        this.elQuestTrackerCount.textContent = `${cur}/4`;
+      }
+      this.elQuestTrackerList.innerHTML = '';
+      const row = document.createElement('div');
+      row.className = 'hqt-item';
+      row.innerHTML = `
+        <div class="hqt-item-top">
+          <span class="hqt-item-name">${t(`tut_step_${cur}_title`)}</span>
+        </div>
+        <div class="hqt-item-desc">${t(`tut_step_${cur}_body`)}</div>
+        <div class="hqt-bar"><div class="hqt-bar-fill" style="width:${pct}%"></div></div>
+      `;
+      this.elQuestTrackerList.appendChild(row);
+      return;
+    }
+
+    if (this.elQuestTrackerTitle) {
+      this.elQuestTrackerTitle.textContent = t('active_quests');
+    }
+
     const allQuests = state.activeQuests || [];
     const accepted = allQuests.filter((q) => q.accepted);
     if (this.elQuestTrackerCount) {
@@ -1161,29 +1565,19 @@ export class UIManager {
     setTimeout(() => div.remove(), 3100);
   }
 
-  showLevelUpRibbon(label, highTier = false) {
-    const s3 = this.catalog?.sheet3?.ui;
-    if (!s3) return;
-    const rib = highTier ? s3.levelUpBlue : (s3.levelUpRed || s3.levelUpBlue);
-    if (rib) this.elLevelUpImg.src = rib.dataUrl;
-    this.elLevelUpText.textContent = label;
-    this.elLevelUp.classList.remove('hidden');
-    this.levelUpTimer = 2.2;
-  }
-
   triggerRetroFlash(rarityIndex) {
     const el = document.getElementById('retro-flash-overlay');
-    if (!el || rarityIndex < 3 || rarityIndex === 5) return;
+    if (!el || rarityIndex < 3) return;
     el.classList.remove('hidden', 'flash-mid', 'flash-boss');
     void el.offsetWidth; // restart stepped CSS animation cleanly
-    el.classList.add(rarityIndex >= 6 ? 'flash-boss' : 'flash-mid');
+    el.classList.add(rarityIndex >= 5 ? 'flash-boss' : 'flash-mid');
     setTimeout(() => el.classList.add('hidden'), 500);
   }
 
   showCatchBanner(item) {
     this.elCatchImg.src = item.sprite.dataUrl;
     this.elCatchSize.textContent = tSizeShort(item.sizeShort);
-    const starStr = item.stars > 0 ? ' ' + '★'.repeat(Math.min(5, item.stars)) : '';
+    const starStr = item.stars > 0 ? ' ' + '★'.repeat(Math.min(6, item.stars)) : '';
     this.elCatchStars.textContent = `${tRarity(item.rarityId, item.rarityName).toUpperCase()}${starStr}`;
     this.elCatchStars.style.color = '';
     this.elCatchName.textContent = tItemName(item.name);
@@ -1194,49 +1588,31 @@ export class UIManager {
 
     const rIdx = item.rarityIndex || 0;
     const tierClass =
-      rIdx >= 14 ? 'tier-singularity' :
-      rIdx === 13 ? 'tier-paradox' :
-      rIdx === 12 ? 'tier-eldritch' :
-      rIdx === 11 ? 'tier-chrono' :
-      rIdx === 10 ? 'tier-celestial' :
-      rIdx >= 7 ? 'tier-mythic' :
-      rIdx === 6 ? 'tier-legendary' :
-      rIdx === 5 ? 'tier-uncommon' :
+      rIdx >= 6 ? 'tier-legendary' :
+      rIdx === 5 ? 'tier-mythic' :
       rIdx === 4 ? 'tier-epic' :
       rIdx === 3 ? 'tier-rare' :
       rIdx === 2 ? 'tier-uncommon' :
       'tier-common';
 
     const marqueeTitle =
-      rIdx >= 14 ? t('marquee_singularity') :
-      rIdx === 13 ? t('marquee_paradox') :
-      rIdx === 12 ? t('marquee_eldritch') :
-      rIdx === 11 ? t('marquee_chrono') :
-      rIdx === 10 ? t('marquee_celestial') :
-      rIdx >= 7 ? t('marquee_mythic') :
-      rIdx === 6 ? t('marquee_legendary') :
-      rIdx === 5 ? t('marquee_coastal') :
+      rIdx >= 6 ? t('marquee_legendary') :
+      rIdx === 5 ? t('marquee_mythic') :
       rIdx === 4 ? t('marquee_epic') :
       rIdx === 3 ? t('marquee_rare') :
       rIdx === 2 ? t('marquee_uncommon') :
       t('marquee_common');
 
     const editionClass =
-      rIdx >= 12 ? 'edition-negative' :
-      rIdx >= 10 ? 'edition-polychrome' :
-      rIdx >= 7 ? 'edition-negative' :
-      rIdx === 6 ? 'edition-polychrome' :
+      rIdx >= 6 ? 'edition-polychrome' :
+      rIdx === 5 ? 'edition-negative' :
       rIdx === 4 ? 'edition-holo' :
       rIdx === 3 ? 'edition-foil' :
       '';
 
     const editionLabel =
-      rIdx >= 14 ? t('ed_singularity') :
-      rIdx === 13 ? t('ed_paradox') :
-      rIdx === 12 ? t('ed_eldritch') :
-      rIdx >= 10 ? t('ed_polychrome') :
-      rIdx >= 7 ? t('ed_negative') :
-      rIdx === 6 ? t('ed_polychrome') :
+      rIdx >= 6 ? t('ed_polychrome') :
+      rIdx === 5 ? t('ed_negative') :
       rIdx === 4 ? t('ed_holo') :
       rIdx === 3 ? t('ed_foil') :
       '';
@@ -1257,14 +1633,16 @@ export class UIManager {
       if (item.sizeShort === 'GIANT' || item.sizeShort === 'ROYAL') {
         const c2 = document.createElement('span');
         c2.className = 'balatro-chip chip-mult';
-        c2.textContent = item.sizeShort === 'ROYAL' ? '×3.8 ROYAL!' : '×2.1 GIANT!';
+        c2.textContent = item.sizeShort === 'ROYAL'
+          ? `×2.9 ${tSizeShort('ROYAL')}!`
+          : `×1.75 ${tSizeShort('GIANT')}!`;
         c2.style.animationDelay = '0.08s';
         elChips.appendChild(c2);
       }
       if (item.goldValue > 0 && !item.artifactRole) {
         const c3 = document.createElement('span');
         c3.className = 'balatro-chip chip-gold';
-        c3.textContent = `+${item.goldValue} G`;
+        c3.textContent = `+${item.goldValue.toLocaleString()} ${t('unit_gold')}`;
         c3.style.animationDelay = '0.14s';
         elChips.appendChild(c3);
       }
@@ -1295,14 +1673,14 @@ export class UIManager {
     // Restart Balatro elastic Joker kick + idle 3D tilt cleanly!
     void this.elCatchCard.offsetWidth;
     this.triggerRetroFlash(rIdx);
-    if (rIdx >= 6 && this.cinemaFX) {
+    if (rIdx >= 4 && this.cinemaFX) {
       this.cinemaFX.trigger(item);
     }
-    this.catchBannerTimer = rIdx >= 6 ? 4.4 : 3.4;
+    this.catchBannerTimer = rIdx >= 4 ? 4.0 : 3.4;
   }
 
   getBaitIconUrl(baitIndex) {
-    const tackleIds = ['worm', 'grub', 'spinner', 'deep_lure', 'star_bait'];
+    const tackleIds = ['worm', 'grub', 'spinner', 'deep_lure', 'star_bait', 'donat_lure', 'donat_bait'];
     const tId = tackleIds[Math.min(tackleIds.length - 1, Math.max(0, baitIndex || 0))];
     if (this.catalog?.tackle?.[tId]?.dataUrl) {
       return this.catalog.tackle[tId].dataUrl;
@@ -1330,9 +1708,10 @@ export class UIManager {
 
     const lvl = state.upgrades[trackId] || 1;
     if (trackId === 'reelStrength') {
+      const rds = this.catalog?.rods || {};
       const allRods = [
-        ex.rod_wood, ex.rod_bamboo, ex.rod_fiberglass, ex.rod_gold, ex.rod_rune,
-        cos.gear_rod_celestial, cos.gear_rod_chrono, cos.gear_rod_eldritch, cos.gear_rod_singularity,
+        rds.rod_01_driftwood, rds.rod_02_bamboo, rds.rod_03_fiberglass, rds.rod_04_brass, rds.rod_10_void,
+        rds.rod_17_celestial, rds.rod_18_chrono, rds.rod_19_eldritch, rds.rod_20_singularity,
       ].filter(Boolean);
       if (allRods.length > 0) {
         const idx = Math.min(allRods.length - 1, Math.floor((lvl - 1) / 2));
@@ -1365,14 +1744,30 @@ export class UIManager {
     if (this.elClock) this.elClock.textContent = clockStr;
     if (this.elWeather) this.elWeather.textContent = tWeather(weatherLabel);
 
+    const ledgerBar = document.querySelector('#hud-top-left .hud-ledger-bar');
+    const wl = String(weatherLabel || '').toLowerCase();
+    const isNightPhase = phaseName === 'night' || wl.includes('night');
+    const isSunsetPhase = !isNightPhase && (phaseName === 'sunset' || wl.includes('sunset'));
+    const isDawnPhase = !isNightPhase && !isSunsetPhase && (phaseName === 'dawn' || wl.includes('dawn'));
+    const isDayPhase = !isNightPhase && !isSunsetPhase && !isDawnPhase;
+    const isRainWeather = wl.includes('rain') || wl.includes('storm');
+
+    if (ledgerBar) {
+      ledgerBar.classList.toggle('phase-day', isDayPhase);
+      ledgerBar.classList.toggle('phase-dawn', isDawnPhase);
+      ledgerBar.classList.toggle('phase-sunset', isSunsetPhase);
+      ledgerBar.classList.toggle('phase-dusk', isSunsetPhase || isDawnPhase);
+      ledgerBar.classList.toggle('phase-night', isNightPhase);
+      ledgerBar.classList.toggle('weather-rain', isRainWeather);
+    }
+
     const elWeatherIcon = document.getElementById('hud-weather-icon');
     const ex = this.catalog?.extra || {};
     if (elWeatherIcon && ex.weather_sun) {
-      const wl = String(weatherLabel || '').toLowerCase();
       let icon = ex.weather_sun;
       if (wl.includes('storm') && ex.weather_storm) icon = ex.weather_storm;
       else if (wl.includes('rain') && ex.weather_rain) icon = ex.weather_rain;
-      else if ((phaseName === 'night' || wl.includes('night')) && ex.weather_night) icon = ex.weather_night;
+      else if (isNightPhase && ex.weather_night) icon = ex.weather_night;
       else if (wl.includes('cloud') && ex.weather_cloudy) icon = ex.weather_cloudy;
       if (elWeatherIcon.getAttribute('src') !== icon.dataUrl) {
         elWeatherIcon.src = icon.dataUrl;
@@ -1452,8 +1847,8 @@ export class UIManager {
     slots.forEach((sl, idx) => {
       const btn = document.createElement('button');
       btn.type = 'button';
-      const isRareSlot = sl.isItem && sl.rarityIndex >= 3 && sl.rarityIndex !== 5;
-      const isLegendSlot = sl.isItem && sl.rarityIndex >= 6;
+      const isRareSlot = sl.isItem && sl.rarityIndex >= 3;
+      const isLegendSlot = sl.isItem && sl.rarityIndex >= 5;
       btn.className = `hotbar-slot ${this.activeHotbarSlot === idx ? 'selected' : ''} ${isRareSlot ? 'slot-rare-glow' : ''} ${isLegendSlot ? 'slot-legend-glow' : ''}`.trim();
       if (isRareSlot && sl.rarityColor) {
         btn.style.setProperty('--slot-accent', sl.rarityColor);
@@ -1473,6 +1868,67 @@ export class UIManager {
     });
   }
 
+  updateComboHUD(streak = 0, mult = 1.0, meta = {}) {
+    const root = document.getElementById('hud-combo-widget');
+    const plate = document.getElementById('hud-combo-plate');
+    const elMult = document.getElementById('hud-combo-mult');
+    const elPop = document.getElementById('hud-combo-pop');
+    if (!root || !plate || !elMult) return;
+
+    const isRu = t('tab_sell') === 'Рынок';
+    if (meta.broken || streak <= 0) {
+      if (meta.broken && !root.classList.contains('hidden')) {
+        plate.classList.add('is-broken');
+        clearTimeout(this._comboHideTimer);
+        this._comboHideTimer = setTimeout(() => {
+          plate.classList.remove('is-broken');
+          root.classList.add('hidden');
+        }, 620);
+      } else {
+        root.classList.add('hidden');
+      }
+      return;
+    }
+
+    clearTimeout(this._comboHideTimer);
+    plate.classList.remove('is-broken');
+    root.classList.remove('hidden');
+
+    elMult.textContent = `x ${mult.toFixed(1)}`;
+
+    plate.classList.remove('tier-warm', 'tier-hot', 'tier-fire', 'tier-cosmic');
+    if (mult >= 3.0) plate.classList.add('tier-cosmic');
+    else if (mult >= 2.0) plate.classList.add('tier-fire');
+    else if (mult >= 1.5) plate.classList.add('tier-hot');
+    else plate.classList.add('tier-warm');
+
+    if (!meta.decayed) {
+      plate.classList.remove('is-punch');
+      void plate.offsetWidth;
+      plate.classList.add('is-punch');
+
+      if (elPop) {
+        const popMsg = meta.gotBonusCatch
+          ? (isRu ? `+1 РЫБА!` : `+1 FISH!`)
+          : `+${(meta.delta || 0.1).toFixed(1)}×`;
+        elPop.textContent = popMsg;
+        elPop.classList.remove('is-popping');
+        void elPop.offsetWidth;
+        elPop.classList.add('is-popping');
+      }
+    }
+  }
+
+  updateComboTimerBar(ratio = 1.0, isPaused = false) {
+    const bar = document.getElementById('hud-combo-timer');
+    const fill = document.getElementById('hud-combo-timer-fill');
+    if (!bar || !fill) return;
+    const clamped = Math.max(0, Math.min(1, ratio));
+    fill.style.width = `${Math.round(clamped * 100)}%`;
+    bar.classList.toggle('is-paused', Boolean(isPaused));
+    bar.classList.toggle('is-low', !isPaused && clamped < 0.28);
+  }
+
   refreshHUD(state, autoSystem) {
     if (!this.catalog?.loaded || !state) return;
     this._lastHudState = state;
@@ -1483,41 +1939,142 @@ export class UIManager {
     if (coinSpr && this.elCoinIcon) this.elCoinIcon.src = coinSpr.dataUrl;
 
     if (this.elKeysCount) this.elKeysCount.textContent = `${state.keys || 0}`;
-    if (this.elScrapCount) this.elScrapCount.textContent = `${state.scrap || 0}`;
 
     const biome = BIOMES.find((b) => b.id === state.currentBiomeId) || BIOMES[0];
     if (this.elBiomeName) this.elBiomeName.textContent = tBiome(biome).name;
     if (this.elBiomeDot) this.elBiomeDot.style.background = biome.swatch;
 
-    const totalLevels =
-      state.upgrades.reelStrength +
-      state.upgrades.castRange +
-      state.upgrades.baitPotency +
-      state.upgrades.autoEfficiency;
-    const halfHeartsTotal = Math.min(16, 6 + Math.floor((totalLevels - 4) * 0.6));
-
-    if (this.elHearts) {
-      this.elHearts.innerHTML = '';
-      for (let i = 0; i < 8; i++) {
-        const img = document.createElement('img');
-        img.className = 'heart-icon';
-        const rem = halfHeartsTotal - i * 2;
-        img.src =
-          rem >= 2 ? s3.ui.heartFull?.dataUrl :
-          rem === 1 ? s3.ui.heartHalf?.dataUrl :
-          s3.ui.heartEmpty?.dataUrl;
-        img.alt = '';
-        this.elHearts.appendChild(img);
-      }
-    }
-
-    if (this.elStaminaFill) {
-      this.elStaminaFill.style.width = '100%';
-    }
-
     this.renderHudQuestTracker(state);
     this.renderHudStatsWidget(state);
     this.renderHotbar(state);
+    this.updateAdBoostHUD();
+    this.updateDonateHudButton(state);
+    if (this.modalDonatePack && !this.modalDonatePack.classList.contains('hidden')) {
+      this.renderDonateModal(state);
+    }
+  }
+
+  updateDonateHudButton(state) {
+    const owned = Boolean(state?.donatePackUnlocked);
+    const txt = owned ? t('donat_hud_owned') : t('donat_hud_btn');
+    if (this.btnHudDonate) {
+      this.btnHudDonate.classList.toggle('is-owned', owned);
+    }
+    if (this.elHudDonateLabel) {
+      this.elHudDonateLabel.textContent = txt;
+    }
+    const mmDonateBtn = document.getElementById('btn-mm-donate');
+    const mmDonateLbl = document.getElementById('mm-donate-label');
+    if (mmDonateBtn) mmDonateBtn.classList.toggle('is-owned', owned);
+    if (mmDonateLbl) mmDonateLbl.textContent = txt;
+  }
+
+  openDonateModal(state) {
+    this.closeAllModals();
+    const useState = state || this._lastHudState;
+    if (useState) this.renderDonateModal(useState);
+    this.modalDonatePack?.classList.remove('hidden');
+  }
+
+  renderDonateModal(state) {
+    if (!this.modalDonatePack || !state) return;
+    const owned = Boolean(state.donatePackUnlocked);
+    const grid = document.getElementById('donate-items-grid');
+    const priceBadge = document.getElementById('donate-price-badge');
+    const actionBtn = document.getElementById('btn-donate-action');
+    const bobberBtn = document.getElementById('btn-donate-bobber-toggle');
+
+    if (priceBadge) {
+      priceBadge.textContent = owned ? t('donat_owned_badge') : t('donat_price_badge');
+      priceBadge.classList.toggle('is-owned', owned);
+    }
+
+    const allEquipped =
+      owned &&
+      state.equippedRodId === 'rod_21_imperial_leviathan' &&
+      state.equippedReelId === 'reel_6_royal_dragon' &&
+      state.equippedLineId === 'line_6_enchanted_aether' &&
+      (state.selectedBaitId === 'donat_lure' || state.selectedBaitId === 'donat_bait');
+
+    if (actionBtn) {
+      actionBtn.disabled = allEquipped;
+      actionBtn.textContent = !owned
+        ? t('donat_buy_btn')
+        : allEquipped
+          ? t('donat_all_equipped_btn')
+          : t('donat_equip_all_btn');
+    }
+
+    if (bobberBtn) {
+      bobberBtn.classList.toggle('hidden', !owned);
+      const bobOn = state.useDonatBobber !== false;
+      bobberBtn.textContent = bobOn ? t('donat_bobber_on') : t('donat_bobber_off');
+    }
+
+    if (grid) {
+      grid.innerHTML = '';
+      DONATE_PACK_ITEMS.forEach((it) => {
+        const info = tDonatShowcase(it.key);
+        const iconUrl = this.catalog?.donat?.[it.key]?.dataUrl || `./assets/donat/${it.key}.png?v=1`;
+        const isEq =
+          owned && (
+            (it.equipCategory === 'rod' && state.equippedRodId === it.equipId) ||
+            (it.equipCategory === 'reel' && state.equippedReelId === it.equipId) ||
+            (it.equipCategory === 'line' && state.equippedLineId === it.equipId) ||
+            (it.equipCategory === 'bait' && state.selectedBaitId === it.equipId) ||
+            (it.equipCategory === 'bobber' && state.useDonatBobber !== false) ||
+            it.equipCategory === 'passive'
+          );
+
+        const card = document.createElement('div');
+        card.className = `donate-item-card ${isEq ? 'is-equipped' : ''}`.trim();
+        card.innerHTML = `
+          <div class="donate-item-thumb">
+            <img src="${iconUrl}" alt="${info.name}" />
+          </div>
+          <div class="donate-item-title">${info.name}</div>
+          <div class="donate-item-sub">${info.sub}</div>
+          <div class="donate-item-stats">${info.stats}</div>
+        `;
+        if (owned && (it.equipCategory === 'rod' || it.equipCategory === 'reel' || it.equipCategory === 'line' || it.equipCategory === 'bait')) {
+          card.style.cursor = 'pointer';
+          card.addEventListener('click', () => {
+            if (it.equipCategory === 'rod') {
+              this.cb.onBuyOrEquipRod?.(it.equipId);
+            } else {
+              this.cb.onCraftOrEquipGear?.(it.equipCategory, it.equipId);
+            }
+            this.renderDonateModal(this._lastHudState || state);
+          });
+        } else if (owned && it.equipCategory === 'bobber') {
+          card.style.cursor = 'pointer';
+          card.addEventListener('click', () => {
+            this.cb.onToggleDonateBobber?.();
+          });
+        }
+        grid.appendChild(card);
+      });
+    }
+  }
+
+  updateAdBoostHUD() {
+    if (!this.cb.getAdBoostRemainingSec) return;
+    const remSec = Math.max(0, Number(this.cb.getAdBoostRemainingSec()) || 0);
+    const mmBoostBtn = document.getElementById('btn-mm-boost');
+    const applyState = (btn) => {
+      if (!btn) return;
+      if (remSec > 0) {
+        const mm = String(Math.floor(remSec / 60)).padStart(2, '0');
+        const ss = String(remSec % 60).padStart(2, '0');
+        btn.classList.add('is-active');
+        btn.textContent = t('ad_boost_active', { t: `${mm}:${ss}` });
+      } else {
+        btn.classList.remove('is-active');
+        btn.textContent = t('ad_boost_btn');
+      }
+    };
+    applyState(this.btnAdBoost);
+    applyState(mmBoostBtn);
   }
 
   renderHudStatsWidget(state) {
@@ -1666,12 +2223,16 @@ export class UIManager {
       return;
     }
 
-    const catalogEntry = pool.find((p) => p.id === item.itemId) || pool[0];
+    const catalogEntry =
+      pool.find((p) => p.id === item.itemId && (!item.name || p.name === item.name)) ||
+      (item.name ? pool.find((p) => p.name === item.name) : null) ||
+      pool.find((p) => p.id === item.itemId) ||
+      pool[0];
     const sprUrl = item.sprite?.dataUrl || catalogEntry?.sprite?.dataUrl || '';
     const rIdx = item.rarityIndex ?? catalogEntry?.rarityIndex ?? 0;
     const rColor = item.rarityColor || catalogEntry?.rarityColor || RARITY_TIERS[rIdx]?.color || '#6ba6be';
-    const isRareGlow = rIdx >= 3 && rIdx !== 5;
-    const isLegendGlow = rIdx >= 6;
+    const isRareGlow = rIdx >= 3;
+    const isLegendGlow = rIdx >= 5;
     const isLocked = this.lockedFishUids.has(item.uid);
     const isJunk = item.category === 'junk';
 
@@ -1709,7 +2270,7 @@ export class UIManager {
     weightEl.textContent = `${Number(item.weightKg || 0).toFixed(2)} ${t('unit_kg').toUpperCase()}`;
     tierEl.textContent = tRarity(item.rarityId, item.rarityName || 'COMMON').toUpperCase();
     tierEl.style.background = rColor;
-    if (sizeEl) sizeEl.textContent = tSizeShort(item.sizeShort);
+    if (sizeEl) sizeEl.textContent = '';
     nameEl.textContent = tItemName(item.name);
     if (subEl) {
       subEl.textContent = isJunk
@@ -1726,7 +2287,7 @@ export class UIManager {
     }
     if (sellBtn) {
       sellBtn.disabled = isLocked;
-      sellBtn.textContent = isLocked ? t('scale_locked') : `${t('scale_sell')} +${item.goldValue} ${t('unit_gold')}`;
+      sellBtn.textContent = isLocked ? t('scale_locked') : t('scale_sell');
     }
   }
 
@@ -1768,110 +2329,100 @@ export class UIManager {
     if (elOrderBtn) elOrderBtn.textContent = this.codexOrderDesc ? t('codex_order_desc') : t('codex_order_asc');
     const elBar = document.getElementById('codex-overall-bar');
     if (elBar) elBar.style.width = `${Math.min(100, pct)}%`;
+    const elRank = document.getElementById('codex-rank-badge');
+    const isRu = t('tab_sell') === 'Рынок';
+    if (elRank) {
+      const rankLabel =
+        pct >= 95 ? (isRu ? '★ Легенда бухты' : '★ Cove Legend') :
+        pct >= 75 ? (isRu ? '★ Мастер глубин' : '★ Master Angler') :
+        pct >= 50 ? (isRu ? '★ Опытный рыбак' : '★ Veteran Angler') :
+        pct >= 25 ? (isRu ? '★ Бывалый' : '★ Tide Explorer') :
+        (isRu ? '★ Новичок' : '★ Rookie');
+      elRank.textContent = rankLabel;
+    }
 
     // Ordered tier indices
     const tierIndices = Array.from(buckets.keys()).sort((a, b) => (this.codexOrderDesc ? b - a : a - b));
 
-    // Render Class / Rarity Gradation Strip
-    const strip = document.getElementById('codex-tier-strip');
-    if (strip) {
-      strip.innerHTML = '';
+    // Populate Compact Rarity Filter Dropdown
+    const tierSelect = document.getElementById('codex-tier-select');
+    if (tierSelect) {
+      tierSelect.innerHTML = '';
+      const allOpt = document.createElement('option');
+      allOpt.value = 'all';
+      allOpt.textContent = `${t('codex_all_classes')} (${discoveredTotal}/${totalSpecies})`;
+      tierSelect.appendChild(allOpt);
 
-      const allPill = document.createElement('button');
-      allPill.type = 'button';
-      allPill.className = `tier-grad-pill ${this.codexTierFilter === 'all' ? 'active' : ''}`;
-      allPill.style.setProperty('--tier-col', '#e6be7a');
-      allPill.innerHTML = `
-        <span class="tier-grad-dot"></span>
-        <span>${t('codex_all_classes')}</span>
-        <span class="tier-grad-count">${discoveredTotal}/${totalSpecies}</span>
-        <span class="tier-grad-bar"><span style="width:${pct}%"></span></span>
-      `;
-      allPill.addEventListener('click', () => {
-        this.codexTierFilter = 'all';
-        this.renderBestiaryCodex(state, pool);
-      });
-      strip.appendChild(allPill);
-
-      // Always list pills in ascending rarity order so gradation reads naturally left -> right
       const ascIndices = Array.from(buckets.keys()).sort((a, b) => a - b);
       ascIndices.forEach((rIdx) => {
         const list = buckets.get(rIdx) || [];
         const tier = RARITY_TIERS[rIdx] || { name: 'Common', color: '#8d99ae', stars: 1 };
         const caughtInTier = list.filter((e) => Boolean(caughtMap[e.id])).length;
-        const tierPct = list.length > 0 ? Math.round((caughtInTier / list.length) * 100) : 0;
-        const isComplete = list.length > 0 && caughtInTier === list.length;
-
-        const pill = document.createElement('button');
-        pill.type = 'button';
-        pill.className = `tier-grad-pill ${this.codexTierFilter === rIdx ? 'active' : ''} ${isComplete ? 'is-complete' : ''}`.trim();
-        pill.style.setProperty('--tier-col', tier.color);
-        pill.innerHTML = `
-          <span class="tier-grad-dot"></span>
-          <span>${tRarity(tier.id, tier.name).toUpperCase()}</span>
-          <span class="tier-grad-count">${caughtInTier}/${list.length}${isComplete ? ' ★' : ''}</span>
-          <span class="tier-grad-bar"><span style="width:${tierPct}%"></span></span>
-        `;
-        pill.addEventListener('click', () => {
-          this.codexTierFilter = this.codexTierFilter === rIdx ? 'all' : rIdx;
-          this.renderBestiaryCodex(state, pool);
-        });
-        strip.appendChild(pill);
+        const opt = document.createElement('option');
+        opt.value = String(rIdx);
+        opt.textContent = `${tRarity(tier.id, tier.name)} (${caughtInTier}/${list.length})`;
+        tierSelect.appendChild(opt);
       });
+      tierSelect.value = this.codexTierFilter === 'all' ? 'all' : String(this.codexTierFilter);
     }
 
-    // Update Selected Specimen Spotlight Bookmark
+    const statusSelect = document.getElementById('codex-status-select');
+    if (statusSelect) {
+      statusSelect.value = this.codexStatusFilter || 'all';
+    }
+
+    // Update Permanent Right-Page Trophy Inspector (Auto-select first discovered fish if none selected)
     const spotEl = document.getElementById('codex-spotlight');
+    if (!this.codexSelectedId) {
+      const firstCaught = pool.find((p) => Boolean(caughtMap[p.id]));
+      this.codexSelectedId = (firstCaught || pool[0])?.id || null;
+    }
     const selectedEntry = this.codexSelectedId ? pool.find((p) => p.id === this.codexSelectedId) : null;
-    if (spotEl) {
-      if (!selectedEntry) {
-        spotEl.classList.add('hidden');
-      } else {
-        const rec = caughtMap[selectedEntry.id];
-        const rIdx = selectedEntry.rarityIndex ?? 1;
-        const tier = RARITY_TIERS[rIdx] || RARITY_TIERS[1];
-        const isCosmic = rIdx >= 10;
-        const starsStr =
-          (tier.stars || 0) >= 9
-            ? 'Ω'.repeat(Math.max(1, Math.min(5, tier.stars - 8)))
-            : (tier.stars || 0) > 0
-              ? '★'.repeat(Math.min(8, tier.stars))
-              : '·';
+    if (spotEl && selectedEntry) {
+      const rec = caughtMap[selectedEntry.id];
+      const rIdx = selectedEntry.rarityIndex ?? 1;
+      const tier = RARITY_TIERS[rIdx] || RARITY_TIERS[1];
+      const isCosmic = rIdx >= 10;
+      const starsStr =
+        (tier.stars || 0) >= 9
+          ? 'Ω'.repeat(Math.max(1, Math.min(5, tier.stars - 8)))
+          : (tier.stars || 0) > 0
+            ? '★'.repeat(Math.min(8, tier.stars))
+            : '·';
 
-        spotEl.classList.remove('hidden');
-        spotEl.classList.toggle('is-cosmic', isCosmic && Boolean(rec));
-        spotEl.style.setProperty('--spot-col', tier.color);
+      spotEl.classList.remove('hidden');
+      spotEl.classList.toggle('is-cosmic', isCosmic && Boolean(rec));
+      spotEl.style.setProperty('--spot-col', tier.color);
 
-        const imgEl = document.getElementById('spotlight-img');
-        if (imgEl) {
-          imgEl.src = selectedEntry.sprite?.dataUrl || '';
-          imgEl.classList.toggle('is-locked', !rec);
-        }
-        const tBadge = document.getElementById('spotlight-tier');
-        if (tBadge) {
-          tBadge.textContent = tRarity(tier.id, tier.name).toUpperCase();
-          tBadge.style.background = tier.color;
-        }
-        const sStars = document.getElementById('spotlight-stars');
-        if (sStars) sStars.textContent = starsStr;
-        const sName = document.getElementById('spotlight-name');
-        if (sName) sName.textContent = rec ? tItemName(selectedEntry.name) : `??? (${tRarity(tier.id, tier.name)})`;
-        const sMeta = document.getElementById('spotlight-meta');
-        if (sMeta) {
-          const habitat = this.getSpeciesHabitatHint(selectedEntry, true);
-          if (rec) {
-            sMeta.textContent = `${t('codex_spot_caught', {
-              c: rec.count,
-              w: Number(rec.maxWeight || 0).toFixed(2),
-              g: selectedEntry.baseGold || selectedEntry.baseValue || 10,
-              t: tRarity(tier.id, tier.name),
-            })}${habitat ? ` • ${habitat}` : ''}`;
-          } else {
-            sMeta.textContent = t('codex_spot_missing', {
-              t: tRarity(tier.id, tier.name),
-              z: habitat || t('zone_0'),
-            });
-          }
+      const imgEl = document.getElementById('spotlight-img');
+      if (imgEl) {
+        imgEl.src = selectedEntry.sprite?.dataUrl || '';
+        imgEl.classList.toggle('is-locked', !rec);
+      }
+      const tBadge = document.getElementById('spotlight-tier');
+      if (tBadge) {
+        tBadge.textContent = tRarity(tier.id, tier.name).toUpperCase();
+        tBadge.style.background = tier.color;
+      }
+      const sStars = document.getElementById('spotlight-stars');
+      if (sStars) sStars.textContent = starsStr;
+      const sName = document.getElementById('spotlight-name');
+      if (sName) sName.textContent = rec ? tItemName(selectedEntry.name) : `??? (${tRarity(tier.id, tier.name)})`;
+      const sMeta = document.getElementById('spotlight-meta');
+      if (sMeta) {
+        const habitat = this.getSpeciesHabitatHint(selectedEntry, true);
+        if (rec) {
+          sMeta.textContent = `${t('codex_spot_caught', {
+            c: rec.count,
+            w: Number(rec.maxWeight || 0).toFixed(2),
+            g: selectedEntry.baseGold || selectedEntry.baseValue || 10,
+            t: tRarity(tier.id, tier.name),
+          })}${habitat ? ` • ${habitat}` : ''}`;
+        } else {
+          sMeta.textContent = t('codex_spot_missing', {
+            t: tRarity(tier.id, tier.name),
+            z: habitat || t('zone_0'),
+          });
         }
       }
     }
@@ -1899,13 +2450,8 @@ export class UIManager {
       const tier = RARITY_TIERS[rIdx] || { name: 'Common', color: '#8d99ae', stars: 1 };
       const tierPct = allInTier.length > 0 ? Math.round((caughtInTier / allInTier.length) * 100) : 0;
       const isComplete = allInTier.length > 0 && caughtInTier === allInTier.length;
-      const isCosmic = rIdx >= 10;
-      const starsStr =
-        (tier.stars || 0) >= 9
-          ? 'Ω'.repeat(Math.max(1, Math.min(5, tier.stars - 8)))
-          : (tier.stars || 0) > 0
-            ? '★'.repeat(Math.min(8, tier.stars))
-            : '·';
+      const isCosmic = rIdx >= 6;
+      const starsStr = (tier.stars || 0) > 0 ? '★'.repeat(Math.min(6, tier.stars)) : '·';
 
       const chapter = document.createElement('section');
       chapter.className = 'bestiary-chapter';
@@ -1952,7 +2498,7 @@ export class UIManager {
     });
 
     if (!renderedAny) {
-      chaptersRoot.innerHTML = `<div class="empty-state-box">No specimens match this filter yet. Cast your line to discover more!</div>`;
+      chaptersRoot.innerHTML = `<div class="empty-state-box">${t('codex_empty')}</div>`;
     }
   }
 
@@ -1984,59 +2530,6 @@ export class UIManager {
       ? `<span class="craft-req-chip ${goldMet ? 'is-met' : ''}">${t('req_gold', { need: ev.goldNeed.toLocaleString() })}</span>`
       : '';
     return `<div class="wb-mini-icons">${miniSlots.join('')}${goldChip}</div>`;
-  }
-
-  renderChestTab(state) {
-    const gridEl = document.getElementById('chest-storage-grid');
-    const countEl = document.getElementById('shop-chest-count');
-    const inv = Array.isArray(state.inventory) ? state.inventory : [];
-    if (countEl) countEl.textContent = `${inv.length}`;
-    if (!gridEl) return;
-
-    gridEl.innerHTML = '';
-    const filter = this.chestFilter || 'all';
-    const filtered = inv.filter((it) => {
-      if (filter === 'fish') return it.category === 'fish';
-      if (filter === 'artifact') return it.category === 'artifact';
-      if (filter === 'locked') return this.lockedFishUids.has(it.uid);
-      return true;
-    }).sort((a, b) => (b.rarityIndex - a.rarityIndex) || (b.goldValue - a.goldValue));
-
-    if (filtered.length === 0) {
-      gridEl.innerHTML = `<div class="empty-state-box">${t('chest_empty')}</div>`;
-      return;
-    }
-
-    const pool = this.catalog?.lootCatalog || [];
-    filtered.forEach((it) => {
-      const catEntry = pool.find((p) => p.id === it.itemId || p.name === it.name);
-      const sprUrl = it.sprite?.dataUrl || catEntry?.sprite?.dataUrl || '';
-      const rColor = it.rarityColor || RARITY_TIERS[it.rarityIndex]?.color || '#8aa5b5';
-      const isLocked = this.lockedFishUids.has(it.uid);
-
-      const card = document.createElement('div');
-      card.className = `chest-item-card ${isLocked ? 'is-kept' : ''}`.trim();
-      card.style.setProperty('--item-col', rColor);
-      card.innerHTML = `
-        <div class="chest-item-head">
-          <span class="chest-tier-dot" style="background:${rColor}"></span>
-          <span class="chest-tier-lbl">${tRarity(it.rarityId, it.rarityName || '').toUpperCase()}</span>
-          <span class="chest-val">${it.goldValue} ${t('unit_gold')}</span>
-        </div>
-        <div class="chest-item-thumb">${sprUrl ? `<img src="${sprUrl}" alt="${tItemName(it.name)}" />` : ''}</div>
-        <div class="chest-item-name">${tItemName(it.name)}</div>
-        <div class="chest-item-sub">${Number(it.weightKg || 0).toFixed(2)} ${t('unit_kg')}</div>
-        <button type="button" class="chest-keep-btn ${isLocked ? 'is-kept' : ''}">
-          ${isLocked ? t('chest_unlock_btn') : t('chest_lock_btn')}
-        </button>
-      `;
-      card.querySelector('button').addEventListener('click', () => {
-        if (this.lockedFishUids.has(it.uid)) this.lockedFishUids.delete(it.uid);
-        else this.lockedFishUids.add(it.uid);
-        this.renderChestTab(state);
-      });
-      gridEl.appendChild(card);
-    });
   }
 
   getSpeciesHabitatHint(entry, includeBiome = true) {
@@ -2208,7 +2701,7 @@ export class UIManager {
       const bonuses = tRodBonuses(item.bonuses);
       const iconUrl = this.getGearIconUrl(cat, item);
 
-      let bottomLeftHtml = `<span class="rod-hint">Ур. ${item.tier}/5</span>`;
+      let bottomLeftHtml = `<span class="rod-hint">${t('upg_lvl_prefix', { lvl: item.tier, max: 5 })}</span>`;
       let actionHtml = '';
       let canClick = false;
 
@@ -2217,6 +2710,10 @@ export class UIManager {
       } else if (isOwned) {
         canClick = true;
         actionHtml = `<button type="button" class="wood-action-btn accent">${t('gear_equip_btn')}</button>`;
+      } else if (item.source === 'donate') {
+        bottomLeftHtml = `<span class="rod-hint">${t('donat_price_badge')}</span>`;
+        canClick = true;
+        actionHtml = `<button type="button" class="wood-action-btn accent">${t('donat_open_pack_btn')}</button>`;
       } else {
         const ev = evaluateCraftRecipe(state, item.recipe);
         bottomLeftHtml = this.buildRecipeChipsHtml(state, item.recipe);
@@ -2224,6 +2721,8 @@ export class UIManager {
         actionHtml = `<button type="button" class="wood-action-btn ${ev.canCraft ? 'accent' : ''}">${t('wb_go_workbench')}</button>`;
       }
 
+      const badgeLabel = item.source === 'donate' ? t('rod_src_donate') : `T${item.tier}`;
+      const badgeCls = item.source === 'donate' ? 'src-donate' : 'src-shop';
       const card = document.createElement('div');
       card.className = `rod-card ${isEquipped ? 'is-equipped' : ''} ${!isOwned ? 'is-locked is-shop-locked' : ''}`.trim();
       card.innerHTML = `
@@ -2234,7 +2733,7 @@ export class UIManager {
           <div class="rod-info">
             <div class="rod-title-row">
               <h3 class="rod-name">${gText.name}</h3>
-              <span class="rod-source-badge src-shop">T${item.tier}</span>
+              <span class="rod-source-badge ${badgeCls}">${badgeLabel}</span>
             </div>
             <p class="rod-desc">${gText.desc}</p>
             <div class="rod-bonus-row">
@@ -2253,6 +2752,8 @@ export class UIManager {
         btn.addEventListener('click', () => {
           if (isOwned) {
             if (this.cb.onCraftOrEquipGear) this.cb.onCraftOrEquipGear(cat, item.id);
+          } else if (item.source === 'donate') {
+            this.openDonateModal(state);
           } else {
             this.openWorkbenchCategory(cat);
           }
@@ -2273,20 +2774,33 @@ export class UIManager {
     if (!listEl) return;
 
     listEl.innerHTML = '';
-    const filter = this.rodSourceFilter || 'all';
-    const visibleRods = UNIQUE_RODS.filter((r) => filter === 'all' || r.source === filter);
+    const ownedFilter = this.rodOwnedFilter || 'all';
+    const visibleRods = UNIQUE_RODS
+      .filter((r) => {
+        const isOwned = unlocked.includes(r.id);
+        if (ownedFilter === 'owned') return isOwned;
+        if (ownedFilter === 'locked') return !isOwned;
+        return true;
+      })
+      .slice()
+      .sort((a, b) => {
+        const rankA = equippedId === a.id ? 0 : unlocked.includes(a.id) ? 1 : 2;
+        const rankB = equippedId === b.id ? 0 : unlocked.includes(b.id) ? 1 : 2;
+        return rankA - rankB;
+      });
 
     visibleRods.forEach((rod) => {
       const isOwned = unlocked.includes(rod.id);
       const isEquipped = equippedId === rod.id;
       const rodText = tRod(rod);
       const bonuses = tRodBonuses(rod.bonuses);
-      const sprUrl = this.catalog.rods?.[rod.id]?.dataUrl || `./assets/rods/${rod.id}.png`;
+      const sprUrl = this.catalog.rods?.[rod.id]?.dataUrl || (rod.donatKey ? `./assets/donat/${rod.donatKey}.png` : `./assets/rods/${rod.id}.png`);
 
       const srcBadgeKey =
         rod.source === 'shop' ? 'rod_src_shop' :
         rod.source === 'bestiary' ? 'rod_src_bestiary' :
         rod.source === 'npc' ? 'rod_src_npc' :
+        rod.source === 'donate' ? 'rod_src_donate' :
         'rod_src_drop';
       const srcClass = `src-${rod.source}`;
 
@@ -2296,6 +2810,8 @@ export class UIManager {
         actionHtml = `<button type="button" class="wood-action-btn" disabled>${t('rod_equipped')}</button>`;
       } else if (isOwned) {
         actionHtml = `<button type="button" class="wood-action-btn accent">${t('rod_equip')}</button>`;
+      } else if (rod.source === 'donate') {
+        actionHtml = `<button type="button" class="wood-action-btn accent">${t('donat_open_pack_btn')}</button>`;
       } else if (rod.source === 'shop') {
         const ev = evaluateCraftRecipe(state, rod.recipe);
         bottomLeftHtml = rod.recipe ? this.buildRecipeChipsHtml(state, rod.recipe) : bottomLeftHtml;
@@ -2334,10 +2850,12 @@ export class UIManager {
       `;
 
       const btn = card.querySelector('button');
-      if (btn && !btn.disabled && (isOwned || rod.source === 'shop')) {
+      if (btn && !btn.disabled && (isOwned || rod.source === 'shop' || rod.source === 'donate')) {
         btn.addEventListener('click', () => {
           if (isOwned) {
             if (this.cb.onBuyOrEquipRod) this.cb.onBuyOrEquipRod(rod.id);
+          } else if (rod.source === 'donate') {
+            this.openDonateModal(state);
           } else {
             this.openWorkbenchCategory('rod');
           }
@@ -2345,6 +2863,48 @@ export class UIManager {
       }
       listEl.appendChild(card);
     });
+  }
+
+  syncWorkbenchAutoLocks(state) {
+    if (!state || !Array.isArray(state.inventory)) return;
+    const invUids = new Set(state.inventory.map((f) => f.uid));
+    for (const uid of Array.from(this.lockedFishUids)) {
+      if (!invUids.has(uid)) this.lockedFishUids.delete(uid);
+    }
+    for (const uid of Array.from(this.manuallyUnlockedFishUids)) {
+      if (!invUids.has(uid)) this.manuallyUnlockedFishUids.delete(uid);
+    }
+    for (const uid of Array.from(this.workbenchAutoLockedUids)) {
+      if (!invUids.has(uid)) this.workbenchAutoLockedUids.delete(uid);
+    }
+
+    const { neededNames } = getWorkbenchStatus(state);
+    const reservedBySpecies = new Set();
+
+    // First note species that are already locked by the player
+    for (const f of state.inventory) {
+      if (this.lockedFishUids.has(f.uid) && neededNames.has(f.name)) {
+        reservedBySpecies.add(f.name);
+      }
+    }
+
+    // Auto-lock 1 specimen of each species needed for an uncrafted Workbench recipe,
+    // unless the player explicitly unlocked that specimen!
+    for (const f of state.inventory) {
+      if (!neededNames.has(f.name)) {
+        if (this.workbenchAutoLockedUids.has(f.uid)) {
+          this.workbenchAutoLockedUids.delete(f.uid);
+          this.lockedFishUids.delete(f.uid);
+        }
+        continue;
+      }
+      if (this.manuallyUnlockedFishUids.has(f.uid)) continue;
+      if (!reservedBySpecies.has(f.name)) {
+        reservedBySpecies.add(f.name);
+        this.lockedFishUids.add(f.uid);
+        this.workbenchAutoLockedUids.add(f.uid);
+      }
+    }
   }
 
   renderShopAndModals(state) {
@@ -2360,15 +2920,16 @@ export class UIManager {
       const unlocked = unlockedBaits.includes(b.id);
       const baitIcon = this.getBaitIconUrl(b.baitIndex);
       const gText = tGear(b);
+      const isDonateLocked = !unlocked && b.source === 'donate';
       const btn = document.createElement('button');
       btn.className = `bait-row-btn ${state.selectedBaitId === b.id ? 'selected' : ''}`;
-      btn.disabled = !unlocked;
+      btn.disabled = !unlocked && !isDonateLocked;
       btn.innerHTML = `
         <img src="${baitIcon}" alt="" />
         <div>
           <div><strong>${gText.name}</strong></div>
           <div style="font-size:9px;color:#593826">
-            ${unlocked ? tRodBonuses(b.bonuses).join(' • ') : t('gear_craft_btn')}
+            ${unlocked ? tRodBonuses(b.bonuses).join(' • ') : isDonateLocked ? t('donat_open_pack_btn') : t('gear_craft_btn')}
           </div>
         </div>
       `;
@@ -2377,28 +2938,20 @@ export class UIManager {
           this.cb.onSelectBait(b.id);
           this.baitPopover.classList.add('hidden');
         });
+      } else if (isDonateLocked) {
+        btn.addEventListener('click', () => {
+          this.baitPopover.classList.add('hidden');
+          this.openDonateModal(state);
+        });
       }
       this.baitPopoverList.appendChild(btn);
     });
 
-    // 1. Active 4-Slot Loadout Bar (Rod + Reel + Line + Bait)
+    // 1. Active Loadout Showcase (removed from Gear tab for minimalist UI; keep safe guard)
     const showcase = document.getElementById('equipment-showcase');
-    const equippedRod = UNIQUE_RODS.find((r) => r.id === state.equippedRodId) || UNIQUE_RODS[0];
-    const equippedReel = CRAFTABLE_REELS.find((r) => r.id === state.equippedReelId) || CRAFTABLE_REELS[0];
-    const equippedLine = CRAFTABLE_LINES.find((l) => l.id === state.equippedLineId) || CRAFTABLE_LINES[0];
-    const equippedBait = CRAFTABLE_BAITS.find((b) => b.id === state.selectedBaitId) || CRAFTABLE_BAITS[0];
-
-    const rodIconUrl = this.catalog.rods?.[equippedRod?.id]?.dataUrl || '';
-    const reelIconUrl = this.getGearIconUrl('reel', equippedReel);
-    const lineIconUrl = this.getGearIconUrl('line', equippedLine);
-    const baitIconUrl = this.getGearIconUrl('bait', equippedBait);
-
-    showcase.innerHTML = `
-      <span class="equip-chip"><img src="${rodIconUrl}" alt=""/> ${tRod(equippedRod).name}</span>
-      <span class="equip-chip"><img src="${reelIconUrl}" alt=""/> ${tGear(equippedReel).name}</span>
-      <span class="equip-chip"><img src="${lineIconUrl}" alt=""/> ${tGear(equippedLine).name}</span>
-      <span class="equip-chip"><img src="${baitIconUrl}" alt=""/> ${tGear(equippedBait).name}</span>
-    `;
+    if (showcase) {
+      showcase.innerHTML = '';
+    }
 
     // 1b. Unique Collectible Rods Tab (20 Rods: Craft / Bestiary / Fished-Up Drops / NPC)
     this.renderRodsTab(state);
@@ -2409,19 +2962,38 @@ export class UIManager {
     // 2. Craftable Tackle Grid (Reels / Lines / Baits)
     this.renderGearCraftTab(state);
 
-    // 3. Fish & Junk Market Tab (Harbor Ice Cooler & Brass Weighing Scale)
+    // 3. Fish & Junk Market Tab (Minimalist Ice Tray & Scale + Auto-Lock Workbench Fish)
     this._lastShopState = state;
+    this.syncWorkbenchAutoLocks(state);
     document.getElementById('shop-fish-count').textContent = `${state.inventory.length}`;
+    const sellableGold = state.inventory.reduce(
+      (sum, f) => (this.lockedFishUids.has(f.uid) ? sum : sum + (Number(f.goldValue) || 0)),
+      0,
+    );
     const totalGold = state.inventory.reduce((sum, f) => sum + f.goldValue, 0);
     const totalWeight = state.inventory.reduce((sum, f) => sum + (Number(f.weightKg) || 0), 0);
-    const junkItems = state.inventory.filter((f) => f.category === 'junk');
-    document.getElementById('basket-total-gold').textContent = `${totalGold.toLocaleString()} ${t('unit_gold')}`;
+    const elBasketGold = document.getElementById('basket-total-gold');
+    if (elBasketGold) elBasketGold.textContent = `${totalGold.toLocaleString()} ${t('unit_gold')}`;
     const elTotalWeight = document.getElementById('basket-total-weight');
     if (elTotalWeight) elTotalWeight.textContent = `${totalWeight.toFixed(1)} ${t('unit_kg')}`;
     const btnSellAll = document.getElementById('btn-sell-all');
-    if (btnSellAll) btnSellAll.disabled = state.inventory.length === 0;
+    const hasSellable = state.inventory.some((f) => !this.lockedFishUids.has(f.uid));
+    if (btnSellAll) {
+      btnSellAll.disabled = !hasSellable;
+      btnSellAll.textContent = hasSellable
+        ? `${t('btn_sell_all')} (+${sellableGold.toLocaleString()} ${t('unit_gold')})`
+        : t('btn_sell_all');
+    }
+    const btnSellAllAd = document.getElementById('btn-sell-all-ad');
+    if (btnSellAllAd) {
+      btnSellAllAd.disabled = !hasSellable;
+      btnSellAllAd.textContent = t('ad_sell_all_2x', { g: (sellableGold * 2).toLocaleString() });
+    }
 
     const invList = document.getElementById('inventory-fish-list');
+    const prevScrollTop = invList ? invList.scrollTop : 0;
+    const prevCount = this._lastMarketInvCount ?? -1;
+    this._lastMarketInvCount = state.inventory.length;
     invList.innerHTML = '';
     let selectedItem = null;
 
@@ -2445,21 +3017,28 @@ export class UIManager {
 
       selectedItem = sortedInv.find((it) => it.uid === this.selectedMarketUid) || sortedInv[0];
       this.selectedMarketUid = selectedItem ? selectedItem.uid : null;
-      const { neededNames: wbNeededNames } = getWorkbenchStatus(state);
+
+      const padlockSvg = `<svg class="ice-lock-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`;
 
       sortedInv.forEach((item) => {
-        const catalogEntry = pool.find((p) => p.id === item.itemId) || pool[0];
+        const catalogEntry =
+        pool.find((p) => p.id === item.itemId && (!item.name || p.name === item.name)) ||
+        (item.name ? pool.find((p) => p.name === item.name) : null) ||
+        pool.find((p) => p.id === item.itemId) ||
+        pool[0];
         const sprUrl = item.sprite?.dataUrl || catalogEntry?.sprite?.dataUrl || '';
         const rIdx = item.rarityIndex ?? catalogEntry?.rarityIndex ?? 0;
         const rColor = item.rarityColor || catalogEntry?.rarityColor || RARITY_TIERS[rIdx]?.color || '#6ba6be';
         const rName = item.rarityName || catalogEntry?.rarityName || RARITY_TIERS[rIdx]?.name || 'COMMON';
-        const sizeTag = item.sizeShort ? `[${item.sizeShort}] ` : '';
         const isSelected = selectedItem && item.uid === selectedItem.uid;
         const isLocked = this.lockedFishUids.has(item.uid);
-        const isNeededForWb = wbNeededNames.has(item.name);
+        const isWbAutoLock = isLocked && this.workbenchAutoLockedUids.has(item.uid);
+        const lockTitle = isWbAutoLock
+          ? (t('tab_sell') === 'Рынок' ? 'Отложено для верстака' : 'Reserved for Workbench')
+          : (t('tab_sell') === 'Рынок' ? 'Защищено от продажи' : 'Protected from sale');
 
-        const isRareGlow = rIdx >= 3 && rIdx !== 5;
-        const isLegendGlow = rIdx >= 6;
+        const isRareGlow = rIdx >= 3;
+        const isLegendGlow = rIdx >= 5;
         const sparkleHtml = isRareGlow
           ? `<div class="inv-fx-particles" aria-hidden="true">
               <span class="inv-sparkle is-star" style="left:16%;top:20%;animation-delay:0s"></span>
@@ -2471,21 +3050,20 @@ export class UIManager {
 
         const card = document.createElement('button');
         card.type = 'button';
-        card.className = `ice-catch-card ${isLegendGlow ? 'card-cosmic is-legend-glow' : ''} ${isRareGlow ? 'is-rare-glow' : ''} ${isSelected ? 'is-selected' : ''}`.trim();
+        card.className = `ice-catch-card ${isLegendGlow ? 'card-cosmic is-legend-glow' : ''} ${isRareGlow ? 'is-rare-glow' : ''} ${isSelected ? 'is-selected' : ''} ${isLocked ? 'is-locked' : ''} ${isWbAutoLock ? 'is-wb-locked' : ''}`.trim();
+        card.dataset.rarity = item.rarityId || RARITY_TIERS[rIdx]?.id || 'common';
         card.style.setProperty('--card-accent', rColor);
         const locName = tItemName(item.name || 'Unknown Catch');
-        const locSizeTag = item.sizeShort ? `[${tSizeShort(item.sizeShort)}] ` : '';
         card.innerHTML = `
           <div class="ice-card-top">
             <span class="ice-tier-pill">${tRarity(item.rarityId, rName).toUpperCase()}</span>
-            ${isNeededForWb ? `<span class="ice-wb-badge">${t('wb_badge_market')}</span>` : ''}
-            <span class="ice-lock-pin">${isLocked ? '★' : ''}</span>
+            ${isLocked ? `<span class="ice-lock-pin is-locked ${isWbAutoLock ? 'is-wb-lock' : ''}" title="${lockTitle}">${padlockSvg}</span>` : ''}
           </div>
           <div class="ice-card-icon-wrap">
             ${sparkleHtml}
             <img class="ice-card-sprite" src="${sprUrl}" alt="" />
           </div>
-          <div class="ice-card-name" title="${locName}">${locSizeTag}${locName}</div>
+          <div class="ice-card-name" title="${locName}">${locName}</div>
           <div class="ice-card-footer">
             <span class="ice-card-weight">${item.weightKg ?? 0} ${t('unit_kg')}</span>
             <span class="ice-paper-tag">+${item.goldValue ?? 0} ${t('unit_gold')}</span>
@@ -2497,6 +3075,8 @@ export class UIManager {
         });
         invList.appendChild(card);
       });
+      // Keep scroll steady if fish count changed while Market is open; reset cleanly on first open
+      invList.scrollTop = prevCount === -1 ? 0 : Math.min(prevScrollTop, invList.scrollHeight);
     }
 
     this.renderHarborScale(selectedItem, pool);
@@ -2505,29 +3085,39 @@ export class UIManager {
     const caughtCount = Object.keys(state.caughtSpecies || {}).length;
     this.renderBestiaryCodex(state, pool);
 
-    // 6. Per-Biome Shore Auto-Rod Builder & Mode Config Modal
+    // 6. Per-Biome Shore Auto-Rod Builder & Compact 2-Column 5-Star Workshop
     const activeBiomeObj = BIOMES.find((b) => b.id === state.currentBiomeId) || BIOMES[0];
     const activeBiomeId = activeBiomeObj.id;
-    const slotState = (state.biomeWinches && state.biomeWinches[activeBiomeId]) || { built: activeBiomeId === 'peninsula', tier: 1, mode: 'speed' };
+    const slotState = normalizeWinchSlotState(state.biomeWinches && state.biomeWinches[activeBiomeId]);
     const costs = getBiomeWinchCosts(activeBiomeId);
-    document.getElementById('winch-modal-title').textContent = `${t('winch_title')} — ${tBiome(activeBiomeObj).name}`;
+    document.getElementById('winch-modal-title').textContent = `${t('winch_title')} · ${tBiome(activeBiomeObj).name}`;
     const winchBody = document.getElementById('winch-modal-body');
+
+    // Uniform 16px stroke-1.75 SVG line icons (zero emojis)
+    const autorodIcons = {
+      speed: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>`,
+      quality: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 12c.94-3.46 4.94-6 8.5-6 3.56 0 6.06 2.54 7 6-.94 3.47-3.44 6-7 6s-7.56-2.53-8.5-6Z"/><path d="M18 12v.5"/><path d="M2 8.5 6.5 12 2 15.5"/></svg>`,
+      offlineSpeed: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>`,
+      offlineTime: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15.5 14"/></svg>`,
+      crateCap: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>`,
+      multiCatch: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 4.9-9 4.9-9-4.9Z"/><path d="m3 12 9 4.9 9-4.9"/><path d="m3 17 9 4.9 9-4.9"/></svg>`,
+    };
 
     if (!slotState.built) {
       const hasToken = (state.winchTokens || 0) > 0;
       const canBuild = hasToken || state.gold >= costs.buildCost;
       const winchIcon = this.catalog?.biomes?.auto_rod_winch?.dataUrl || s2.autoFisher.winchRigs[0].dataUrl;
       winchBody.innerHTML = `
-        <div style="display:flex;align-items:center;gap:14px;padding:12px;background:var(--parchment-card);border:2px solid var(--wood-border)">
-          <img src="${winchIcon}" style="width:52px;height:52px;object-fit:contain" alt="" />
-          <div style="flex:1">
-            <h3 style="font-size:12px;margin-bottom:4px">${t('winch_construct_title')}</h3>
-            <p style="font-size:10px;color:#593826;line-height:1.4">
-              ${t('winch_construct_desc')}
-            </p>
+        <div class="autorod-build-card">
+          <div class="autorod-rig-plate">
+            <img src="${winchIcon}" alt="" />
+          </div>
+          <div class="autorod-build-copy">
+            <h3>${t('winch_construct_title')}</h3>
+            <p>${t('winch_construct_desc')}</p>
           </div>
           <button id="btn-build-winch-now" class="wood-action-btn ${canBuild ? 'accent' : ''}" ${!canBuild ? 'disabled' : ''}>
-            ${hasToken ? t('winch_build_kit') : t('winch_build_gold', { c: costs.buildCost })}
+            ${hasToken ? t('winch_build_kit') : t('winch_build_gold', { c: costs.buildCost.toLocaleString() })}
           </button>
         </div>
       `;
@@ -2537,53 +3127,155 @@ export class UIManager {
         });
       }
     } else {
-      const tier = slotState.tier || 1;
-      const isMaxTier = tier >= 3;
-      const upgCost = tier === 1 ? costs.tier2Cost : costs.tier3Cost;
       const hasToken = (state.winchTokens || 0) > 0;
-      const canUpg = !isMaxTier && (hasToken || state.gold >= upgCost);
-      const rigSprUrl = this.catalog?.biomes?.auto_rod_winch?.dataUrl || s2.autoFisher.winchRigs[Math.min(2, tier - 1)].dataUrl;
+      const totalStars = getAutoRodTotalStars(slotState);
+      const maxTotalStars = AUTO_ROD_UPGRADES.length * MAX_AUTO_ROD_STARS;
+      const visualTierIdx = totalStars >= 20 ? 2 : totalStars >= 10 ? 1 : 0;
+      const rigSprUrl = this.catalog?.biomes?.auto_rod_winch?.dataUrl || s2.autoFisher.winchRigs[visualTierIdx].dataUrl;
       const autoLvl = state.upgrades?.autoEfficiency || 1;
-      const liveCycleSec = getAutoRodCycleSec(tier, slotState.mode || 'speed', autoLvl);
+      const onlineSec = getAutoRodCycleSec(slotState, autoLvl);
+      const offlineSlowdown = getAutoRodOfflineSlowdown(slotState);
+      const offlineSec = getAutoRodOfflineCycleSec(slotState, autoLvl);
+      const offlineHours = getAutoRodOfflineMaxHours(slotState);
+      const doublePct = getAutoRodDoubleCatchChance(slotState);
+      const qualityStars = slotState.upgrades.quality || 0;
+      const crateInfo = this.cb.getCrateInfo ? this.cb.getCrateInfo() : { count: 0, max: 15 };
+      const cratePct = Math.min(100, Math.round((crateInfo.count / Math.max(1, crateInfo.max)) * 100));
+      const odds = this.cb.getAutoRodOdds ? this.cb.getAutoRodOdds(qualityStars) : null;
+      const activeBreakdown = (odds?.breakdown || []).filter((b) => !b.locked && b.pct >= 0.05);
+
+      const spectrumBarHtml = activeBreakdown
+        .map((b) => `<span class="autorod-bar-seg" style="width:${b.pct.toFixed(2)}%;background:${b.tier.color}" title="${tRarity(b.tier.id)} ${b.pct.toFixed(1)}%"></span>`)
+        .join('');
+
+      const legendHtml = activeBreakdown
+        .map((b) => {
+          const pctStr = b.pct >= 10 ? Math.round(b.pct) : b.pct.toFixed(1);
+          return `<span class="autorod-legend-item"><span class="autorod-odd-dot" style="background:${b.tier.color}"></span><span class="autorod-legend-name">${tRarity(b.tier.id)}</span><span class="autorod-legend-pct tabular">${pctStr}%</span></span>`;
+        })
+        .join('');
+
+      const maxSizeNote = qualityStars >= 5 ? t('winch_spec_maxsize_royal') : t('winch_spec_maxsize_giant');
+      const slowStr = offlineSlowdown.toFixed(offlineSlowdown % 1 === 0 ? 0 : 1);
 
       winchBody.innerHTML = `
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;background:var(--parchment-card);border:2px solid var(--wood-border);margin-bottom:10px">
-          <div style="display:flex;align-items:center;gap:12px">
-            <img src="${rigSprUrl}" style="width:48px;height:48px;object-fit:contain" alt="" />
-            <div>
-              <div style="font-size:12px;font-weight:700">${t('winch_tier_title', { t: tier })}</div>
-              <div style="font-size:10px;color:#593826">${t('winch_tier_desc')}</div>
+        <div class="autorod-dashboard">
+          <div class="autorod-top-strip">
+            <div class="autorod-rig-summary">
+              <div class="autorod-rig-plate">
+                <img src="${rigSprUrl}" alt="" />
+              </div>
+              <div class="autorod-rig-meta">
+                <div class="autorod-rating-row">
+                  <span class="autorod-rating-val tabular">${t('winch_stars_total', { s: totalStars, max: maxTotalStars })}</span>
+                  <button id="btn-winch-collect" class="autorod-collect-btn">${t('autocatch_open_btn', { c: crateInfo.count })}</button>
+                </div>
+                <div class="autorod-crate-row">
+                  <span class="autorod-crate-label">${t('winch_spec_crate')}</span>
+                  <div class="autorod-crate-track"><span class="autorod-crate-fill" style="width:${cratePct}%"></span></div>
+                  <span class="autorod-crate-num tabular">${crateInfo.count}/${crateInfo.max}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="autorod-telemetry-grid">
+              <div class="autorod-stat-cell">
+                <div class="autorod-stat-label"><span class="autorod-ico">${autorodIcons.speed}</span>${t('winch_spec_online')}</div>
+                <div class="autorod-stat-value tabular">${t('winch_spec_online_val', { s: onlineSec })}</div>
+              </div>
+              <div class="autorod-stat-cell">
+                <div class="autorod-stat-label"><span class="autorod-ico">${autorodIcons.offlineSpeed}</span>${t('winch_spec_offline')}</div>
+                <div class="autorod-stat-value tabular">${t('winch_spec_offline_val', { s: offlineSec })}</div>
+                <div class="autorod-stat-sub tabular">${t('winch_spec_offline_sub', { m: slowStr })}</div>
+              </div>
+              <div class="autorod-stat-cell">
+                <div class="autorod-stat-label"><span class="autorod-ico">${autorodIcons.offlineTime}</span>${t('winch_spec_offline_time')}</div>
+                <div class="autorod-stat-value tabular">${t('winch_spec_offline_time_val', { h: offlineHours })}</div>
+              </div>
+              <div class="autorod-stat-cell">
+                <div class="autorod-stat-label"><span class="autorod-ico">${autorodIcons.multiCatch}</span>${t('winch_spec_double')}</div>
+                <div class="autorod-stat-value tabular">${doublePct}%</div>
+              </div>
             </div>
           </div>
-          <button id="btn-upg-winch-tier" class="wood-action-btn ${canUpg ? 'accent' : ''}" ${!canUpg ? 'disabled' : ''}>
-            ${isMaxTier ? t('winch_max') : hasToken ? t('winch_upg_kit') : t('winch_upg_gold', { c: upgCost })}
-          </button>
+
+          <div class="autorod-spectrum-card">
+            <div class="autorod-spectrum-head">
+              <span class="autorod-section-label">${t('winch_spec_catches_head')}</span>
+              <span class="autorod-catches-note">${maxSizeNote}</span>
+            </div>
+            <div class="autorod-spectrum-bar">${spectrumBarHtml}</div>
+            <div class="autorod-legend-row">${legendHtml}</div>
+          </div>
+
+          <div class="autorod-upgrades-section">
+            <div class="autorod-section-label">${t('winch_upgrades_head')}</div>
+            <div class="autorod-upgrades-grid" id="winch-star-upgrades"></div>
+          </div>
         </div>
-        <div style="padding:8px 10px;background:#e4efe9;border:2px solid #4d7082;margin-bottom:12px;font-size:10px;line-height:1.5;color:#142630">
-          <div><strong>${t('winch_spec_rate', { s: liveCycleSec })}</strong></div>
-          <div style="color:#2e5062">${t('winch_spec_odds')}</div>
-        </div>
-        <div style="font-size:11px;font-weight:700;margin-bottom:4px">${t('winch_mode_head')}</div>
-        <div class="drone-modes-row" id="winch-drone-modes"></div>
       `;
-      if (canUpg) {
-        document.getElementById('btn-upg-winch-tier').addEventListener('click', () => {
-          this.cb.onUpgradeWinchSlot(this.activeWinchSlotId);
-        });
+
+      const collectBtn = document.getElementById('btn-winch-collect');
+      if (collectBtn && this.cb.onCollectCrate) {
+        collectBtn.addEventListener('click', () => this.cb.onCollectCrate());
       }
-      const modesWrap = document.getElementById('winch-drone-modes');
-      DRONE_MODES.forEach((dm) => {
-        const dmt = tDroneMode(dm);
-        const dSpr = s2.autoFisher.drones[Math.min(s2.autoFisher.drones.length - 1, dm.droneSpriteIdx)];
-        const b = document.createElement('button');
-        b.className = `drone-mode-btn ${slotState.mode === dm.id ? 'active' : ''}`;
-        b.innerHTML = `
-          <img src="${dSpr ? dSpr.dataUrl : ''}" alt="" />
-          <strong>${dmt.name}</strong>
-          <span style="color:#593826;line-height:1.3">${dmt.desc}</span>
+
+      const formatVal = (trackId, stars) => {
+        const def = AUTO_ROD_UPGRADES.find((u) => u.id === trackId);
+        const v = def.values[stars];
+        if (trackId === 'speed') return `${v}${t('winch_unit_sec')}`;
+        if (trackId === 'quality') return `${stars}★`;
+        if (trackId === 'offlineSpeed') return `÷${v}`;
+        if (trackId === 'offlineTime') return `${v}${t('winch_unit_hr')}`;
+        if (trackId === 'crateCap') return `+${v}`;
+        if (trackId === 'multiCatch') return `${v}%`;
+        return String(v);
+      };
+
+      const gridWrap = document.getElementById('winch-star-upgrades');
+      AUTO_ROD_UPGRADES.forEach((upg) => {
+        const stars = slotState.upgrades[upg.id] || 0;
+        const isMax = stars >= MAX_AUTO_ROD_STARS;
+        const upgCost = getAutoRodUpgradeCost(activeBiomeId, upg.id, stars);
+        const canUpg = !isMax && (hasToken || state.gold >= upgCost);
+
+        let starsHtml = '';
+        for (let i = 0; i < MAX_AUTO_ROD_STARS; i++) {
+          starsHtml += `<span class="autorod-star ${i < stars ? 'filled' : ''}">★</span>`;
+        }
+
+        const valProgression = isMax
+          ? `<span class="autorod-val-next tabular">${formatVal(upg.id, stars)}</span>`
+          : `<span class="autorod-val-cur tabular">${formatVal(upg.id, stars)}</span><span class="autorod-val-arrow">→</span><span class="autorod-val-next tabular">${formatVal(upg.id, stars + 1)}</span>`;
+
+        const card = document.createElement('div');
+        card.className = `autorod-upg-card ${isMax ? 'is-max' : ''}`;
+        card.innerHTML = `
+          <div class="autorod-upg-top">
+            <div class="autorod-upg-title-wrap">
+              <span class="autorod-ico">${autorodIcons[upg.id] || autorodIcons.speed}</span>
+              <span class="autorod-upg-name">${t(`winch_upg_${upg.id}_name`)}</span>
+            </div>
+            <div class="autorod-stars" aria-label="${stars} / ${MAX_AUTO_ROD_STARS}">${starsHtml}</div>
+          </div>
+          <div class="autorod-upg-desc">${t(`winch_upg_${upg.id}_desc`)}</div>
+          <div class="autorod-upg-footer">
+            <div class="autorod-upg-val">${valProgression}</div>
+            ${
+              isMax
+                ? `<span class="autorod-max-tag">${t('winch_max')}</span>`
+                : `<button class="autorod-upg-btn ${canUpg ? 'can-buy' : ''}" ${!canUpg ? 'disabled' : ''}>
+                    ${hasToken ? t('winch_upg_kit') : t('winch_upg_gold', { c: upgCost.toLocaleString() })}
+                  </button>`
+            }
+          </div>
         `;
-        b.addEventListener('click', () => this.cb.onSetWinchMode(this.activeWinchSlotId, dm.id));
-        modesWrap.appendChild(b);
+        if (canUpg) {
+          card.querySelector('.autorod-upg-btn').addEventListener('click', () => {
+            this.cb.onUpgradeWinchTrack(this.activeWinchSlotId, upg.id);
+          });
+        }
+        gridWrap.appendChild(card);
       });
     }
 
@@ -2591,23 +3283,25 @@ export class UIManager {
     const qStack = document.getElementById('quest-cards-stack');
     qStack.innerHTML = '';
     (state.activeQuests || []).forEach((q) => {
+      const qt = tQuest(q);
       const done = q.progress >= q.target;
-      const rewardParts = [`+${q.rewardGold}g`];
-      if (q.rewardScrap > 0) rewardParts.push(`+${q.rewardScrap} Scrap`);
-      if (q.rewardKeys > 0) rewardParts.push(`+${q.rewardKeys} Key`);
+      const isRu = t('tab_sell') === 'Рынок';
+      const rewardParts = [`+${q.rewardGold} ${t('unit_gold')}`];
+      if (q.rewardScrap > 0) rewardParts.push(`+${q.rewardScrap} ${isRu ? 'лома' : 'Scrap'}`);
+      if (q.rewardKeys > 0) rewardParts.push(`+${q.rewardKeys} ${isRu ? 'кл.' : 'Key'}`);
 
       const div = document.createElement('div');
       div.className = 'quest-card';
       div.innerHTML = `
         <div>
-          <div style="font-size:12px;font-weight:700;margin-bottom:3px">${q.title}</div>
-          <div style="font-size:10px;color:#593826;margin-bottom:4px">${q.desc}</div>
+          <div style="font-size:12px;font-weight:700;margin-bottom:3px">${qt.title}</div>
+          <div style="font-size:10px;color:#593826;margin-bottom:4px">${qt.desc}</div>
           <div style="font-size:10px;color:#1f6e46;font-weight:700">
-            Progress: ${Math.min(q.progress, q.target)}/${q.target} • Reward: ${rewardParts.join(' • ')}
+            ${Math.min(q.progress, q.target)}/${q.target} • ${rewardParts.join(' • ')}
           </div>
         </div>
         <button class="wood-action-btn ${done ? 'accent' : ''}" ${!done ? 'disabled' : ''}>
-          ${done ? 'Claim Reward' : 'In Progress'}
+          ${done ? t('npc_turnin') : t('npc_in_progress')}
         </button>
       `;
       if (done) {
@@ -2619,24 +3313,31 @@ export class UIManager {
     // 8. Rift Portal Modal
     const portalGrid = document.getElementById('portal-biomes-grid');
     portalGrid.innerHTML = '';
+    const totalGoldEarned = Math.max(Number(state.totalGoldEarned) || 0, Number(state.gold) || 0);
     BIOMES.forEach((b) => {
       const tb = tBiome(b);
       const unlocked = this.cb.isBiomeUnlocked(b);
       const isCurrent = state.currentBiomeId === b.id;
       const card = document.createElement('div');
-      card.className = `biome-card ${isCurrent ? 'current' : ''}`;
+      card.className = `biome-card ${isCurrent ? 'current' : ''} ${!unlocked ? 'is-locked' : ''}`.trim();
+      const reqLine = unlocked
+        ? t('portal_attuned', { c: caughtCount, t: pool.length })
+        : t('portal_req_prog', {
+            c: Math.min(caughtCount, b.unlockSpecies),
+            req: b.unlockSpecies,
+            g: Math.min(totalGoldEarned, b.unlockGold || 0).toLocaleString(),
+            greq: (b.unlockGold || 0).toLocaleString(),
+          });
       card.innerHTML = `
-        <div>
+        <div class="biome-card-top">
           <div class="biome-card-head">
             <h3>${tb.name}</h3>
             <span class="biome-swatch" style="background:${b.swatch}"></span>
           </div>
-          <p style="margin-top:6px">${tb.description}</p>
+          <p>${tb.description}</p>
         </div>
-        <div>
-          <div class="biome-req" style="margin-bottom:8px">
-            ${unlocked ? t('portal_attuned', { c: caughtCount, t: pool.length }) : tb.unlockHint}
-          </div>
+        <div class="biome-card-foot">
+          <div class="biome-req">${reqLine}</div>
           <button class="wood-action-btn ${unlocked && !isCurrent ? 'accent' : ''}" ${!unlocked || isCurrent ? 'disabled' : ''}>
             ${isCurrent ? t('portal_current') : unlocked ? t('portal_shift', { name: tb.name }) : t('portal_locked')}
           </button>
@@ -2669,39 +3370,41 @@ export class UIManager {
       this.catchBannerTimer -= dt;
       if (this.catchBannerTimer <= 0) this.elCatchBanner.classList.add('hidden');
     }
-    if (this.levelUpTimer > 0) {
-      this.levelUpTimer -= dt;
-      if (this.levelUpTimer <= 0) this.elLevelUp.classList.add('hidden');
-    }
 
     const s3ui = this.catalog?.sheet3?.ui;
 
-    // 1. High-Contrast World Interaction Prompt positioned strictly ABOVE the target object (never covering sprite or player!)
+    const modalOpen = this.isAnyModalOpen() || Boolean(this.cinemaFX?.active);
+    if (this.elTouchControls) {
+      this.elTouchControls.classList.toggle('is-hidden-overlay', modalOpen);
+    }
+    this.updateMobileTouchLabels(player, nearestInteract, modalOpen);
+
+    // 1. High-Contrast World Interaction Prompt positioned strictly ABOVE the target object (clamped inside viewport!)
+    const vw = window.innerWidth || 1024;
+    const vh = window.innerHeight || 768;
+    const padX = vw <= 640 ? 74 : 96;
     if (nearestInteract && !this.isAnyModalOpen() && (player.state === FISHING_STATES.IDLE || player.state === FISHING_STATES.WALKING)) {
       const targetX = nearestInteract.x !== undefined ? nearestInteract.x : player.x;
       const targetZ = nearestInteract.z !== undefined ? nearestInteract.z : player.z;
       const targetH = nearestInteract.promptHeight || 2.55;
       const { sx, sy } = this.projectToScreen(targetX, 0.30 + targetH, targetZ, camera);
-      this.elPrompt.style.left = `${Math.round(sx)}px`;
-      this.elPrompt.style.top = `${Math.round(sy - 10)}px`;
+      this.elPrompt.style.left = `${Math.round(Math.max(padX, Math.min(vw - padX, sx)))}px`;
+      this.elPrompt.style.top = `${Math.round(Math.max(58, Math.min(vh - 96, sy - 10)))}px`;
       this.elPromptLabel.textContent = nearestInteract.label;
       this.elPrompt.classList.remove('hidden');
     } else {
       this.elPrompt.classList.add('hidden');
     }
 
-    // 2. Cast Power Gauge
+    // 2. Cast Power Gauge (Uses exact computeCastTarget so Abyss is strictly boat-only!)
     if (player.state === FISHING_STATES.CASTING && player.castCharging) {
       const { sx, sy } = this.projectToScreen(player.x, player.y + 2.2, player.z, camera);
-      this.elCastWrap.style.left = `${sx}px`;
-      this.elCastWrap.style.top = `${sy}px`;
+      this.elCastWrap.style.left = `${Math.round(Math.max(66, Math.min(vw - 66, sx)))}px`;
+      this.elCastWrap.style.top = `${Math.round(Math.max(54, Math.min(vh - 96, sy)))}px`;
       this.elCastFill.style.width = `${Math.round(player.castPower * 100)}%`;
 
-      const maxDist = player.getMaxCastDistance(state.upgrades, this.cb.getTrophyBuffs());
-      const dist = (player.inBoat ? 1.8 : 2.4) + (maxDist - 2.4) * player.castPower;
-      const estX = player.x + player.castDirX * dist;
-      const estZ = player.z + player.castDirZ * dist;
-      const zone = player.lake.getDepthZone(estX, estZ);
+      const target = player.computeCastTarget(state.upgrades, this.cb.getTrophyBuffs());
+      const zone = player.lake.getDepthZone(target.x, target.z);
       const zoneNames = [t('zone_0'), t('zone_1'), t('zone_2'), t('zone_3')];
       const zoneCols = ['#52d681', '#4bb3fd', '#ffb627', '#c76dff'];
       this.elCastZone.textContent = zoneNames[zone];
@@ -2711,12 +3414,21 @@ export class UIManager {
       this.elCastWrap.classList.add('hidden');
     }
 
+    // 2b. Floating Compact Balatro Multiplier Text Above Player's Head (clean numbers only, lifted higher)
+    const comboRoot = document.getElementById('hud-combo-widget');
+    if (comboRoot && !comboRoot.classList.contains('hidden')) {
+      const yLift = player.state === FISHING_STATES.CASTING && player.castCharging ? 3.35 : 2.85;
+      const { sx, sy } = this.projectToScreen(player.x, player.y + yLift, player.z, camera);
+      comboRoot.style.left = `${Math.round(Math.max(44, Math.min(vw - 44, sx)))}px`;
+      comboRoot.style.top = `${Math.round(Math.max(48, Math.min(vh - 90, sy)))}px`;
+    }
+
     // 3. Bite (! + HIT!) Popup
     if (player.state === FISHING_STATES.NIBBLING && player.nibbleStage === 'BITE_ACTIVE' && s3ui && this.elBite) {
       const { sx, sy } = this.projectToScreen(player.bobber.x, player.bobber.y + 0.55, player.bobber.z, camera);
-      this.elBite.style.left = `${sx}px`;
-      this.elBite.style.top = `${sy}px`;
-      const isBoss = player.pendingCatch && player.pendingCatch.rarityIndex >= 6;
+      this.elBite.style.left = `${Math.round(Math.max(44, Math.min(vw - 44, sx)))}px`;
+      this.elBite.style.top = `${Math.round(Math.max(56, Math.min(vh - 80, sy)))}px`;
+      const isBoss = player.pendingCatch && player.pendingCatch.rarityIndex >= 5;
       const alertSpr = isBoss ? s3ui.alertRed : s3ui.alertYellow;
       if (this.elBiteAlert && alertSpr?.dataUrl) this.elBiteAlert.src = alertSpr.dataUrl;
       if (this.elBiteBadge && s3ui.badgeHit?.dataUrl) this.elBiteBadge.src = s3ui.badgeHit.dataUrl;
@@ -2726,10 +3438,12 @@ export class UIManager {
     }
 
     // 4. Horizontal Tension Bar + Two-Phase Boss Thrash Warning!
-    if (player.state === FISHING_STATES.FIGHTING && player.pendingCatch && this.elMinigame) {
+    const isFightingMinigame = Boolean(player.state === FISHING_STATES.FIGHTING && player.pendingCatch && this.elMinigame);
+    document.body.classList.toggle('is-fishing-minigame', isFightingMinigame);
+    if (isFightingMinigame) {
       this.elMinigame.classList.remove('hidden');
       const item = player.pendingCatch;
-      const isBoss = item.rarityIndex >= 6;
+      const isBoss = item.rarityIndex >= 5;
       const thrashing = player.reel.thrashing;
 
       this.elReelPanel?.classList.toggle('boss-fight', isBoss && !thrashing);
@@ -2748,24 +3462,61 @@ export class UIManager {
       }
 
       const inZone =
-        player.reel.fishPos >= player.reel.barPos - 0.03 &&
-        player.reel.fishPos <= player.reel.barPos + player.reel.barWidth + 0.03;
+        player.reel.fishPos >= player.reel.barPos - 0.02 &&
+        player.reel.fishPos <= player.reel.barPos + player.reel.barWidth + 0.02;
+      const thrashWarn = Boolean(player.reel.thrashWarn);
+      const inSweetSpot = Boolean(player.reel.inSweetSpot);
+      const comboMult = player.reel.comboMult || 1.0;
 
       this.elSafeZone?.classList.toggle('slipping', !inZone || thrashing);
-      this.elDangerIcon?.classList.toggle('active', thrashing || !inZone || player.reel.progress < 0.25);
+      this.elSafeZone?.classList.toggle('is-sweet', inSweetSpot);
+      this.elDangerIcon?.classList.toggle('active', thrashing || thrashWarn || !inZone || player.reel.progress < 0.25);
+      this.elMinigame?.classList.toggle('is-thrash-warn', thrashWarn);
+
+      const comboEl = document.getElementById('reel-combo-pill');
+      if (comboEl) {
+        const showCombo = comboMult > 1.05 && !thrashing;
+        comboEl.classList.toggle('hidden', !showCombo);
+        if (showCombo) comboEl.textContent = `×${comboMult.toFixed(1)}`;
+      }
+
+      const starEl = document.getElementById('reel-bonus-star');
+      const starRingEl = document.getElementById('reel-bonus-ring');
+      if (starEl) {
+        const showStar = Boolean(player.reel.starActive);
+        starEl.classList.toggle('hidden', !showStar);
+        if (showStar) {
+          starEl.style.left = `${player.reel.starPos * 100}%`;
+          if (starRingEl) {
+            starRingEl.style.width = `${Math.round((player.reel.starProgress || 0) * 100)}%`;
+          }
+        }
+      }
 
       if (thrashing) {
         if (this.elTensionCue) this.elTensionCue.textContent = t('mg_release');
         if (this.elReelTopHint) this.elReelTopHint.textContent = t('mg_hint_release');
         if (this.elReelStatus) this.elReelStatus.textContent = t('mg_thrash');
+      } else if (thrashWarn) {
+        if (this.elTensionCue) this.elTensionCue.textContent = t('mg_surge_cue');
+        if (this.elReelTopHint) this.elReelTopHint.textContent = t('mg_hint_release');
+        if (this.elReelStatus) this.elReelStatus.textContent = t('mg_surge_warn');
       } else {
         const needHold = player.reel.fishPos > player.reel.barPos + player.reel.barWidth * 0.5;
         if (this.elTensionCue) {
-          this.elTensionCue.textContent = inZone ? t('mg_pull') : (needHold ? t('mg_hold') : t('mg_ease'));
+          this.elTensionCue.textContent = inSweetSpot
+            ? t('mg_sweet_cue')
+            : inZone
+              ? t('mg_pull')
+              : (needHold ? t('mg_hold') : t('mg_ease'));
         }
         if (this.elReelTopHint) this.elReelTopHint.textContent = t('mg_hint');
         if (this.elReelStatus) {
-          this.elReelStatus.textContent = inZone ? t('mg_reeling') : t('mg_slipping');
+          this.elReelStatus.textContent = inSweetSpot
+            ? t('mg_sweet_status', { m: comboMult.toFixed(1) })
+            : inZone
+              ? t('mg_reeling')
+              : t('mg_slipping');
         }
       }
 
@@ -2774,11 +3525,41 @@ export class UIManager {
       }
 
       if (inZone && !thrashing && this.elReelCrank) {
-        this.crankAngle = (this.crankAngle + dt * 520) % 360;
+        this.crankAngle = (this.crankAngle + dt * (inSweetSpot ? 780 : 520)) % 360;
         this.elReelCrank.style.transform = `rotate(${Math.round(this.crankAngle / 30) * 30}deg)`;
       }
     } else if (this.elMinigame) {
       this.elMinigame.classList.add('hidden');
+    }
+  }
+
+  updateMobileTouchLabels(player, nearestInteract, modalOpen) {
+    if (!this.elTouchActionBtn || !this.elTouchActionLabel || modalOpen) return;
+    const st = player.state;
+    const isBiting = st === FISHING_STATES.NIBBLING && player.nibbleStage === 'BITE_ACTIVE';
+    const isFighting = st === FISHING_STATES.FIGHTING;
+    const thrashing = Boolean(player.reel?.thrashing);
+
+    this.elTouchActionBtn.classList.toggle('is-bite', isBiting);
+    this.elTouchActionBtn.classList.toggle('is-fight', isFighting && !thrashing);
+    this.elTouchActionBtn.classList.toggle('is-warn', isFighting && thrashing);
+
+    if (isFighting) {
+      this.elTouchActionLabel.textContent = thrashing ? t('touch_release') : t('touch_reel');
+    } else if (isBiting) {
+      this.elTouchActionLabel.textContent = t('touch_hook');
+    } else if (st === FISHING_STATES.NIBBLING || st === FISHING_STATES.CASTING) {
+      this.elTouchActionLabel.textContent = st === FISHING_STATES.CASTING ? t('touch_cast') : t('touch_wait');
+    } else {
+      this.elTouchActionLabel.textContent = t('touch_cast');
+    }
+
+    if (this.elTouchInteractBtn) {
+      const showInteract = Boolean(nearestInteract) && (st === FISHING_STATES.IDLE || st === FISHING_STATES.WALKING);
+      this.elTouchInteractBtn.classList.toggle('hidden', !showInteract);
+      if (showInteract && nearestInteract?.label) {
+        this.elTouchInteractBtn.title = nearestInteract.label;
+      }
     }
   }
 }

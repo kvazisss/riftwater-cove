@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { BAIT_TYPES } from '../data/gameData.js';
 import { getShoreX, DOCK_BOUNDS, AUTO_ISLAND } from '../world/WorldBuilder.js';
 import { SheetAssetCatalog } from '../gfx/SheetAssetCatalog.js';
+import { canvasToPixelTexture } from '../gfx/SpriteAtlasSlicer.js';
 import { t, tRarity } from '../i18n.js';
 
 export const FISHING_STATES = {
@@ -43,8 +44,9 @@ const ROD_VISUAL_STYLES = {
   rod_16_royal:      { shaft: '#a82a3b', hi: '#ff6b7d', outline: '#360a12', grip: '#d49a2a', reel: '#ffd166', accent: '#fff2b2', tipGlow: '#ffd166', segments: false },
   rod_17_celestial:  { shaft: '#e0bc4c', hi: '#fff8c2', outline: '#42300b', grip: '#394c7a', reel: '#ffe57f', accent: '#ffffff', tipGlow: '#fff099', segments: false },
   rod_18_chrono:     { shaft: '#32b0ab', hi: '#9efffb', outline: '#0e3638', grip: '#b88228', reel: '#6ef0e8', accent: '#ffffff', tipGlow: '#6ef0e8', segments: false },
-  rod_19_eldritch:   { shaft: '#6e28bd', hi: '#d89eff', outline: '#1e083b', grip: '#2a163d', reel: '#ff52b8', accent: '#f5d6ff', tipGlow: '#d175ff', segments: false },
-  rod_20_singularity:{ shaft: '#d8ecff', hi: '#ffffff', outline: '#1b1d36', grip: '#1c1830', reel: '#ff6ec7', accent: '#75f5ff', tipGlow: '#ffffff', segments: false },
+  rod_19_eldritch:            { shaft: '#6e28bd', hi: '#d89eff', outline: '#1e083b', grip: '#2a163d', reel: '#ff52b8', accent: '#f5d6ff', tipGlow: '#d175ff', segments: false },
+  rod_20_singularity:         { shaft: '#d8ecff', hi: '#ffffff', outline: '#1b1d36', grip: '#1c1830', reel: '#ff6ec7', accent: '#75f5ff', tipGlow: '#ffffff', segments: false },
+  rod_21_imperial_leviathan:  { shaft: '#7e22ce', hi: '#e9d5ff', outline: '#240a42', grip: '#d97706', reel: '#f43f5e', accent: '#fde047', tipGlow: '#fef08a', segments: false },
 };
 
 export class PlayerController {
@@ -120,7 +122,26 @@ export class PlayerController {
     this.boatWakeMesh.visible = false;
     this.boatGroup.add(this.boatWakeMesh);
 
-    const boatGlowGeo = new THREE.CircleGeometry(1.15, 12);
+    // Soft Colored Multiply Water Contact Shadow beneath the wooden rowboat (#162630)
+    const boatShGeo = new THREE.PlaneGeometry(2.45, 1.38);
+    boatShGeo.rotateX(-Math.PI / 2);
+    this.boatShadowMesh = new THREE.Mesh(
+      boatShGeo,
+      new THREE.MeshBasicMaterial({
+        map: SheetAssetCatalog.createSoftMultiplyShadowTexture(0.40),
+        transparent: true,
+        blending: THREE.MultiplyBlending,
+        premultipliedAlpha: false,
+        depthTest: false,
+        depthWrite: false,
+      })
+    );
+    this.boatShadowMesh.position.set(0.08, -0.015, 0.18);
+    this.boatShadowMesh.renderOrder = 33;
+    this.boatShadowMesh.frustumCulled = false;
+    this.boatGroup.add(this.boatShadowMesh);
+
+    const boatGlowGeo = new THREE.CircleGeometry(1.15, 16);
     boatGlowGeo.rotateX(-Math.PI / 2);
     this.boatLanternGlow = new THREE.Mesh(
       boatGlowGeo,
@@ -133,12 +154,12 @@ export class PlayerController {
       })
     );
     this.boatLanternGlow.position.set(0.9, 0.02, 0);
-    this.boatLanternGlow.renderOrder = 392;
+    this.boatLanternGlow.renderOrder = 422;
     this.boatLanternGlow.visible = false; // No flat cyan glow disc beneath the rowboat!
     this.boatGroup.add(this.boatLanternGlow);
     this.scene.add(this.boatGroup);
 
-    // Layer 4 Player Billboard + Live Frame-Synced Directional Silhouette Shadow!
+    // Layer 4/5 Player Billboard + Colored Cool Contact Shadow (#162630 Multiply)
     this.group = new THREE.Group();
     this.group.position.set(this.x, this.y, this.z);
 
@@ -146,13 +167,14 @@ export class PlayerController {
     shGeo.rotateX(-Math.PI / 2);
     this.shadowMat = new THREE.MeshBasicMaterial({
       transparent: true,
-      opacity: 0.85,
+      blending: THREE.MultiplyBlending,
+      premultipliedAlpha: false,
       depthTest: false,
       depthWrite: false,
     });
     this.shadowMesh = new THREE.Mesh(shGeo, this.shadowMat);
     this.shadowMesh.position.y = 0.01;
-    this.shadowMesh.renderOrder = 38;
+    this.shadowMesh.renderOrder = 39;
     this.shadowMesh.frustumCulled = false;
     this.group.add(this.shadowMesh);
 
@@ -221,7 +243,7 @@ export class PlayerController {
     this.caughtSprite.frustumCulled = false;
     this.scene.add(this.caughtSprite);
 
-    // Bobber Sprite
+    // Bobber Sprite + Evening/Night Soft Red-Orange Pixel Glow
     this.bobberMat = new THREE.SpriteMaterial({ transparent: true, depthTest: false, depthWrite: false });
     this.bobberSprite = new THREE.Sprite(this.bobberMat);
     this.bobberSprite.scale.set(0.68, 0.68, 1);
@@ -229,6 +251,38 @@ export class PlayerController {
     this.bobberSprite.renderOrder = 345;
     this.bobberSprite.frustumCulled = false;
     this.scene.add(this.bobberSprite);
+
+    // Smooth additive radial glow halo for fishing bobber at dusk/night
+    const bGlowCanvas = document.createElement('canvas');
+    bGlowCanvas.width = 64;
+    bGlowCanvas.height = 64;
+    const bgCtx = bGlowCanvas.getContext('2d');
+    bgCtx.imageSmoothingEnabled = true;
+    const bgGrad = bgCtx.createRadialGradient(32, 32, 2, 32, 32, 30);
+    bgGrad.addColorStop(0.0, 'rgba(255, 198, 120, 0.78)');
+    bgGrad.addColorStop(0.4, 'rgba(255, 128, 56, 0.42)');
+    bgGrad.addColorStop(1.0, 'rgba(255, 96, 32, 0.0)');
+    bgCtx.fillStyle = bgGrad;
+    bgCtx.fillRect(0, 0, 64, 64);
+    const bGlowTex = new THREE.CanvasTexture(bGlowCanvas);
+    bGlowTex.minFilter = THREE.LinearFilter;
+    bGlowTex.magFilter = THREE.LinearFilter;
+    bGlowTex.generateMipmaps = false;
+    bGlowTex.colorSpace = THREE.SRGBColorSpace;
+    this.bobberGlowMat = new THREE.SpriteMaterial({
+      map: bGlowTex,
+      transparent: true,
+      opacity: 0.0,
+      blending: THREE.AdditiveBlending,
+      depthTest: false,
+      depthWrite: false,
+    });
+    this.bobberGlowSprite = new THREE.Sprite(this.bobberGlowMat);
+    this.bobberGlowSprite.scale.set(1.55, 1.55, 1);
+    this.bobberGlowSprite.visible = false;
+    this.bobberGlowSprite.renderOrder = 423;
+    this.bobberGlowSprite.frustumCulled = false;
+    this.scene.add(this.bobberGlowSprite);
 
     // 360° / 9-Zone Pixel-Art Water Aim Reticle (visible while charging cast)
     this.aimReticleMesh = this.createAimReticleMesh();
@@ -301,9 +355,12 @@ export class PlayerController {
     this.triumphTimer = 0;
 
     this.keys = {};
+    this.touchMoveX = 0;
+    this.touchMoveZ = 0;
     this.holdingAction = false;
     this.autoWalkTarget = null;
     this.onCatchComplete = null;
+    this.onCatchFailed = null;
     this.onArriveLandmark = null;
     this.onToast = null;
 
@@ -334,9 +391,101 @@ export class PlayerController {
     }
     const bobSpr = ex.bobber_classic || s2Bob?.[1] || s2Bob?.[0] || s3Bob?.[0];
     if (bobSpr) {
-      this.bobberMat.map = bobSpr.texture;
+      this.classicBobberDryTex = bobSpr.texture;
+      this.classicBobberSubmergedTex = this.createSubmergedBobberTexture(bobSpr);
+      this.bobberDryTex = this.classicBobberDryTex;
+      this.bobberSubmergedTex = this.classicBobberSubmergedTex;
+      this.bobberMat.map = this.bobberDryTex;
       this.bobberMat.needsUpdate = true;
     }
+    const donatBobSpr = this.catalog?.donat?.donat_bobber;
+    if (donatBobSpr) {
+      this.donatBobberDryTex = donatBobSpr.texture;
+      this.donatBobberSubmergedTex = this.createSubmergedBobberTexture(donatBobSpr);
+    }
+    this.setDonatBobberEnabled(Boolean(this._useDonatBobber));
+  }
+
+  setDonatBobberEnabled(enabled) {
+    const want = Boolean(enabled) && Boolean(this.donatBobberDryTex);
+    this._useDonatBobber = Boolean(enabled);
+    const nextDry = want ? this.donatBobberDryTex : this.classicBobberDryTex;
+    const nextSub = want ? this.donatBobberSubmergedTex : this.classicBobberSubmergedTex;
+    if (!nextDry) return;
+    if (this.bobberDryTex === nextDry && this.bobberSubmergedTex === nextSub) return;
+    this.bobberDryTex = nextDry;
+    this.bobberSubmergedTex = nextSub;
+    if (this.bobberMat) {
+      this.bobberMat.map = this.bobber?.inWater ? (nextSub || nextDry) : nextDry;
+      this.bobberMat.needsUpdate = true;
+    }
+  }
+
+  /**
+   * Builds a half-submerged bobber texture with a pale-aqua meniscus waterline
+   * and an underwater-darkened/teal-tinted lower half so it looks truly dipped in water.
+   */
+  createSubmergedBobberTexture(bobSpr) {
+    if (!bobSpr?.canvas) return bobSpr?.texture || null;
+    const src = bobSpr.canvas;
+    const w = src.width;
+    const h = src.height;
+    const c = document.createElement('canvas');
+    c.width = w;
+    c.height = h;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(src, 0, 0);
+
+    const img = ctx.getImageData(0, 0, w, h);
+    const d = img.data;
+    let yMin = h, yMax = -1, xMin = w, xMax = -1;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (d[(y * w + x) * 4 + 3] > 24) {
+          if (y < yMin) yMin = y;
+          if (y > yMax) yMax = y;
+          if (x < xMin) xMin = x;
+          if (x > xMax) xMax = x;
+        }
+      }
+    }
+    if (yMax <= yMin) return bobSpr.texture;
+
+    const cx = (xMin + xMax) * 0.5;
+    const halfW = Math.max(1, (xMax - xMin) * 0.5);
+    const baseWaterY = yMin + (yMax - yMin) * 0.56;
+    const meniscus = Math.max(1.0, (yMax - yMin) * 0.014);
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        if (d[i + 3] === 0) continue;
+        const nx = (x - cx) / halfW;
+        const waterY = baseWaterY + (1.0 - Math.min(1.0, nx * nx)) * (h * 0.022);
+        const dy = y - waterY;
+        const r = d[i], g = d[i + 1], b = d[i + 2];
+
+        if (dy >= -meniscus && dy <= meniscus) {
+          if (r + g + b > 70) {
+            d[i] = Math.min(255, Math.round(r * 0.35 + 115));
+            d[i + 1] = Math.min(255, Math.round(g * 0.55 + 170));
+            d[i + 2] = Math.min(255, Math.round(b * 0.65 + 185));
+          }
+        } else if (dy > meniscus) {
+          const depth = Math.min(1.0, dy / Math.max(1, yMax - baseWaterY));
+          const dim = 0.52 - depth * 0.18;
+          const mixT = 0.34 + depth * 0.28;
+          d[i] = Math.max(0, Math.min(255, Math.round((r * dim) * (1 - mixT) + 12 * mixT)));
+          d[i + 1] = Math.max(0, Math.min(255, Math.round((g * dim) * (1 - mixT) + 58 * mixT)));
+          d[i + 2] = Math.max(0, Math.min(255, Math.round((b * dim) * (1 - mixT) + 84 * mixT)));
+          d[i + 3] = Math.max(165, Math.round(242 - depth * 52));
+        }
+      }
+    }
+
+    ctx.putImageData(img, 0, 0);
+    return canvasToPixelTexture(c, 1, 1, false);
   }
 
   applyPlayerFrame(spr, { scaleXMult = 1.0, scaleYMult = 1.0, yOffset = 0.0 } = {}) {
@@ -389,8 +538,11 @@ export class PlayerController {
       }
       return null;
     }
-    const d = Math.hypot(this.x - BOAT_DOCK_POS.pierStandX, this.z - BOAT_DOCK_POS.pierStandZ);
-    if (d <= 2.35) {
+    const targetX = boatUnlocked ? BOAT_DOCK_POS.pierStandX : 2.25;
+    const targetZ = boatUnlocked ? BOAT_DOCK_POS.pierStandZ : 1.40;
+    const maxRadius = boatUnlocked ? 1.45 : 1.15;
+    const d = Math.hypot(this.x - targetX, this.z - targetZ);
+    if (d <= maxRadius) {
       return {
         key: 'boat',
         label: boatUnlocked
@@ -979,7 +1131,9 @@ export class PlayerController {
 
   getMaxCastDistance(upgrades, trophyBuffs) {
     const bonus = 1 + (trophyBuffs?.castBonus || 0);
-    return (6.5 + (trophyBuffs?.castFlatBonus || 0)) * bonus;
+    // Starter rod reaches Mid-Depth from pier; upgraded rods/lines reach Deep Water; Boat reaches Abyss!
+    const raw = (5.2 + (trophyBuffs?.castFlatBonus || 0)) * bonus;
+    return this.inBoat ? raw + 1.8 : Math.min(9.6, raw);
   }
 
   createAimReticleMesh() {
@@ -1065,8 +1219,17 @@ export class PlayerController {
     }
 
     if (Math.abs(this.castDirX) >= Math.abs(this.castDirZ)) {
+      if (!this.inBoat && !this.isOnWoodenDock() && this.castDirX < 0.15) {
+        this.castDirX = 0.35;
+        const nLen = Math.hypot(this.castDirX, this.castDirZ) || 1;
+        this.castDirX /= nLen;
+        this.castDirZ /= nLen;
+      }
       this.facing = this.castDirX < 0 ? 'left' : 'right';
     } else {
+      if (!this.inBoat && !this.isOnWoodenDock() && this.castDirX < 0.15) {
+        this.castDirX = 0.25;
+      }
       this.facing = this.castDirZ < 0 ? 'up' : 'down';
     }
   }
@@ -1099,8 +1262,52 @@ export class PlayerController {
       }
     }
 
-    targetX = Math.min(18.5, targetX);
+    // Abyss (Zone 3, distFromShore >= 15.8) is strictly boat-only — pier casts stop at Deep Water!
+    if (!this.inBoat) {
+      const southPull = targetZ > 1.8 ? Math.min(2.4, (targetZ - 1.8) * 0.35) : 0;
+      const maxPierX = getShoreX(targetZ) + 15.4 - southPull;
+      if (targetX > maxPierX) targetX = maxPierX;
+    }
+
+    targetX = Math.min(21.5, targetX);
     return { x: targetX, z: targetZ };
+  }
+
+  isOnWoodenDock(px = this.x, pz = this.z) {
+    return (
+      !this.inBoat &&
+      px >= DOCK_BOUNDS.minX + 0.15 &&
+      px <= DOCK_BOUNDS.maxX + 0.15 &&
+      pz >= DOCK_BOUNDS.minZ - 0.15 &&
+      pz <= DOCK_BOUNDS.maxZ + 0.15
+    );
+  }
+
+  isCastDirectionTowardWater(dirX, dirZ, aimWorldPoint = null) {
+    if (this.inBoat) {
+      if (aimWorldPoint && aimWorldPoint.x < getShoreX(aimWorldPoint.z) - 0.5) {
+        return false;
+      }
+      return true;
+    }
+    const onDock = this.isOnWoodenDock();
+    if (aimWorldPoint) {
+      const clickOnWater = aimWorldPoint.x >= getShoreX(aimWorldPoint.z) - 0.15;
+      const dx = aimWorldPoint.x - this.x;
+      const dz = aimWorldPoint.z - this.z;
+      const len = Math.hypot(dx, dz);
+      // Forbid clicking on dry land behind the player to cast
+      if (!clickOnWater && len >= 1.1) return false;
+      if (!onDock && dx < -0.20) return false;
+      if (onDock && dx < -0.35 && Math.abs(dz) < 0.75 && !clickOnWater) return false;
+      return true;
+    }
+    if (onDock) {
+      // On the pier: water is North, East, South — only West (back toward cabin) is facing away from water!
+      return !(dirX < -0.25 && Math.abs(dirZ) < 0.65);
+    }
+    // On shore: lake lies to the East (dirX > 0.15)
+    return dirX > 0.15;
   }
 
   beginCastCharge(aimWorldPoint = null) {
@@ -1112,6 +1319,10 @@ export class PlayerController {
     }
 
     if (aimWorldPoint) {
+      if (!this.isCastDirectionTowardWater(1, 0, aimWorldPoint)) {
+        if (this.onToast) this.onToast(t('toast_face_water'));
+        return false;
+      }
       this.setCastAimFromWorld(aimWorldPoint);
     } else {
       // Full 360° keyboard aiming via held WASD/Arrow keys (or current facing direction)
@@ -1122,16 +1333,26 @@ export class PlayerController {
       if (this.keys['KeyA'] || this.keys['ArrowLeft']) kx -= 1;
       if (this.keys['KeyD'] || this.keys['ArrowRight']) kx += 1;
       this.castNearZone = false;
+      let testDirX = 1;
+      let testDirZ = 0;
       if (kx !== 0 || kz !== 0) {
         const kl = Math.hypot(kx, kz);
-        this.castDirX = kx / kl;
-        this.castDirZ = kz / kl;
+        testDirX = kx / kl;
+        testDirZ = kz / kl;
+      } else {
+        testDirX = this.facing === 'left' ? -1 : this.facing === 'right' ? 1 : 0;
+        testDirZ = this.facing === 'up' ? -1 : this.facing === 'down' ? 1 : 0;
+        if (testDirX === 0 && testDirZ === 0) testDirX = 1;
+      }
+      if (!this.isCastDirectionTowardWater(testDirX, testDirZ, null)) {
+        if (this.onToast) this.onToast(t('toast_face_water'));
+        return false;
+      }
+      this.castDirX = testDirX;
+      this.castDirZ = testDirZ;
+      if (kx !== 0 || kz !== 0) {
         if (Math.abs(kx) >= Math.abs(kz)) this.facing = kx < 0 ? 'left' : 'right';
         else this.facing = kz < 0 ? 'up' : 'down';
-      } else {
-        this.castDirX = this.facing === 'left' ? -1 : this.facing === 'right' ? 1 : 0;
-        this.castDirZ = this.facing === 'up' ? -1 : this.facing === 'down' ? 1 : 0;
-        if (this.castDirX === 0 && this.castDirZ === 0) this.castDirX = 1;
       }
     }
 
@@ -1169,6 +1390,10 @@ export class PlayerController {
     this.bobber.depthZone = this.lake.getDepthZone(targetX, targetZ);
     this.bobber.hotspotHit = this.lake.findHotspotAt(targetX, targetZ);
 
+    if (this.bobberDryTex && this.bobberMat.map !== this.bobberDryTex) {
+      this.bobberMat.map = this.bobberDryTex;
+      this.bobberMat.needsUpdate = true;
+    }
     this.bobberSprite.visible = true;
     this.fishingLine.visible = true;
     this.squashPop = 1.0; // Crisp Stardew release pop!
@@ -1193,10 +1418,10 @@ export class PlayerController {
     if (!item || !item.sprite) return;
     const cSpr = item.sprite;
     const rIdx = item.rarityIndex || 0;
-    const isRare = rIdx >= 3 && rIdx !== 5;
+    const isRare = rIdx >= 3;
     this.caughtSpriteMat.map = cSpr.texture;
     this.caughtSpriteMat.needsUpdate = true;
-    const baseH = rIdx >= 6 ? 1.25 : 0.92;
+    const baseH = rIdx >= 5 ? 1.25 : 0.92;
     const aspect = cSpr.width / Math.max(1, cSpr.height);
     this.caughtSprite.scale.set(Math.min(2.4, baseH * aspect), baseH, 1);
     this.caughtSprite.position.set(this.x, this.y + 2.2, this.z + 0.05);
@@ -1208,13 +1433,13 @@ export class PlayerController {
     this.triumphTimer = isRare ? 2.2 : 1.55;
 
     this.starburstSprite.position.set(this.x, this.y + 2.18, this.z + 0.02);
-    this.starburstSprite.visible = rIdx !== 5;
+    this.starburstSprite.visible = rIdx >= 1;
 
     if (isRare && this.catalog?.custom?.fishAura?.texture) {
       this.caughtAuraMat.map = this.catalog.custom.fishAura.texture;
       this.caughtAuraMat.color.set(this.triumphColor);
       this.caughtAuraMat.needsUpdate = true;
-      const s = rIdx >= 6 ? 2.55 : 1.95;
+      const s = rIdx >= 5 ? 2.55 : 1.95;
       this.caughtAuraSprite.scale.set(s, s * 0.85, 1);
       this.caughtAuraSprite.position.set(this.x, this.y + 2.2, this.z + 0.04);
       this.caughtAuraSprite.visible = true;
@@ -1232,26 +1457,49 @@ export class PlayerController {
     }
   }
 
-  enterFightingState(upgrades, trophyBuffs, perfectHook = false) {
+  enterFightingState(upgrades = {}, trophyBuffs = null, perfectHook = false) {
     this.state = FISHING_STATES.FIGHTING;
     this.fightAnimTime = 0;
-    const reelLvl = upgrades.reelStrength || 1;
-    const safeBonus = (reelLvl - 1) * 0.022 + (trophyBuffs.safeZone || 0) * 0.25;
+    this.lastPerfectHook = Boolean(perfectHook);
+    const reelLvl = upgrades?.reelStrength || 1;
+    const safeBonus = Math.min(0.18, (reelLvl - 1) * 0.018 + (trophyBuffs?.safeZone || 0) * 0.22);
 
-    this.reel.barWidth = Math.min(0.56, 0.34 + safeBonus);
-    this.reel.barPos = 0.20;
+    const diff = this.pendingCatch?.difficulty ?? 0.35;
+    const rIdx = this.pendingCatch?.rarityIndex ?? 1;
+
+    let pattern = 'smooth';
+    if (rIdx >= 5 || diff >= 0.68) pattern = 'boss';
+    else if (rIdx >= 3 || diff >= 0.48) pattern = 'bouncer';
+    else if (rIdx >= 2 || diff >= 0.30) pattern = 'dart';
+
+    this.reel.barWidth = Math.min(0.48, Math.max(0.24, 0.29 + safeBonus - diff * 0.04));
+    this.reel.barPos = 0.25;
     this.reel.barVel = 0;
-    this.reel.fishPos = 0.28;
-    this.reel.fishTarget = 0.56;
+    this.reel.fishPos = 0.38;
+    this.reel.fishTarget = 0.62;
     this.reel.fishVel = 0;
     this.reel.fishRetargetTimer = 0.40;
-    this.reel.progress = perfectHook ? 0.48 : 0.38;
+    this.reel.progress = perfectHook ? 0.42 : 0.33;
     this.reel.splashTimer = 0;
 
     this.reel.thrashing = false;
+    this.reel.thrashWarn = false;
     this.reel.thrashTimer = 0;
     this.reel.nextThrashCooldown =
-      this.pendingCatch && this.pendingCatch.difficulty >= 0.48 ? 2.6 + Math.random() * 1.2 : 999;
+      diff >= 0.28 ? Math.max(1.8, 3.2 - diff * 1.1) + Math.random() * 1.1 : 999;
+
+    this.reel.pattern = pattern;
+    this.reel.sweetSpotStreak = 0;
+    this.reel.comboMult = 1.0;
+    this.reel.inSweetSpot = false;
+    this.reel.tension = 0;
+    this.reel.starActive = false;
+    this.reel.starPos = 0.5;
+    this.reel.starProgress = 0;
+    this.reel.starTimer = 0;
+    this.reel.starCooldown = diff >= 0.22 ? 2.2 + Math.random() * 1.6 : 999;
+    this.reel.starClaimed = false;
+    this.reel.counterWindow = 0;
 
     this.particles.spawnSplashSequence(this.bobber.x, this.bobber.z, 1.45, 12);
   }
@@ -1271,31 +1519,34 @@ export class PlayerController {
     const startZ = tip ? tip.z : (this.z + 0.03);
 
     const pos = this.lineGeo.attributes.position.array;
+    const snapPx = (v) => Math.round(v * 32) / 32;
     for (let i = 0; i < this.linePointsCount; i++) {
       const t = i / (this.linePointsCount - 1);
-      pos[i * 3] = startX + (endX - startX) * t;
-      pos[i * 3 + 1] = startY + (endY - startY) * t - Math.sin(t * Math.PI) * (taut ? 0.05 : 0.28);
-      pos[i * 3 + 2] = startZ + (endZ - startZ) * t;
+      pos[i * 3] = snapPx(startX + (endX - startX) * t);
+      pos[i * 3 + 1] = snapPx(startY + (endY - startY) * t - Math.sin(t * Math.PI) * (taut ? 0.05 : 0.28));
+      pos[i * 3 + 2] = snapPx(startZ + (endZ - startZ) * t);
     }
     this.lineGeo.attributes.position.needsUpdate = true;
   }
 
   update(dt, elapsedTime, gameContext) {
-    const { upgrades, selectedBaitId, equippedRodId, trophyBuffs, modalOpen, envState, biomeId } = gameContext;
+    const { upgrades, selectedBaitId, equippedRodId, useDonatBobber, trophyBuffs, modalOpen, envState, biomeId, boatUnlocked } = gameContext;
     if (equippedRodId) this.currentEquippedRodId = equippedRodId;
+    if (typeof useDonatBobber === 'boolean') this.setDonatBobberEnabled(useDonatBobber);
     const pAnims = this.catalog?.sheet3?.player;
 
-    // Show Unified 8-Directional Top-Down Rowboat across all 6 biomes!
-    const allowBoat = !this.world?.isInterior;
+    // Show Unified 8-Directional Top-Down Rowboat ONLY after purchasing it (before purchase, signpost shows at pier!)
+    const allowBoat = !this.world?.isInterior && (Boolean(boatUnlocked) || this.inBoat);
     this.boatGroup.visible = allowBoat;
     const boatSet = allowBoat ? this.getBoatSpriteSet(biomeId || 'peninsula') : null;
 
-    // Allow cancelling NIBBLING/WAITING naturally if the player presses WASD to walk away
+    // Allow cancelling NIBBLING/WAITING naturally if the player presses WASD or moves stick away
     if (
       this.state === FISHING_STATES.NIBBLING &&
       this.nibbleStage === 'WAITING' &&
       (this.keys['KeyW'] || this.keys['KeyS'] || this.keys['KeyA'] || this.keys['KeyD'] ||
-       this.keys['ArrowUp'] || this.keys['ArrowDown'] || this.keys['ArrowLeft'] || this.keys['ArrowRight'])
+       this.keys['ArrowUp'] || this.keys['ArrowDown'] || this.keys['ArrowLeft'] || this.keys['ArrowRight'] ||
+       Math.hypot(this.touchMoveX || 0, this.touchMoveZ || 0) > 0.18)
     ) {
       this.cancelFishing();
     }
@@ -1359,8 +1610,8 @@ export class PlayerController {
 
     // 1. WALKING ON LAND/PIER OR SAILING WOODEN ROWBOAT ON THE LAKE!
     if (!this.boatTransition && (this.state === FISHING_STATES.IDLE || this.state === FISHING_STATES.WALKING) && !modalOpen) {
-      let mx = 0;
-      let mz = 0;
+      let mx = this.touchMoveX || 0;
+      let mz = this.touchMoveZ || 0;
       if (this.keys['KeyW'] || this.keys['ArrowUp']) mz -= 1;
       if (this.keys['KeyS'] || this.keys['ArrowDown']) mz += 1;
       if (this.keys['KeyA'] || this.keys['ArrowLeft']) mx -= 1;
@@ -1698,6 +1949,10 @@ export class PlayerController {
 
         if (ft >= 1) {
           this.bobber.inWater = true;
+          if (this.bobberSubmergedTex && this.bobberMat.map !== this.bobberSubmergedTex) {
+            this.bobberMat.map = this.bobberSubmergedTex;
+            this.bobberMat.needsUpdate = true;
+          }
           this.bobber.hotspotHit = this.lake.findHotspotAt(this.bobber.x, this.bobber.z);
           this.state = FISHING_STATES.NIBBLING;
           this.nibbleStage = 'WAITING';
@@ -1753,7 +2008,7 @@ export class PlayerController {
           });
           this.nibbleStage = 'BITE_ACTIVE';
           this.biteWindowTimer = 0.48; // Brief dramatic ! HIT! flash, then opens the Tension Bar Minigame automatically!
-          const isHigh = this.pendingCatch && this.pendingCatch.rarityIndex >= 6;
+          const isHigh = this.pendingCatch && this.pendingCatch.rarityIndex >= 5;
           this.sfx.playBite(isHigh);
           this.particles.spawnSplashSequence(this.bobber.x, this.bobber.z, isHigh ? 1.75 : 1.30, 12);
         }
@@ -1772,67 +2027,164 @@ export class PlayerController {
       }
     }
 
-    // 4. FIGHTING (Horizontal Tension Bar + Two-Phase Boss Thrash Bursts!)
+    // 4. FIGHTING (High-Skill 4-Color LCD Duel: Patterns, Sweet-Spot Combo, Telegraphed Thrash & Bonus Star!)
     if (this.state === FISHING_STATES.FIGHTING && this.pendingCatch) {
       this.fightAnimTime += dt;
       const reelLvl = upgrades.reelStrength || 1;
       const pullBonus = 1 + (reelLvl - 1) * 0.11 + (trophyBuffs.reelPower || 0);
+      const baseDiff = this.pendingCatch.difficulty ?? 0.35;
 
-      // Update Two-Phase Boss Thrash State!
+      // 4a. Telegraphed Thrash State Machine (Normal -> 0.55s Warning -> Thrash -> Counter-Pull!)
       if (this.reel.thrashing) {
         this.reel.thrashTimer -= dt;
         if (this.reel.thrashTimer <= 0) {
           this.reel.thrashing = false;
-          this.reel.nextThrashCooldown = 2.8 + Math.random() * 1.5;
+          this.reel.thrashWarn = false;
+          this.reel.counterWindow = 1.1; // Reward clean release with brief counter-pull boost!
+          this.reel.nextThrashCooldown = Math.max(2.0, 3.6 - baseDiff * 1.1) + Math.random() * 1.3;
+        }
+      } else if (this.reel.thrashWarn) {
+        this.reel.thrashTimer -= dt;
+        if (this.reel.thrashTimer <= 0) {
+          this.reel.thrashWarn = false;
+          this.reel.thrashing = true;
+          this.reel.thrashTimer = 0.95 + Math.min(0.65, baseDiff * 0.55);
+          this.sfx.playThrashWarn();
         }
       } else {
         this.reel.nextThrashCooldown -= dt;
         if (this.reel.nextThrashCooldown <= 0) {
-          this.reel.thrashing = true;
-          this.reel.thrashTimer = 1.15;
-          this.sfx.playThrashWarn();
+          this.reel.thrashWarn = true;
+          this.reel.thrashTimer = 0.55;
         }
       }
 
-      const accel = this.holdingAction ? 2.45 : -2.15;
+      if (this.reel.counterWindow > 0) {
+        this.reel.counterWindow = Math.max(0, this.reel.counterWindow - dt);
+      }
+
+      // 4b. Snappy Capture Bar Physics with Elastic Edge Bounce
+      const accel = this.holdingAction ? 3.15 : -2.85;
       this.reel.barVel += accel * dt;
-      this.reel.barVel *= Math.pow(0.08, dt);
+      this.reel.barVel *= Math.pow(0.06, dt);
       this.reel.barPos += this.reel.barVel * dt;
 
       const maxBarPos = 1 - this.reel.barWidth;
-      if (this.reel.barPos < 0) { this.reel.barPos = 0; this.reel.barVel = 0; }
-      else if (this.reel.barPos > maxBarPos) { this.reel.barPos = maxBarPos; this.reel.barVel = 0; }
-
-      const fishSlowMult = Math.max(0.55, 1 - (trophyBuffs?.fishSlow || 0));
-      const diff = this.pendingCatch.difficulty * (this.reel.thrashing ? 1.35 : 1.0) * fishSlowMult;
-      this.reel.fishRetargetTimer -= dt;
-      if (this.reel.fishRetargetTimer <= 0) {
-        this.reel.fishRetargetTimer = Math.max(0.26, 1.02 - diff * 0.50) + Math.random() * 0.40;
-        const span = Math.min(0.88, 0.35 + diff * 0.50);
-        this.reel.fishTarget = 0.06 + Math.random() * span;
+      if (this.reel.barPos < 0) {
+        this.reel.barPos = 0;
+        this.reel.barVel = Math.abs(this.reel.barVel) * 0.36;
+      } else if (this.reel.barPos > maxBarPos) {
+        this.reel.barPos = maxBarPos;
+        this.reel.barVel = -Math.abs(this.reel.barVel) * 0.36;
       }
 
-      const fishSpring = (this.reel.fishTarget - this.reel.fishPos) * (2.2 + diff * 3.7) * fishSlowMult;
+      // 4c. Personality-Driven Fish AI (Smooth / Dart / Bouncer / Boss)
+      const fishSlowMult = Math.max(0.58, 1 - (trophyBuffs?.fishSlow || 0));
+      const diff = baseDiff * (this.reel.thrashing ? 1.48 : 1.0) * fishSlowMult;
+      const pattern = this.reel.pattern || 'smooth';
+
+      this.reel.fishRetargetTimer -= dt;
+      if (this.reel.fishRetargetTimer <= 0) {
+        if (pattern === 'boss') {
+          this.reel.fishRetargetTimer = Math.max(0.18, 0.58 - diff * 0.28) + Math.random() * 0.22;
+          const jumpFar = Math.random() < 0.65;
+          this.reel.fishTarget = jumpFar
+            ? (this.reel.fishPos < 0.5 ? 0.62 + Math.random() * 0.33 : 0.05 + Math.random() * 0.33)
+            : 0.08 + Math.random() * 0.84;
+        } else if (pattern === 'bouncer') {
+          this.reel.fishRetargetTimer = Math.max(0.24, 0.72 - diff * 0.32) + Math.random() * 0.25;
+          const dirSign = this.reel.fishPos < 0.5 ? 1 : -1;
+          const step = (0.28 + Math.random() * 0.42) * dirSign;
+          this.reel.fishTarget = Math.max(0.06, Math.min(0.94, this.reel.fishPos + step));
+        } else if (pattern === 'dart') {
+          const isSprint = Math.random() < 0.45;
+          this.reel.fishRetargetTimer = isSprint
+            ? 0.30 + Math.random() * 0.18
+            : 0.75 + Math.random() * 0.35;
+          const span = Math.min(0.88, 0.42 + diff * 0.48);
+          this.reel.fishTarget = 0.06 + Math.random() * span;
+        } else {
+          this.reel.fishRetargetTimer = Math.max(0.35, 0.96 - diff * 0.40) + Math.random() * 0.38;
+          const span = Math.min(0.84, 0.38 + diff * 0.44);
+          this.reel.fishTarget = 0.08 + Math.random() * span;
+        }
+      }
+
+      const springMult =
+        pattern === 'boss' ? 4.4 :
+        pattern === 'bouncer' ? 3.7 :
+        pattern === 'dart' ? 3.2 : 2.5;
+      const fishSpring = (this.reel.fishTarget - this.reel.fishPos) * (springMult + diff * 3.7) * fishSlowMult;
       this.reel.fishVel += fishSpring * dt;
-      this.reel.fishVel *= Math.pow(0.16, dt);
+      this.reel.fishVel *= Math.pow(pattern === 'boss' ? 0.13 : 0.17, dt);
       this.reel.fishPos = Math.max(0.04, Math.min(0.96, this.reel.fishPos + this.reel.fishVel * dt));
 
+      // 4d. Capture Zone + Precision Center Sweet-Spot Combo
+      const barCenter = this.reel.barPos + this.reel.barWidth * 0.5;
+      const distFromCenter = Math.abs(this.reel.fishPos - barCenter);
       const inZone =
-        this.reel.fishPos >= this.reel.barPos - 0.03 &&
-        this.reel.fishPos <= this.reel.barPos + this.reel.barWidth + 0.03;
+        this.reel.fishPos >= this.reel.barPos - 0.025 &&
+        this.reel.fishPos <= this.reel.barPos + this.reel.barWidth + 0.025;
+      const inSweetSpot = inZone && !this.reel.thrashing && distFromCenter <= this.reel.barWidth * 0.27;
+      this.reel.inSweetSpot = inSweetSpot;
 
+      if (inSweetSpot) {
+        this.reel.sweetSpotStreak = Math.min(3.5, (this.reel.sweetSpotStreak || 0) + dt);
+      } else {
+        this.reel.sweetSpotStreak = Math.max(0, (this.reel.sweetSpotStreak || 0) - dt * 1.4);
+      }
+      this.reel.comboMult =
+        this.reel.sweetSpotStreak >= 2.2 ? 1.65 :
+        this.reel.sweetSpotStreak >= 0.9 ? 1.3 : 1.0;
+
+      // 4e. Optional Bonus LCD Star Target (Skill Risk-Reward!)
+      if (!this.reel.starClaimed) {
+        if (this.reel.starActive) {
+          this.reel.starTimer -= dt;
+          const starInBar =
+            this.reel.starPos >= this.reel.barPos - 0.02 &&
+            this.reel.starPos <= this.reel.barPos + this.reel.barWidth + 0.02;
+          if (starInBar && !this.reel.thrashing) {
+            this.reel.starProgress = Math.min(1, this.reel.starProgress + dt * 1.45);
+            if (this.reel.starProgress >= 1) {
+              this.reel.starActive = false;
+              this.reel.starClaimed = true;
+              this.reel.progress = Math.min(0.98, this.reel.progress + 0.20);
+              this.sfx.playCoin();
+            }
+          } else {
+            this.reel.starProgress = Math.max(0, this.reel.starProgress - dt * 0.4);
+          }
+          if (this.reel.starTimer <= 0) {
+            this.reel.starActive = false;
+          }
+        } else {
+          this.reel.starCooldown -= dt;
+          if (this.reel.starCooldown <= 0) {
+            this.reel.starActive = true;
+            this.reel.starPos = this.reel.fishPos < 0.5 ? 0.68 + Math.random() * 0.22 : 0.10 + Math.random() * 0.22;
+            this.reel.starProgress = 0;
+            this.reel.starTimer = 4.2;
+          }
+        }
+      }
+
+      // 4f. Progress & Line Tension Resolution
       const lineStrength = Math.min(0.85, trophyBuffs?.lineStrength || 0);
-      const fillRate = (0.37 / this.pendingCatch.fightTime) * pullBonus;
-      const drainRate = Math.max(0.06, (0.16 - (reelLvl - 1) * 0.01) * (1 - lineStrength * 0.45));
+      const counterBoost = this.reel.counterWindow > 0 ? 1.35 : 1.0;
+      const fillRate = (0.35 / this.pendingCatch.fightTime) * pullBonus * this.reel.comboMult * counterBoost;
+      const drainRate = Math.max(0.07, (0.16 + baseDiff * 0.07 - (reelLvl - 1) * 0.012) * (1 - lineStrength * 0.45));
 
       if (this.reel.thrashing) {
-        // During Red Boss Thrash: holding the line taut strains it; stronger lines reduce strain!
         if (this.holdingAction) {
-          this.reel.progress -= Math.max(0.07, (0.28 - (reelLvl - 1) * 0.018) * (1 - lineStrength * 0.55)) * dt;
+          this.reel.tension = Math.min(1, (this.reel.tension || 0) + dt * 1.0);
+          this.reel.progress -= Math.max(0.08, (0.27 - (reelLvl - 1) * 0.016) * (1 - lineStrength * 0.55)) * dt;
         } else {
-          this.reel.progress += 0.07 * dt;
+          this.reel.tension = Math.max(0, (this.reel.tension || 0) - dt * 0.9);
+          this.reel.progress += 0.06 * dt;
         }
       } else {
+        this.reel.tension = Math.max(0, (this.reel.tension || 0) - dt * 0.7);
         this.reel.progress += (inZone ? fillRate : -drainRate) * dt;
       }
 
@@ -1869,8 +2221,8 @@ export class PlayerController {
         this.caughtSpriteMat.map = cSpr.texture;
         this.caughtSpriteMat.needsUpdate = true;
         const rIdx = this.pendingCatch.rarityIndex || 0;
-        const isRareCatch = rIdx >= 3 && rIdx !== 5;
-        const baseH = rIdx >= 6 ? 1.25 : 0.92;
+        const isRareCatch = rIdx >= 3;
+        const baseH = rIdx >= 5 ? 1.25 : 0.92;
         const aspect = cSpr.width / Math.max(1, cSpr.height);
         this.caughtSprite.scale.set(Math.min(2.4, baseH * aspect), baseH, 1);
         this.caughtSprite.visible = true;
@@ -1898,6 +2250,7 @@ export class PlayerController {
           );
         }
         this.sfx.playEscape();
+        if (this.onCatchFailed) this.onCatchFailed('escaped');
         this.lake.scareNear(this.bobber.x, this.bobber.z, 3.4);
         this.cancelFishing();
       }
@@ -1916,21 +2269,21 @@ export class PlayerController {
       const fy = (1 - t) * 0.25 + t * endY + Math.sin(t * Math.PI) * 1.85;
       this.caughtSprite.position.set(fx, fy, fz);
       const pendingRIdx = this.pendingCatch.rarityIndex || 0;
-      if (pendingRIdx >= 3 && pendingRIdx !== 5) {
+      if (pendingRIdx >= 3) {
         if (this.caughtAuraSprite.visible) {
-          const s = pendingRIdx >= 6 ? 2.4 : 1.85;
+          const s = pendingRIdx >= 5 ? 2.4 : 1.85;
           this.caughtAuraSprite.scale.set(s, s * 0.85, 1);
           this.caughtAuraSprite.position.set(fx, fy, fz - 0.01);
         }
         this.triumphSparkleAcc -= dt;
         if (this.triumphSparkleAcc <= 0 && this.particles) {
-          this.triumphSparkleAcc = pendingRIdx >= 6 ? 0.045 : 0.085;
+          this.triumphSparkleAcc = pendingRIdx >= 5 ? 0.045 : 0.085;
           this.particles.spawnWaterGlint(
             fx + (Math.random() - 0.5) * 0.65,
             fy + (Math.random() - 0.5) * 0.5,
             fz + 0.05,
             this.triumphColor,
-            pendingRIdx >= 6 ? 0.44 : 0.32
+            pendingRIdx >= 5 ? 0.44 : 0.32
           );
         }
       }
@@ -1938,7 +2291,7 @@ export class PlayerController {
       if (t >= 1) {
         const landed = this.pendingCatch;
         const landedRIdx = landed.rarityIndex || 0;
-        const isRareLanded = landedRIdx >= 3 && landedRIdx !== 5;
+        const isRareLanded = landedRIdx >= 3;
         this.pendingCatch = null;
         this.bobber.active = false;
         this.bobber.inWater = false;
@@ -1946,7 +2299,7 @@ export class PlayerController {
         this.triumphTimer = isRareLanded ? 2.2 : 1.55;
 
         this.starburstSprite.position.set(this.x, this.y + 2.12, this.z + 0.02);
-        this.starburstSprite.visible = landedRIdx !== 5;
+        this.starburstSprite.visible = landedRIdx >= 1;
         this.caughtSprite.position.set(this.x, this.y + 2.15, this.z + 0.05);
         if (this.caughtAuraSprite.visible) {
           this.caughtAuraSprite.position.set(this.x, this.y + 2.15, this.z + 0.04);
@@ -1956,6 +2309,10 @@ export class PlayerController {
           this.particles.spawnLootSparkles(this.x, this.y + 1.9, this.z, landedRIdx >= 6 ? 12 : 8, landedRIdx >= 6);
         }
         this.sfx.playCatch(landedRIdx >= 6 ? 5 : 2);
+        if (landed) {
+          landed._perfectHook = Boolean(this.lastPerfectHook);
+          landed._sweetCombo = (this.reel.sweetSpotStreak || 0) >= 0.9 || Boolean(this.reel.starClaimed);
+        }
         if (this.onCatchComplete) this.onCatchComplete(landed);
       }
     }
@@ -2098,6 +2455,22 @@ export class PlayerController {
         this.syncFishingLineGeometry();
       } else {
         this.heldRodSprite.visible = false;
+      }
+    }
+
+    // Sync Evening/Night Red-Orange Glow Bloom on Floating Bobber
+    if (this.bobberGlowSprite) {
+      const pName = gameContext?.envState?.phaseName || 'day';
+      const showGlow = this.bobberSprite.visible && this.bobber.inWater && (pName === 'night' || pName === 'sunset' || pName === 'dawn');
+      this.bobberGlowSprite.visible = showGlow;
+      if (showGlow) {
+        this.bobberGlowSprite.position.set(
+          this.bobberSprite.position.x,
+          this.bobberSprite.position.y + 0.04,
+          this.bobberSprite.position.z
+        );
+        const baseOp = pName === 'night' ? 0.78 : 0.48;
+        this.bobberGlowMat.opacity = baseOp + Math.sin(elapsedTime * 5.0) * 0.10;
       }
     }
   }

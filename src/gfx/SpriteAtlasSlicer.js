@@ -61,12 +61,13 @@ export function quantizeSpriteToPPU(spr, heightWorld, ppu = 36) {
     let b = d[i + 2];
     const lum = (r * 299 + g * 587 + b * 114) / 1000;
 
-    // 1. Lift harsh pitch-black outlines into unified deep coastal slate-umber (#1c262d)
+    // 1. Lift harsh pitch-black outlines into unified deep neutral charcoal-slate (#1b1e1c)
+    //    WITHOUT injecting a purple/blue cast into green foliage or warm wood!
     if (lum < 48) {
       const t = 1 - lum / 48;
-      r = Math.round(r * (1 - t * 0.55) + 28 * (t * 0.55));
-      g = Math.round(g * (1 - t * 0.55) + 38 * (t * 0.55));
-      b = Math.round(b * (1 - t * 0.55) + 45 * (t * 0.55));
+      r = Math.round(r * (1 - t * 0.45) + 27 * (t * 0.45));
+      g = Math.round(g * (1 - t * 0.45) + 30 * (t * 0.45));
+      b = Math.round(b * (1 - t * 0.45) + 28 * (t * 0.45));
     } else {
       // 2. Harmonize contrast & saturation into ONE cohesive warm-sunlit / cool-shadow coastal gamut
       const avg = (r + g + b) / 3;
@@ -79,10 +80,12 @@ export function quantizeSpriteToPPU(spr, heightWorld, ppu = 36) {
         g = Math.round(g + (avg - g) * pull);
         b = Math.round(b + (avg - b) * pull);
       }
-      // Subtle coastal atmosphere unity (cool-teal shadow bias + gentle warm highlight cohesion)
+      // Subtle atmospheric unity without ever turning neutral/warm shadows purplish (never raise B > G when R > G)
       if (lum < 125) {
-        b = Math.min(255, b + 5);
-        g = Math.min(255, g + 2);
+        if (g >= r - 2) {
+          b = Math.min(255, b + 2);
+          g = Math.min(255, g + 2);
+        }
       } else if (lum > 180) {
         r = Math.min(255, r + 3);
         g = Math.min(255, g + 2);
@@ -124,7 +127,7 @@ function rgbDistSq(r1, g1, b1, r2, g2, b2) {
 
 export class SpriteAtlasSlicer {
   static async loadImageWithFallback(baseName) {
-    const exts = ['png', 'jpg', 'jpeg'];
+    const exts = ['jpeg', 'jpg', 'png'];
     for (const ext of exts) {
       const url = `./${baseName}.${ext}`;
       try {
@@ -192,16 +195,17 @@ export class SpriteAtlasSlicer {
     ];
 
     if (sheetIndex === 1) {
+      // Strictly match ONLY the uniform slate-blue cell interior (~[45,55,67]) — NEVER dark fish outlines [22,30,41]!
       anchors.push(samplePx(w * 0.008, h * 0.015));
-      anchors.push([46, 56, 68]);
-      anchors.push([22, 30, 41]);
+      anchors.push([45, 55, 67]);
+      anchors.push([49, 59, 71]);
     } else if (sheetIndex === 3) {
       anchors.push([33, 44, 62]);
       anchors.push([56, 73, 96]);
       anchors.push([51, 63, 85]);
     }
 
-    const maxDistSheet1Sq = 26 * 26;
+    const maxDistSheet1Sq = 18 * 18;
     const maxDistSheet2UpperSq = 23 * 23;
     const maxDistSheet2ShadowSq = 16.5 * 16.5;
     const maxDistSheet3Sq = 25 * 25;
@@ -209,6 +213,7 @@ export class SpriteAtlasSlicer {
     const matchesBackground = (x, y, r, g, b) => {
       // Never erase dark pixel-art outlines or pure black silhouettes
       if (r < 18 && g < 24 && b < 32) return false;
+      if (sheetIndex === 1 && r < 30 && g < 38 && b < 50) return false;
 
       if (sheetIndex === 2) {
         const isShadowBand = y >= h * 0.63;
@@ -272,32 +277,50 @@ export class SpriteAtlasSlicer {
     }
 
     if (sheetIndex === 1) {
+      // 1. Erase strictly full-sheet 2px dark grid divider rows/cols (where >70% of the entire line is dark grid color)
+      const isGridPx = (i) => data[i] < 44 && data[i + 1] < 54 && data[i + 2] < 66 && data[i + 2] > data[i] + 5;
       for (let y = 0; y < h; y++) {
         let gridHits = 0;
-        for (let x = 8; x < w; x += 24) {
-          const i = (y * w + x) * 4;
-          if (data[i] < 38 && data[i + 1] < 46 && data[i + 2] < 58 && data[i + 2] > data[i] + 6) gridHits++;
+        let samples = 0;
+        for (let x = 8; x < w; x += 12) {
+          samples++;
+          if (isGridPx((y * w + x) * 4)) gridHits++;
         }
-        if (gridHits > w / 36) {
+        if (gridHits > samples * 0.60) {
           for (let x = 0; x < w; x++) {
-            trySeed(x, y);
-            trySeed(x, y - 1);
-            trySeed(x, y + 1);
+            const p = y * w + x;
+            const i = p * 4;
+            if (isGridPx(i)) {
+              data[i + 3] = 0;
+              visited[p] = 1;
+            }
           }
         }
       }
       for (let x = 0; x < w; x++) {
         let gridHits = 0;
-        for (let y = 8; y < h; y += 24) {
-          const i = (y * w + x) * 4;
-          if (data[i] < 38 && data[i + 1] < 46 && data[i + 2] < 58 && data[i + 2] > data[i] + 6) gridHits++;
+        let samples = 0;
+        for (let y = 8; y < h; y += 12) {
+          samples++;
+          if (isGridPx((y * w + x) * 4)) gridHits++;
         }
-        if (gridHits > h / 40) {
+        if (gridHits > samples * 0.52) {
           for (let y = 0; y < h; y++) {
-            trySeed(x, y);
-            trySeed(x - 1, y);
-            trySeed(x + 1, y);
+            const p = y * w + x;
+            const i = p * 4;
+            if (isGridPx(i)) {
+              data[i + 3] = 0;
+              visited[p] = 1;
+            }
           }
+        }
+      }
+      // 2. Seed exterior flood-fill cleanly from the 4 corners of every cell across the 16x9 Sheet-1 grid!
+      const bandYs = [0.006, 0.101, 0.115, 0.214, 0.228, 0.324, 0.338, 0.542, 0.560, 0.654, 0.668, 0.768, 0.780, 0.879, 0.892, 0.992];
+      for (const yf of bandYs) {
+        const sy = Math.max(0, Math.min(h - 1, Math.round(h * yf)));
+        for (let x = 2; x < w - 2; x += 6) {
+          trySeed(x, sy);
         }
       }
     } else if (sheetIndex === 3) {
@@ -319,6 +342,90 @@ export class SpriteAtlasSlicer {
       if (x < w - 1) trySeed(x + 1, y);
       if (y > 0) trySeed(x, y - 1);
       if (y < h - 1) trySeed(x, y + 1);
+    }
+
+    if (sheetIndex === 1) {
+      // Clear enclosed Sheet-1 slate-blue background pockets strictly inside Junk/Artifact loops & Skeleton Fish ribs
+      // (NEVER touches dark-blue fish bodies like the Spectral Rib Fish at x in [0.48w..0.68w])
+      const visPocket = new Uint8Array(total);
+      const pStack = [];
+      const inPocketZone = (x, y) =>
+        y >= h * 0.65 || (y >= h * 0.35 && y <= h * 0.56 && x >= w * 0.68 && x <= w * 0.88);
+      const isExactBg = (idx) => {
+        if (data[idx + 3] === 0) return false;
+        const r = data[idx], g = data[idx + 1], b = data[idx + 2];
+        if (b < g + 5 || b < r + 10) return false;
+        return rgbDistSq(r, g, b, 45, 55, 67) <= 11 * 11;
+      };
+      for (let y = Math.floor(h * 0.35); y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          if (!inPocketZone(x, y)) continue;
+          const p = y * w + x;
+          if (visPocket[p] || !isExactBg(p * 4)) continue;
+          visPocket[p] = 1;
+          pStack.length = 0;
+          pStack.push(p);
+          const pts = [];
+          while (pStack.length > 0) {
+            const cur = pStack.pop();
+            pts.push(cur);
+            const cx = cur % w;
+            const cy = (cur - cx) / w;
+            const nbs = [
+              cx > 0 ? cur - 1 : -1,
+              cx < w - 1 ? cur + 1 : -1,
+              cy > 0 ? cur - w : -1,
+              cy < h - 1 ? cur + w : -1,
+            ];
+            for (let k = 0; k < 4; k++) {
+              const nb = nbs[k];
+              if (nb >= 0 && !visPocket[nb] && isExactBg(nb * 4)) {
+                visPocket[nb] = 1;
+                pStack.push(nb);
+              }
+            }
+          }
+          if (pts.length >= 16) {
+            for (let k = 0; k < pts.length; k++) {
+              const cur = pts[k];
+              data[cur * 4 + 3] = 0;
+              const cx = cur % w;
+              const cy = (cur - cx) / w;
+              const nbs = [
+                cx > 0 ? cur - 1 : -1,
+                cx < w - 1 ? cur + 1 : -1,
+                cy > 0 ? cur - w : -1,
+                cy < h - 1 ? cur + w : -1,
+              ];
+              for (let j = 0; j < 4; j++) {
+                const nb = nbs[j];
+                if (nb >= 0 && data[nb * 4 + 3] > 0 && matchesBackground(nb % w, (nb - (nb % w)) / w, data[nb * 4], data[nb * 4 + 1], data[nb * 4 + 2])) {
+                  data[nb * 4 + 3] = 0;
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // Peel 2 passes of exterior dull slate-blue JPEG halo fringe around Sheet-1 silhouettes (preserving dark outlines!)
+      for (let pass = 0; pass < 2; pass++) {
+        const snapA = new Uint8Array(total);
+        for (let p = 0; p < total; p++) snapA[p] = data[p * 4 + 3];
+        for (let y = 1; y < h - 1; y++) {
+          for (let x = 1; x < w - 1; x++) {
+            const p = y * w + x;
+            if (snapA[p] === 0) continue;
+            if (snapA[p - 1] > 0 && snapA[p + 1] > 0 && snapA[p - w] > 0 && snapA[p + w] > 0) continue;
+            const i = p * 4;
+            const r = data[i], g = data[i + 1], b = data[i + 2];
+            if (r < 30 && g < 38 && b < 50) continue;
+            if (r < 92 && g < 118 && b < 130 && b >= g + 2 && b >= r + 8) {
+              data[i + 3] = 0;
+            }
+          }
+        }
+      }
     }
 
     ctx.putImageData(imgData, 0, 0);
@@ -417,8 +524,8 @@ export class SpriteAtlasSlicer {
           if (y < h - 1 && snap[((y + 1) * w + x) * 4 + 3] > 32) n4++;
 
           const r = snap[idx], g = snap[idx + 1], b = snap[idx + 2];
-          // Isolated tip (0 or 1 cardinal neighbor) OR slate-blue halo wart (<= 2 neighbors and strongly slate-blue)
-          if (n4 === 0 || (n4 <= 1 && b >= g && b > r + 6) || (n4 <= 2 && b > g + 7 && b > r + 16 && r < 68 && b < 105)) {
+          // Prune ONLY isolated 0-neighbor dots or 1-neighbor slate-blue JPEG warts (NEVER eat 2-neighbor fish fins!)
+          if (n4 === 0 || (n4 === 1 && b > g + 6 && b > r + 12 && r < 68 && b < 95)) {
             d[idx + 3] = 0;
           }
         }
@@ -593,6 +700,33 @@ export class SpriteAtlasSlicer {
     ctx.putImageData(imgData, 0, 0);
   }
 
+  static trimCanvas(canvas, alphaThreshold = 28) {
+    const w = canvas.width;
+    const h = canvas.height;
+    if (w <= 1 || h <= 1) return canvas;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const d = ctx.getImageData(0, 0, w, h).data;
+    let minX = w, minY = h, maxX = -1, maxY = -1;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        if (d[(y * w + x) * 4 + 3] > alphaThreshold) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX < minX || (minX === 0 && minY === 0 && maxX === w - 1 && maxY === h - 1)) {
+      return canvas;
+    }
+    const tw = maxX - minX + 1;
+    const th = maxY - minY + 1;
+    const { canvas: tc, ctx: tctx } = makeOffscreen(tw, th);
+    tctx.drawImage(canvas, minX, minY, tw, th, 0, 0, tw, th);
+    return tc;
+  }
+
   static extractSpritesFromRect(
     sourceCanvas,
     rx,
@@ -717,12 +851,16 @@ export class SpriteAtlasSlicer {
       const { canvas, ctx: sctx } = makeOffscreen(sw, sh);
       sctx.drawImage(sourceCanvas, x0 + b.minX, y0 + b.minY, sw, sh, 0, 0, sw, sh);
       this.purifyIndividualSprite(canvas, { keepMultiPart, preserveSoftGlow });
-      const hdCanvas = PixelArtEnhancer.enhanceSprite(canvas, {
-        upscale2x: false,
-        thinOutlines: !preserveSoftGlow,
-        defringeWhite: !preserveSoftGlow,
-        preserveSoftGlow,
-      });
+      const trimmedCanvas = this.trimCanvas(canvas, 32);
+      const hdCanvas = this.trimCanvas(
+        PixelArtEnhancer.enhanceSprite(trimmedCanvas, {
+          upscale2x: false,
+          thinOutlines: !preserveSoftGlow,
+          defringeWhite: !preserveSoftGlow,
+          preserveSoftGlow,
+        }),
+        24
+      );
       return {
         canvas: hdCanvas,
         texture: canvasToPixelTexture(hdCanvas),
@@ -823,5 +961,138 @@ export class SpriteAtlasSlicer {
       width: outC.width,
       height: outC.height,
     };
+  }
+
+  /**
+   * Detects if a trimmed side-view fish sprite is facing LEFT-TO-RIGHT (head on right,
+   * tail on left) and flips it horizontally so ALL fish sprites consistently face
+   * RIGHT-TO-LEFT (head on left, tail on right).
+   */
+  static normalizeFishFacingLeft(sprite) {
+    if (!sprite || !sprite.canvas || sprite._facingNormalized) return sprite;
+    const src = sprite.canvas;
+    const w = src.width;
+    const h = src.height;
+    if (w < 8 || h < 6) {
+      sprite._facingNormalized = true;
+      return sprite;
+    }
+
+    const ctx = src.getContext('2d');
+    const data = ctx.getImageData(0, 0, w, h).data;
+
+    let sumX = 0;
+    let totalOpaque = 0;
+    const colFill = new Float32Array(w);
+    const colMinY = new Int32Array(w).fill(h);
+    const colMaxY = new Int32Array(w).fill(-1);
+
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const a = data[(y * w + x) * 4 + 3];
+        if (a > 40) {
+          sumX += x;
+          totalOpaque++;
+          colFill[x]++;
+          if (y < colMinY[x]) colMinY[x] = y;
+          if (y > colMaxY[x]) colMaxY[x] = y;
+        }
+      }
+    }
+
+    if (totalOpaque < 16) {
+      sprite._facingNormalized = true;
+      return sprite;
+    }
+
+    // Signal 1: Horizontal Center of Mass (head+belly is bulkier than tail!)
+    const cxNorm = sumX / totalOpaque / w; // > 0.5 means heavier on right
+    let rightFacingScore = (cxNorm - 0.5) * 4.0;
+
+    // Signal 2: Caudal Peduncle Pinch (tail waist at 14%..32% vs 68%..86% is much thinner than head!)
+    const lStart = Math.max(1, Math.floor(w * 0.14));
+    const lEnd = Math.max(lStart + 1, Math.floor(w * 0.34));
+    const rStart = Math.min(w - 2, Math.floor(w * 0.66));
+    const rEnd = Math.min(w - 1, Math.floor(w * 0.86));
+
+    let leftMinThick = h;
+    let leftAvgThick = 0;
+    let leftCols = 0;
+    for (let x = lStart; x < lEnd; x++) {
+      if (colFill[x] > 0) {
+        const span = colMaxY[x] - colMinY[x] + 1;
+        if (span < leftMinThick) leftMinThick = span;
+        leftAvgThick += colFill[x];
+        leftCols++;
+      }
+    }
+
+    let rightMinThick = h;
+    let rightAvgThick = 0;
+    let rightCols = 0;
+    for (let x = rStart; x < rEnd; x++) {
+      if (colFill[x] > 0) {
+        const span = colMaxY[x] - colMinY[x] + 1;
+        if (span < rightMinThick) rightMinThick = span;
+        rightAvgThick += colFill[x];
+        rightCols++;
+      }
+    }
+
+    if (leftCols > 0 && rightCols > 0) {
+      const lAvg = leftAvgThick / leftCols;
+      const rAvg = rightAvgThick / rightCols;
+      // If left side is thinner/more pinched than right side, tail is on the left -> facing RIGHT
+      rightFacingScore += ((rAvg - lAvg) / Math.max(1, h)) * 3.0;
+      rightFacingScore += ((rightMinThick - leftMinThick) / Math.max(1, h)) * 2.2;
+    }
+
+    // Signal 3: Eye contrast feature in upper-front quarter (dark pupil pixel surrounded by brighter body)
+    const eyeY0 = Math.floor(h * 0.14);
+    const eyeY1 = Math.floor(h * 0.58);
+    const scanEyeScore = (x0, x1) => {
+      let score = 0;
+      for (let y = Math.max(2, eyeY0); y < Math.min(h - 2, eyeY1); y++) {
+        for (let x = Math.max(2, x0); x < Math.min(w - 2, x1); x++) {
+          const idx = (y * w + x) * 4;
+          if (data[idx + 3] < 200) continue;
+          const lum = 0.299 * data[idx] + 0.587 * data[idx + 1] + 0.114 * data[idx + 2];
+          if (lum > 55) continue;
+          // Check 4 neighbors at distance 2 are opaque and notably brighter
+          let brightNeighbors = 0;
+          const offs = [[-2, 0], [2, 0], [0, -2], [0, 2]];
+          for (const [dx, dy] of offs) {
+            const ni = ((y + dy) * w + (x + dx)) * 4;
+            if (data[ni + 3] > 200) {
+              const nlum = 0.299 * data[ni] + 0.587 * data[ni + 1] + 0.114 * data[ni + 2];
+              if (nlum > lum + 65) brightNeighbors++;
+            }
+          }
+          if (brightNeighbors >= 3) score++;
+        }
+      }
+      return score;
+    };
+
+    const leftEye = scanEyeScore(Math.floor(w * 0.08), Math.floor(w * 0.36));
+    const rightEye = scanEyeScore(Math.floor(w * 0.64), Math.floor(w * 0.92));
+    if (rightEye > leftEye + 1) rightFacingScore += 0.9;
+    else if (leftEye > rightEye + 1) rightFacingScore -= 0.9;
+
+    if (rightFacingScore > 0.08) {
+      const { canvas: flipped, ctx: fctx } = makeOffscreen(w, h);
+      fctx.translate(w, 0);
+      fctx.scale(-1, 1);
+      fctx.drawImage(src, 0, 0);
+      sprite.canvas = flipped;
+      sprite.dataUrl = flipped.toDataURL();
+      if (sprite.texture) {
+        sprite.texture.dispose();
+        sprite.texture = canvasToPixelTexture(flipped, 1, 1, false);
+      }
+    }
+
+    sprite._facingNormalized = true;
+    return sprite;
   }
 }

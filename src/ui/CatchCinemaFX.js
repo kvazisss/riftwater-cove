@@ -2,6 +2,7 @@
 // Renders crisp 480x270 native pixel-art full-screen animations scaled cleanly across the viewport!
 // 5 Distinct Themes: solar (Legendary/Celestial), chrono (Chrono/Ancient), eldritch (Mythic/Eldritch),
 //                    paradox (Paradox Glitch), singularity (Singularity Supernova)
+import { t, tItemName, tRarity, tSizeShort, getLang } from '../i18n.js';
 
 export class CatchCinemaFX {
   constructor() {
@@ -35,19 +36,16 @@ export class CatchCinemaFX {
   }
 
   getThemeForRarity(rIdx) {
-    if (rIdx >= 14) return { theme: 'singularity', accent: '#ffffff', sec: '#b86bff', bg: '#05030d', ribbon: '✦ SINGULARITY EVENT HORIZON ✦' };
-    if (rIdx === 13) return { theme: 'paradox',     accent: '#ff47a3', sec: '#00f5ff', bg: '#11041a', ribbon: '◈ REALITY PARADOX DETECTED ◈' };
-    if (rIdx === 12) return { theme: 'eldritch',    accent: '#b86bff', sec: '#3df2e6', bg: '#120621', ribbon: '✦ ELDRITCH ABYSSAL AWAKENING ✦' };
-    if (rIdx === 11) return { theme: 'chrono',      accent: '#6ef0e8', sec: '#ffd166', bg: '#091a21', ribbon: '✦ CHRONO TIME FRACTURE ✦' };
-    if (rIdx === 10) return { theme: 'solar',       accent: '#ffe57f', sec: '#ffffff', bg: '#211806', ribbon: '★ CELESTIAL RADIANCE ★' };
-    if (rIdx >= 7)   return { theme: 'eldritch',    accent: '#ff5d73', sec: '#ffd166', bg: '#210711', ribbon: '★ MYTHIC LEVIATHAN HAUL! ★' };
-    return                  { theme: 'solar',       accent: '#ffd166', sec: '#ff9f43', bg: '#1e1406', ribbon: '★ LEGENDARY CATCH! ★' };
+    const ru = getLang() === 'ru';
+    if (rIdx >= 6) return { theme: 'solar',    accent: '#ffd166', sec: '#ff9f43', bg: '#1e1406', ribbon: ru ? '★ ЛЕГЕНДАРНЫЙ УЛОВ! ★' : '★ LEGENDARY CATCH! ★' };
+    if (rIdx === 5) return { theme: 'eldritch', accent: '#ff5d73', sec: '#ffd166', bg: '#210711', ribbon: ru ? '★ МИФИЧЕСКИЙ УЛОВ! ★' : '★ MYTHIC CATCH! ★' };
+    return               { theme: 'chrono',   accent: '#c084fc', sec: '#6ef0e8', bg: '#160b24', ribbon: ru ? '✦ ЭПИЧЕСКИЙ УЛОВ! ✦' : '✦ EPIC CATCH! ✦' };
   }
 
   trigger(item) {
     if (!this.overlay || !this.ctx || !item) return;
     const rIdx = item.rarityIndex || 0;
-    if (rIdx < 6) return; // Full-screen cinema reserved for Legendary+ (Mythic, Ancient, Relic, Celestial..Singularity!)
+    if (rIdx < 4) return; // Full-screen cinema for Epic (4), Mythic (5), and Legendary (6)
 
     const cfg = this.getThemeForRarity(rIdx);
     this.theme = cfg.theme;
@@ -56,18 +54,23 @@ export class CatchCinemaFX {
     this.bgColor = cfg.bg;
     this.active = true;
     this.timer = 0;
-    this.duration = rIdx >= 12 ? 4.0 : 3.4;
+    this.duration = rIdx >= 6 ? 3.8 : rIdx === 5 ? 3.4 : 2.9;
+
+    const rarityLabel = (tRarity(item.rarityId, item.rarityName || item.rarityId || 'Legendary') || 'LEGENDARY').toUpperCase();
+    const sizeLabel = tSizeShort(item.sizeShort || 'MED');
+    const unitKg = t('unit_kg');
+    const unitG = t('unit_gold');
 
     if (this.elTopRibbon) this.elTopRibbon.textContent = cfg.ribbon;
-    if (this.elBottomRibbon) this.elBottomRibbon.textContent = `${item.rarityName.toUpperCase()}  •  ${item.sizeShort}  •  CLICK OR SPACE TO CONTINUE`;
+    if (this.elBottomRibbon) this.elBottomRibbon.textContent = `${rarityLabel}  •  ${sizeLabel}  •  ${t('cinema_continue')}`;
     if (this.elSprite) this.elSprite.src = item.sprite?.dataUrl || '';
     if (this.elTierTag) {
       const stars = '★'.repeat(Math.min(7, item.stars || 5));
-      this.elTierTag.textContent = `${item.rarityName.toUpperCase()} ${stars}`;
+      this.elTierTag.textContent = `${rarityLabel} ${stars}`;
     }
-    if (this.elName) this.elName.textContent = item.name;
+    if (this.elName) this.elName.textContent = tItemName(item.name);
     if (this.elStats) {
-      this.elStats.textContent = `${item.weightKg} KG  •  +${item.goldValue.toLocaleString()} G`;
+      this.elStats.textContent = `${item.weightKg} ${unitKg}  •  +${(item.goldValue || 0).toLocaleString()} ${unitG}`;
     }
 
     this.overlay.style.setProperty('--cinema-accent', cfg.accent);
@@ -81,7 +84,7 @@ export class CatchCinemaFX {
 
     // Seed crisp pixel-art burst particles across the 480x270 canvas
     this.particles = [];
-    const count = rIdx >= 12 ? 85 : 56;
+    const count = rIdx >= 6 ? 80 : rIdx === 5 ? 64 : 48;
     for (let i = 0; i < count; i++) {
       const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.25;
       const spd = 45 + Math.random() * 190;

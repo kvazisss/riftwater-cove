@@ -15,8 +15,8 @@
   --ink-secondary: #2e5062;
   --ink-muted: #4d7082;
 
-  --font-pixel: 'JetBrains Mono', monospace;
-  --font-display: 'JetBrains Mono', 'Press Start 2P', monospace;
+  --font-pixel: 'Nunito', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-display: 'Nunito', 'Segoe UI', system-ui, -apple-system, sans-serif;
 }
 
 * {
@@ -1488,38 +1488,452 @@ kbd {
   border: 2px solid var(--wood-border);
 }
 
-.drone-modes-row {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-  margin-top: 10px;
+/* Auto-Rod Workshop Modal — Harbor Slate, Parchment & Antique Brass (Zero Scroll, 2-Col Grid) */
+.wood-modal.winch-modal {
+  width: min(820px, 95vw);
+  max-height: 92vh;
 }
 
-.drone-mode-btn {
+.wood-modal.winch-modal .modal-body {
+  padding: 12px 16px 16px;
+  overflow: visible;
+}
+
+.autorod-build-card {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+  background: var(--parchment-card);
+  border: 1px solid var(--parchment-line);
+  border-radius: 6px;
+}
+
+.autorod-build-copy {
+  flex: 1;
+  min-width: 0;
+}
+
+.autorod-build-copy h3 {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  margin-bottom: 4px;
+}
+
+.autorod-build-copy p {
+  font-size: 11px;
+  color: var(--ink-secondary);
+  line-height: 1.45;
+}
+
+.autorod-dashboard {
   display: flex;
   flex-direction: column;
+  gap: 10px;
+}
+
+/* Top Telemetry Strip */
+.autorod-top-strip {
+  display: grid;
+  grid-template-columns: minmax(236px, 0.95fr) 1.55fr;
+  gap: 8px;
+  align-items: stretch;
+}
+
+.autorod-rig-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  background: var(--parchment-card);
+  border: 1px solid var(--parchment-line);
+  border-radius: 6px;
+}
+
+.autorod-rig-plate {
+  width: 48px;
+  height: 48px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--wood-darkest);
+  border: 1px solid var(--wood-border);
+  border-radius: 4px;
+  padding: 4px;
+}
+
+.autorod-rig-plate img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.autorod-rig-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.autorod-rating-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.autorod-rating-val {
+  font-size: 12px;
+  font-weight: 600;
+  color: #96600a;
+}
+
+.autorod-collect-btn {
+  padding: 3px 8px;
+  font-family: var(--font-pixel);
+  font-size: 10px;
+  font-weight: 600;
+  color: #f4faf8;
+  background: #1d6f52;
+  border: 1px solid #134a36;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 120ms ease-out, transform 80ms ease-out;
+}
+
+.autorod-collect-btn:hover {
+  background: #175c44;
+}
+
+.autorod-collect-btn:active {
+  transform: scale(0.97);
+}
+
+.autorod-crate-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10px;
+}
+
+.autorod-crate-label {
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+.autorod-crate-track {
+  flex: 1;
+  height: 6px;
+  background: var(--parchment-slot);
+  border-radius: 3px;
+  overflow: hidden;
+}
+
+.autorod-crate-fill {
+  display: block;
+  height: 100%;
+  background: var(--wood-surface);
+}
+
+.autorod-crate-num {
+  color: var(--ink-primary);
+  font-weight: 500;
+  flex-shrink: 0;
+}
+
+.autorod-telemetry-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.autorod-stat-cell {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  padding: 8px 10px;
+  background: var(--parchment-card);
+  border: 1px solid var(--parchment-line);
+  border-radius: 6px;
+}
+
+.autorod-stat-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 10px;
+  color: var(--ink-muted);
+}
+
+.autorod-stat-value {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.autorod-stat-sub {
+  font-size: 9px;
+  color: var(--ink-muted);
+}
+
+.autorod-ico {
+  width: 14px;
+  height: 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink-secondary);
+  flex-shrink: 0;
+}
+
+.autorod-ico svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+/* Catch Distribution Moment */
+.autorod-spectrum-card {
+  padding: 8px 12px;
+  background: var(--parchment-card);
+  border: 1px solid var(--parchment-line);
+  border-radius: 6px;
+}
+
+.autorod-spectrum-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 6px;
+}
+
+.autorod-section-label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-primary);
+}
+
+.autorod-catches-note {
+  font-size: 10px;
+  color: var(--ink-muted);
+}
+
+.autorod-spectrum-bar {
+  display: flex;
+  width: 100%;
+  height: 8px;
+  background: var(--parchment-slot);
+  border-radius: 4px;
+  overflow: hidden;
+  margin-bottom: 6px;
+}
+
+.autorod-bar-seg {
+  height: 100%;
+  min-width: 3px;
+}
+
+.autorod-bar-seg + .autorod-bar-seg {
+  border-left: 1px solid var(--parchment-card);
+}
+
+.autorod-legend-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.autorod-legend-item {
+  display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 8px 6px;
+  font-size: 10px;
+}
+
+.autorod-odd-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.autorod-legend-name {
+  color: var(--ink-secondary);
+}
+
+.autorod-legend-pct {
+  color: var(--ink-primary);
+  font-weight: 600;
+}
+
+/* 2-Column Zero-Scroll Upgrades Grid */
+.autorod-upgrades-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.autorod-upgrades-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 8px;
+}
+
+.autorod-upg-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 10px 12px;
   background: var(--parchment-card);
-  border: 2px solid var(--wood-border);
+  border: 1px solid var(--parchment-line);
+  border-radius: 6px;
+  transition: border-color 120ms ease-out, background-color 120ms ease-out;
+}
+
+.autorod-upg-card:hover {
+  border-color: var(--wood-surface);
+}
+
+.autorod-upg-card.is-max {
+  background: #edf4f1;
+  border-color: rgba(150, 96, 10, 0.35);
+}
+
+.autorod-upg-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.autorod-upg-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.autorod-upg-name {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.autorod-stars {
+  display: inline-flex;
+  gap: 2px;
+  font-size: 12px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.autorod-star {
+  color: #bfd0cd;
+}
+
+.autorod-star.filled {
+  color: #b8750c;
+}
+
+.autorod-upg-desc {
+  font-size: 10px;
+  color: var(--ink-muted);
+  line-height: 1.35;
+}
+
+.autorod-upg-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 2px;
+}
+
+.autorod-upg-val {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+}
+
+.autorod-val-cur {
+  color: var(--ink-muted);
+}
+
+.autorod-val-arrow {
+  color: var(--ink-muted);
+  font-size: 10px;
+}
+
+.autorod-val-next {
+  color: var(--ink-primary);
+  font-weight: 600;
+}
+
+.autorod-upg-btn {
+  padding: 5px 10px;
   font-family: var(--font-pixel);
-  font-size: 9px;
-  text-align: center;
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--ink-muted);
+  background: var(--parchment-slot);
+  border: 1px solid var(--parchment-line);
+  border-radius: 4px;
+  cursor: not-allowed;
+  white-space: nowrap;
+  transition: background-color 120ms ease-out, border-color 120ms ease-out, transform 80ms ease-out;
+}
+
+.autorod-upg-btn.can-buy {
+  color: #f4faf8;
+  background: #1d6f52;
+  border-color: #134a36;
   cursor: pointer;
 }
 
-.drone-mode-btn.active {
-  background: #fff3cc;
-  border-color: #227a50;
-  outline: 2px solid #52d681;
-  outline-offset: -4px;
+.autorod-upg-btn.can-buy:hover {
+  background: #175c44;
 }
 
-.drone-mode-btn img {
-  width: 34px;
-  height: 34px;
-  object-fit: contain;
+.autorod-upg-btn.can-buy:active {
+  transform: scale(0.97);
+}
+
+.autorod-upg-btn:focus-visible,
+.autorod-collect-btn:focus-visible {
+  outline: 2px solid var(--wood-darkest);
+  outline-offset: 2px;
+}
+
+.autorod-max-tag {
+  font-size: 10px;
+  font-weight: 600;
+  color: #96600a;
+}
+
+@media (max-width: 720px) {
+  .wood-modal.winch-modal .modal-body {
+    overflow-y: auto;
+  }
+  .autorod-top-strip {
+    grid-template-columns: 1fr;
+  }
+  .autorod-telemetry-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .autorod-upgrades-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .tension-top-row {
@@ -2584,11 +2998,14 @@ kbd {
 }
 
 .scale-dial-sprite {
+  display: block;
+  margin: auto;
   max-width: 82px;
   max-height: 82px;
   width: auto;
   height: auto;
   object-fit: contain;
+  object-position: center;
   image-rendering: auto;
   filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.3));
   animation: scaleFishBob 2.4s ease-in-out infinite;
@@ -4571,8 +4988,8 @@ kbd {
 .rod-card.is-locked .rod-icon-box img,
 .rod-card.is-shop-locked .rod-icon-box img,
 .wb-recipe-card:not(.is-crafted) .rod-icon-box img {
-  filter: brightness(0);
-  opacity: 0.78;
+  filter: none;
+  opacity: 1;
 }
 
 .rod-info {
@@ -4789,8 +5206,8 @@ kbd {
 }
 
 .wb-ing-slot:not(.is-met) .wb-ing-thumb img {
-  filter: brightness(0);
-  opacity: 0.78;
+  filter: none;
+  opacity: 0.92;
 }
 
 .wb-ing-name {
@@ -4856,8 +5273,8 @@ kbd {
 }
 
 .wb-mini-slot:not(.is-met) img {
-  filter: brightness(0);
-  opacity: 0.78;
+  filter: none;
+  opacity: 0.92;
 }
 
 /* =====================================================================
@@ -5314,82 +5731,6213 @@ kbd {
   text-align: right;
 }
 
-.lb-species,
-.lb-cups-col {
+.lb-species {
   text-align: center;
   color: #4f3723;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+
+.lb-row.mode-collection .lb-species {
+  font-weight: 700;
+  color: #165e41;
+}
+
+.lb-row.mode-collection .lb-gold {
+  font-weight: 600;
+  color: #6b4f33;
+}
+
+.lb-species-val {
+  font-variant-numeric: tabular-nums;
+}
+
+.lb-species-bar {
+  width: 78px;
+  height: 5px;
+  background: #dfd0b3;
+  border: 1px solid #8a6234;
+  display: block;
+  overflow: hidden;
+}
+
+.lb-species-bar i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #248a5b 0%, #3ec483 100%);
 }
 
 .lb-footer-note {
   font-size: 10px;
   color: #5c4028;
   line-height: 1.45;
-  padding: 6px 8px;
-  background: rgba(138, 98, 52, 0.12);
-  border-left: 3px solid #8a6234;
+  padding: 6px 10px;
+  background: #f4e7cd;
+  border: 2px solid #b59264;
+  border-left: 4px solid #6b4323;
 }
 
-.lb-cups-intro {
-  margin: 0;
-  font-size: 11px;
-  color: #362011;
-  line-height: 1.5;
+/* ============================================================================
+   COZY 16/32-BIT INDIE RPG UI SYSTEM (Luna's Fishing Garden / Stardew HD)
+   - Fixed, rock-steady modal geometry (zero size jumping between tabs)
+   - Zero double scrollbars (single clean scroll inside Market fish tray)
+   - Compact, balanced proportions with high-contrast espresso ink everywhere
+   - Left HUD: Ledger + Menu/Lang/Test buttons; Right HUD: translucent quests
+   - Full desktop + mobile responsiveness
+   ============================================================================ */
+
+:root {
+  --font-cozy: 'Nunito', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --font-num: 'JetBrains Mono', 'Nunito', monospace;
+
+  --luna-cream: #faf4e6;
+  --luna-cream-hi: #fffdf8;
+  --luna-cream-deep: #efe4cc;
+  --luna-slot: #e6d7ba;
+  --luna-line: #d6c3a1;
+
+  --luna-wood: #7a5438;
+  --luna-wood-hi: #996d4c;
+  --luna-wood-dark: #472e1d;
+
+  --luna-sage: #528f72;
+  --luna-sage-hi: #63a384;
+  --luna-sage-dark: #2f5b46;
+
+  --luna-honey: #de9b3c;
+  --luna-honey-dark: #875514;
+
+  --luna-coral: #d6655b;
+  --luna-coral-hi: #e4786e;
+  --luna-coral-dark: #82322b;
+
+  --luna-ink: #2c1c11;       /* High-contrast espresso ink */
+  --luna-ink-2: #5d4330;     /* Readable secondary taupe ink */
+
+  --luna-shadow-sm: 0 2px 0 rgba(71, 46, 29, 0.22), 0 6px 14px rgba(38, 24, 14, 0.14);
+  --luna-ease: 130ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
-.lb-cups-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+body,
+#game-root,
+button,
+input,
+select {
+  font-family: var(--font-cozy);
+  -webkit-font-smoothing: antialiased;
+}
+
+.tabular,
+#hud-gold-amount,
+#hud-clock-text,
+.ice-card-weight,
+.ice-paper-tag,
+.scale-weight-readout,
+.scale-slip-value,
+.lb-gold,
+.lb-species-val,
+.hqt-item-prog {
+  font-family: var(--font-num) !important;
+  font-variant-numeric: tabular-nums !important;
+}
+
+/* Purge ALL legacy pseudo-element borders and procedural background stripes */
+.stardew-frame::before,
+.stardew-frame::after,
+.wood-modal::before,
+.wood-modal::after,
+.ice-cooler-crate::before,
+.ice-cooler-crate::after,
+.ice-cooler-shell::before,
+.ice-cooler-shell::after,
+.harbor-scale-pane::before,
+.harbor-scale-pane::after {
+  display: none !important;
+  content: none !important;
+}
+
+/* Smooth high-quality downscaling for HD 16/32-bit UI icons (prevents nearest-neighbor pixel drop / scuffed edges!) */
+.ice-card-sprite,
+.scale-dial-sprite,
+.rod-card img,
+.wb-recipe-card img,
+.wb-ing-thumb img,
+.wb-mini-slot img,
+.codex-card img,
+.autorod-rig-plate img,
+.spotlight-sprite,
+.aq-fish-card img,
+.odds-fish-thumb img,
+.fisherman-tip-card img,
+.mm-crest-icon {
+  image-rendering: auto !important;
+  object-fit: contain !important;
+  object-position: center !important;
+}
+
+.fisherman-portrait-img {
+  image-rendering: pixelated !important;
+  object-fit: contain !important;
+  object-position: center !important;
+}
+
+/* Sleek Cozy Thin Scrollbars */
+.modal-body::-webkit-scrollbar,
+.ice-card-grid::-webkit-scrollbar,
+.autocatch-ice-tray::-webkit-scrollbar,
+.fisherman-quests-list::-webkit-scrollbar,
+.lb-table-wrap::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.modal-body::-webkit-scrollbar-track,
+.ice-card-grid::-webkit-scrollbar-track,
+.autocatch-ice-tray::-webkit-scrollbar-track {
+  background: rgba(122, 84, 56, 0.08);
+  border-radius: 999px;
+}
+
+.modal-body::-webkit-scrollbar-thumb,
+.ice-card-grid::-webkit-scrollbar-thumb,
+.autocatch-ice-tray::-webkit-scrollbar-thumb {
+  background: rgba(122, 84, 56, 0.38);
+  border-radius: 999px;
+}
+
+.modal-body::-webkit-scrollbar-thumb:hover,
+.ice-card-grid::-webkit-scrollbar-thumb:hover {
+  background: rgba(122, 84, 56, 0.6);
+}
+
+/* ---------- 1. HUD LAYOUT (Left: Ledger + Tools | Right: Translucent Quests) ---------- */
+
+.stardew-frame,
+.stardew-info-box,
+.qa-drawer,
+.dev-panel,
+.bait-popover,
+.tutorial-banner,
+#toast-stack > div,
+.toast-item {
+  background: rgba(250, 244, 230, 0.92) !important;
+  background-image: none !important;
+  border: 2px solid var(--luna-wood) !important;
+  border-image: none !important;
+  border-radius: 14px !important;
+  outline: none !important;
+  box-shadow:
+    inset 0 1.5px 0 var(--luna-cream-hi),
+    var(--luna-shadow-sm) !important;
+  color: var(--luna-ink) !important;
+  backdrop-filter: blur(5px);
+}
+
+/* Top-Left Fixed-Width Cozy Info Card + Exact-Width 3-Button Row (Zero Drift!) */
+#hud-top-left {
+  top: 12px !important;
+  left: 14px !important;
+  width: 236px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 6px !important;
+}
+
+.hud-ledger-bar {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 6px !important;
+  padding: 9px 11px 10px !important;
+  width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  border-radius: 12px !important;
+}
+
+.hud-ledger-divider {
+  width: 100%;
+  height: 1px;
+  background: var(--luna-line);
+  opacity: 0.9;
+}
+
+.info-day-row {
+  color: var(--luna-ink) !important;
+  font-size: 13px !important;
+  font-weight: 900 !important;
+  line-height: 1.2 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.info-clock-row {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  line-height: 1.15 !important;
+}
+
+#hud-clock-text {
+  color: var(--luna-wood-dark) !important;
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.04em !important;
+}
+
+.info-biome-row {
+  color: var(--luna-ink-2) !important;
+  font-size: 11.5px !important;
+  font-weight: 800 !important;
+  line-height: 1.2 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.info-dot {
+  color: var(--luna-wood) !important;
+  opacity: 0.65;
+}
+
+.info-gold-row {
+  background: var(--luna-cream-hi) !important;
+  background-image: none !important;
+  border: 1.5px solid var(--luna-wood) !important;
+  border-radius: 8px !important;
+  padding: 5px 10px !important;
+  color: var(--luna-honey-dark) !important;
+  font-size: 14.5px !important;
+  font-weight: 900 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 6px;
+  white-space: nowrap;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.hud-tools-row {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+  width: 100% !important;
+  margin-top: 0 !important;
+}
+
+.hud-tools-row .lang-toggle-btn,
+.hud-tools-row .qa-tester-toggle {
+  width: 100% !important;
+  padding: 4px 4px !important;
+  text-align: center !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+.qa-drawer {
+  width: 236px !important;
+  max-width: calc(100vw - 24px) !important;
+  padding: 10px 11px !important;
+  box-sizing: border-box !important;
+}
+
+/* Top-Right: Semi-Transparent, High-Contrast Minimal Quest Tracker */
+#hud-top-right {
+  top: 12px !important;
+  right: 14px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: flex-end !important;
+  gap: 6px !important;
+  width: auto !important;
+  max-width: 248px !important;
+}
+
+.hud-quest-tracker {
+  width: 238px !important;
+  max-width: 100% !important;
+  padding: 8px 11px !important;
+  background: rgba(250, 244, 230, 0.68) !important;
+  background-image: none !important;
+  border: 1.5px solid rgba(122, 84, 56, 0.58) !important;
+  border-image: none !important;
+  border-radius: 13px !important;
+  box-shadow: 0 4px 14px rgba(38, 24, 14, 0.14) !important;
+  backdrop-filter: blur(7px) !important;
+  color: var(--luna-ink) !important;
+  transition: background var(--luna-ease);
+}
+
+.hud-quest-tracker:hover {
+  background: rgba(250, 244, 230, 0.88) !important;
+}
+
+.hqt-head,
+.qa-drawer-head {
+  border-bottom: 1px solid rgba(122, 84, 56, 0.25) !important;
+  padding-bottom: 5px !important;
+  margin-bottom: 6px !important;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.hqt-title,
+.qa-drawer-head span {
+  color: var(--luna-ink) !important;
+  text-shadow: none !important;
+  font-weight: 900 !important;
+  font-size: 11.5px !important;
+  letter-spacing: 0.03em;
+}
+
+.hqt-count {
+  background: var(--luna-sage) !important;
+  color: #ffffff !important;
+  border: 1px solid var(--luna-sage-dark) !important;
+  border-radius: 999px !important;
+  padding: 1px 7px !important;
+  font-size: 10.5px !important;
+  font-weight: 800 !important;
+}
+
+.hqt-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.hqt-item {
+  background: rgba(255, 253, 248, 0.82) !important;
+  background-image: none !important;
+  border: 1px solid rgba(122, 84, 56, 0.28) !important;
+  border-radius: 9px !important;
+  padding: 6px 8px !important;
+  color: var(--luna-ink) !important;
+  text-shadow: none !important;
+}
+
+.hqt-item.is-ready {
+  background: rgba(235, 248, 240, 0.92) !important;
+  border-color: var(--luna-sage) !important;
+}
+
+.hqt-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 2px;
+}
+
+.hqt-item-name {
+  color: var(--luna-ink) !important;
+  text-shadow: none !important;
+  font-size: 12px !important;
+  font-weight: 900 !important;
+  line-height: 1.25 !important;
+}
+
+.hqt-item-prog {
+  color: var(--luna-sage-dark) !important;
+  text-shadow: none !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  white-space: nowrap;
+}
+
+.hqt-item-desc {
+  color: var(--luna-ink-2) !important;
+  text-shadow: none !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  line-height: 1.3 !important;
+}
+
+.hqt-bar {
+  margin-top: 5px;
+  height: 5px !important;
+  background: rgba(122, 84, 56, 0.18) !important;
+  border-radius: 999px !important;
+  overflow: hidden;
+}
+
+.hqt-bar-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--luna-sage) 0%, var(--luna-honey) 100%) !important;
+  border-radius: 999px !important;
+}
+
+.hqt-return-tag {
+  margin-top: 4px;
+  color: var(--luna-sage-dark) !important;
+  font-size: 11px !important;
+  font-weight: 900 !important;
+}
+
+.hqt-empty {
+  color: var(--luna-ink-2) !important;
+  text-shadow: none !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  line-height: 1.35 !important;
+}
+
+/* Top-Center Semi-Transparent Parchment Tutorial Ribbon (solid crisp readable text!) */
+.tutorial-banner {
+  top: 10px !important;
+  bottom: auto !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  width: clamp(260px, calc(100vw - 600px), 400px) !important;
+  padding: 8px 12px !important;
+  border-radius: 6px !important;
+  background: rgba(242, 218, 176, 0.88) !important;
+  background-image: none !important;
+  border: 2px solid rgba(43, 21, 8, 0.90) !important;
+  backdrop-filter: blur(2px) !important;
+  opacity: 1 !important;
+  box-shadow:
+    inset 0 2px 0 rgba(250, 235, 201, 0.72),
+    inset 0 -2px 0 rgba(207, 168, 110, 0.65),
+    0 3px 0 rgba(25, 12, 4, 0.38) !important;
+}
+
+.tutorial-banner:hover {
+  background: rgba(242, 218, 176, 0.88) !important;
+  border-color: rgba(43, 21, 8, 0.90) !important;
+}
+
+#toast-stack {
+  left: 14px !important;
+  bottom: 14px !important;
+}
+
+#toast-stack > div,
+.toast-item {
+  padding: 7px 13px !important;
+  border-radius: 999px !important;
+  font-size: 12.5px !important;
+  font-weight: 800 !important;
+}
+
+/* ---------- 2. COZY TACTILE BUTTONS ---------- */
+
+.lang-toggle-btn,
+.qa-tester-toggle,
+.pixel-btn,
+.wood-action-btn,
+.rod-action-btn,
+.wb-craft-btn,
+.upgrade-buy-btn,
+.scale-lock-btn,
+.mm-btn,
+.tutorial-banner button {
+  border-image: none !important;
+  background: var(--luna-cream) !important;
+  border: 2px solid var(--luna-wood) !important;
+  border-radius: 9px !important;
+  box-shadow:
+    inset 0 1.5px 0 var(--luna-cream-hi),
+    0 2px 0 var(--luna-wood) !important;
+  color: var(--luna-ink) !important;
+  text-shadow: none !important;
+  font-family: var(--font-cozy) !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  min-height: 32px;
+  padding: 4px 12px !important;
+  cursor: pointer;
+  transition: background var(--luna-ease), transform var(--luna-ease), box-shadow var(--luna-ease) !important;
+}
+
+.lang-toggle-btn,
+.qa-tester-toggle {
+  background: rgba(250, 244, 230, 0.9) !important;
+  border-radius: 10px !important;
+  min-height: 30px;
+  padding: 3px 11px !important;
+  font-size: 11.5px !important;
+}
+
+.lang-toggle-btn:hover,
+.qa-tester-toggle:hover,
+.pixel-btn:hover:not(:disabled):not(.green),
+.wood-action-btn:hover:not(:disabled):not(.accent),
+.rod-action-btn:hover:not(:disabled),
+.wb-craft-btn:hover:not(:disabled),
+.upgrade-buy-btn:hover:not(:disabled),
+.scale-lock-btn:hover:not(:disabled),
+.mm-btn:hover:not(.mm-btn-primary),
+.tutorial-banner button:hover:not(.accent) {
+  background: var(--luna-cream-hi) !important;
+  color: var(--luna-ink) !important;
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1.5px 0 #ffffff,
+    0 3px 0 var(--luna-wood) !important;
+}
+
+.pixel-btn.green,
+.wood-action-btn.accent,
+.scale-sell-btn,
+.ice-sell-all-btn,
+.autorod-collect-btn,
+.mm-btn-primary {
+  border-image: none !important;
+  background: linear-gradient(180deg, var(--luna-sage-hi) 0%, var(--luna-sage) 100%) !important;
+  border: 2px solid var(--luna-sage-dark) !important;
+  border-radius: 9px !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.28),
+    0 2px 0 var(--luna-sage-dark) !important;
+  color: #ffffff !important;
+  text-shadow: 0 1px 0 rgba(22, 48, 36, 0.45) !important;
+  font-family: var(--font-cozy) !important;
+  font-size: 12.5px !important;
+  font-weight: 800 !important;
+  min-height: 34px;
+  padding: 5px 14px !important;
+  cursor: pointer;
+  transition: background var(--luna-ease), filter var(--luna-ease), transform var(--luna-ease), box-shadow var(--luna-ease) !important;
+}
+
+.pixel-btn.green:hover:not(:disabled),
+.wood-action-btn.accent:hover:not(:disabled),
+.scale-sell-btn:hover:not(:disabled),
+.ice-sell-all-btn:hover:not(:disabled),
+.autorod-collect-btn:hover:not(:disabled),
+.mm-btn.mm-btn-primary:hover,
+.mm-btn-primary:hover {
+  background: linear-gradient(180deg, #6db391 0%, #498769 100%) !important;
+  color: #ffffff !important;
+  text-shadow: 0 1px 0 rgba(16, 40, 29, 0.55) !important;
+  filter: brightness(1.04);
+  transform: translateY(-1px);
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.34),
+    0 3px 0 var(--luna-sage-dark) !important;
+}
+
+.pixel-btn:disabled,
+.wood-action-btn:disabled,
+.scale-sell-btn:disabled,
+.scale-lock-btn:disabled,
+.rod-action-btn:disabled {
+  opacity: 0.44;
+  cursor: not-allowed;
+  transform: none !important;
+}
+
+.qa-btn {
+  background: var(--luna-cream-deep) !important;
+  background-image: none !important;
+  color: var(--luna-ink) !important;
+  border: 1.5px solid var(--luna-line) !important;
+  border-radius: 8px !important;
+  font-family: var(--font-cozy) !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  padding: 4px 8px !important;
+}
+
+.qa-btn:hover {
+  background: var(--luna-cream-hi) !important;
+  border-color: var(--luna-wood) !important;
+}
+
+/* World-Space Tappable [E] Prompt & Cast Bar */
+.interact-badge-wrap {
+  pointer-events: auto !important;
+  cursor: pointer;
+  background: rgba(255, 253, 248, 0.96) !important;
+  background-image: none !important;
+  border: 2px solid var(--luna-wood) !important;
+  border-radius: 999px !important;
+  box-shadow: var(--luna-shadow-sm) !important;
+  padding: 5px 13px 5px 7px !important;
+  min-height: 36px;
+  color: var(--luna-ink) !important;
+  transition: transform var(--luna-ease);
+}
+
+.interact-badge-wrap:hover {
+  transform: translate(-50%, -100%) scale(1.04);
+}
+
+.interact-key-cap {
+  background: var(--luna-sage) !important;
+  color: #ffffff !important;
+  border: 1.5px solid var(--luna-sage-dark) !important;
+  border-radius: 999px !important;
+  width: 23px !important;
+  height: 23px !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  font-weight: 900 !important;
+  font-size: 11.5px !important;
+}
+
+.interact-caption {
+  color: var(--luna-ink) !important;
+  font-size: 12.5px !important;
+  font-weight: 800 !important;
+}
+
+.cast-bar-frame {
+  background: var(--luna-cream) !important;
+  border: 2px solid var(--luna-wood) !important;
+  border-radius: 999px !important;
+  box-shadow: var(--luna-shadow-sm) !important;
+  overflow: hidden;
+}
+
+#cast-bar-fill {
+  background: linear-gradient(90deg, var(--luna-sage) 0%, var(--luna-honey) 100%) !important;
+  border-radius: 999px !important;
+}
+
+.cast-bar-caption {
+  background: rgba(250, 244, 230, 0.94) !important;
+  color: var(--luna-ink) !important;
+  border: 1.5px solid var(--luna-wood) !important;
+  border-radius: 999px !important;
+  font-weight: 800 !important;
+  text-shadow: none !important;
+}
+
+.tutorial-banner .tut-badge {
+  color: #1f5c30 !important;
+  font-size: 11px !important;
+  font-weight: 900 !important;
+  text-shadow: 0 1px 0 rgba(255, 248, 232, 0.55) !important;
+}
+
+.tutorial-banner .tut-title {
+  color: #1a0d04 !important;
+  font-size: 13.5px !important;
+  font-weight: 900 !important;
+  text-shadow: 0 1px 0 rgba(255, 248, 232, 0.55) !important;
+}
+
+.tutorial-banner .tut-body {
+  color: #2b1508 !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  line-height: 1.35 !important;
+  text-shadow: 0 1px 0 rgba(255, 248, 232, 0.45) !important;
+}
+
+.tutorial-banner .tut-skip-btn {
+  background: rgba(255, 248, 230, 0.85) !important;
+  color: #2b1508 !important;
+  border: 1.5px solid #6b3f1c !important;
+  border-radius: 4px !important;
+  font-weight: 800 !important;
+}
+
+/* ---------- 3. MAIN MENU ---------- */
+
+.main-menu-overlay {
+  background: rgba(34, 26, 20, 0.46) !important;
+  backdrop-filter: blur(4px);
+  padding: 16px;
+}
+
+.main-menu-card {
+  background: var(--luna-cream) !important;
+  border: 3px solid var(--luna-wood) !important;
+  border-image: none !important;
+  border-radius: 18px !important;
+  box-shadow:
+    inset 0 2px 0 var(--luna-cream-hi),
+    0 5px 0 var(--luna-wood-dark),
+    0 20px 48px rgba(28, 18, 10, 0.36) !important;
+  color: var(--luna-ink) !important;
+  padding: 24px 26px !important;
+  max-width: min(420px, calc(100vw - 24px)) !important;
+}
+
+.mm-title {
+  color: var(--luna-ink) !important;
+  text-shadow: none !important;
+  font-weight: 900 !important;
+}
+
+.mm-subtitle,
+.mm-section-label,
+.mm-controls-hint,
+.mm-footer,
+.mm-footer-hint {
+  color: var(--luna-ink-2) !important;
+  text-shadow: none !important;
+  font-weight: 700 !important;
+}
+
+.mm-footer kbd {
+  background: var(--luna-cream-deep) !important;
+  border: 1px solid var(--luna-line) !important;
+  color: var(--luna-ink) !important;
+  border-radius: 5px;
+  padding: 1px 5px;
+  font-weight: 800;
+}
+
+/* ---------- 4. FIXED-GEOMETRY MODALS (ZERO RESIZING, ZERO DOUBLE SCROLL) ---------- */
+
+.modal-backdrop {
+  background: rgba(32, 24, 18, 0.44) !important;
+  backdrop-filter: blur(4px);
+  padding: 12px !important;
+}
+
+.wood-modal {
+  background: var(--luna-cream) !important;
+  background-image: none !important;
+  border: 3px solid var(--luna-wood) !important;
+  border-image: none !important;
+  border-radius: 16px !important;
+  box-shadow:
+    inset 0 2px 0 var(--luna-cream-hi),
+    0 4px 0 var(--luna-wood-dark),
+    0 18px 42px rgba(24, 15, 8, 0.34) !important;
+  color: var(--luna-ink) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  width: min(920px, calc(100vw - 24px)) !important;
+  max-width: min(920px, calc(100vw - 24px)) !important;
+  max-height: min(620px, 88dvh) !important;
+  padding: 12px 14px 14px !important;
+  overflow: hidden !important;
+}
+
+/* Lock Cabin/Shop Modal to a fixed steady height so switching tabs NEVER jumps! */
+#modal-shop .wood-modal {
+  height: min(610px, 88dvh) !important;
+}
+
+.wood-modal.compact-modal {
+  width: min(560px, calc(100vw - 24px)) !important;
+  max-width: min(560px, calc(100vw - 24px)) !important;
+}
+
+.wood-modal-header {
+  flex: 0 0 auto;
+  background: transparent !important;
+  background-image: none !important;
+  border-bottom: 1.5px solid var(--luna-line) !important;
+  padding: 0 2px 8px !important;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: 10px;
 }
 
-.lb-cup-card {
+.wood-modal-header h2 {
+  color: var(--luna-ink) !important;
+  text-shadow: none !important;
+  font-family: var(--font-cozy) !important;
+  font-size: 16.5px !important;
+  font-weight: 900 !important;
+  text-transform: none !important;
+  letter-spacing: -0.01em !important;
+  margin: 0;
+}
+
+.modal-close-btn,
+.loader-close-x {
+  width: 30px !important;
+  height: 30px !important;
+  min-width: 30px !important;
+  min-height: 30px !important;
+  padding: 0 !important;
+  border-image: none !important;
+  background: linear-gradient(180deg, var(--luna-coral-hi) 0%, var(--luna-coral) 100%) !important;
+  border: 2px solid var(--luna-coral-dark) !important;
+  border-radius: 9px !important;
+  box-shadow:
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.28),
+    0 2px 0 var(--luna-coral-dark) !important;
+  color: #ffffff !important;
+  font-family: var(--font-cozy) !important;
+  font-size: 14px !important;
+  font-weight: 900 !important;
+  line-height: 1 !important;
+  text-shadow: none !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  cursor: pointer;
+  transition: filter var(--luna-ease), transform var(--luna-ease) !important;
+}
+
+.modal-close-btn:hover,
+.loader-close-x:hover {
+  filter: brightness(1.07);
+  transform: translateY(-1px);
+}
+
+/* Compact Segmented Pill Tab Bar */
+.modal-tabs,
+.wood-tab-bar,
+.shop-tabs {
+  flex: 0 0 auto;
+  background: transparent !important;
+  background-image: none !important;
+  border-bottom: none !important;
+  padding: 8px 0 8px !important;
+  gap: 6px !important;
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  scrollbar-width: none;
+}
+
+.modal-tabs::-webkit-scrollbar,
+.wood-tab-bar::-webkit-scrollbar {
+  display: none;
+}
+
+.wood-tab,
+.tab-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+  background: var(--luna-cream-deep) !important;
+  background-image: none !important;
+  color: var(--luna-ink-2) !important;
+  border: 1.5px solid var(--luna-line) !important;
+  border-radius: 999px !important;
+  padding: 4px 14px !important;
+  min-height: 31px;
+  font-family: var(--font-cozy) !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  position: static !important;
+  top: 0 !important;
+  box-shadow: none !important;
+  transition: background var(--luna-ease), color var(--luna-ease), border-color var(--luna-ease) !important;
+}
+
+.wood-tab:hover,
+.tab-btn:hover {
+  background: var(--luna-cream-hi) !important;
+  border-color: var(--luna-wood) !important;
+  color: var(--luna-ink) !important;
+}
+
+.wood-tab.active,
+.tab-btn.active {
+  background: var(--luna-sage) !important;
+  color: #ffffff !important;
+  border-color: var(--luna-sage-dark) !important;
+  box-shadow: 0 2px 0 var(--luna-sage-dark) !important;
+}
+
+/* Single Recessed Modal Body (NO duplicate border/scroll on child .tab-pane!) */
+.modal-body {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  -webkit-overflow-scrolling: touch;
+  background: var(--luna-cream-deep) !important;
+  background-image: none !important;
+  border: 1.5px solid var(--luna-line) !important;
+  border-radius: 12px !important;
+  box-shadow: inset 0 2px 5px rgba(71, 46, 29, 0.07) !important;
+  padding: 12px !important;
+  color: var(--luna-ink) !important;
+}
+
+/* Remove duplicate frames/paddings/scrolls from inner tab panes */
+#pane-sell,
+#pane-rods,
+#pane-upgrades,
+#pane-workbench,
+#pane-codex {
+  background: transparent !important;
+  background-image: none !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  color: var(--luna-ink) !important;
+}
+
+/* ---------- 5. MARKET TAB — SINGLE-SCROLL COMPACT 2-COLUMN LAYOUT ---------- */
+
+/* When Market tab is active, disable outer scroll completely so ONLY the fish tray scrolls! */
+#modal-shop .modal-body:has(#pane-sell.active) {
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  padding: 10px !important;
+}
+
+#pane-sell.active {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  overflow: hidden !important;
+}
+
+.ice-cooler-crate {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  gap: 8px !important;
+  padding: 0 !important;
+  background: transparent !important;
+  background-image: none !important;
+  border: none !important;
+  box-shadow: none !important;
+}
+
+.ice-crate-header {
+  flex: 0 0 auto !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  padding: 7px 12px !important;
+  background: var(--luna-cream-hi) !important;
+  background-image: none !important;
+  border: 1.5px solid var(--luna-line) !important;
+  border-radius: 10px !important;
+  box-shadow: none !important;
+}
+
+.sell-haul-info {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: baseline !important;
+  gap: 4px 14px !important;
+}
+
+.ice-crate-title {
+  color: var(--luna-ink) !important;
+  font-size: 13px !important;
+  font-weight: 900 !important;
+  text-shadow: none !important;
+  letter-spacing: 0.01em !important;
+}
+
+.ice-crate-stats {
+  color: var(--luna-ink-2) !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  text-shadow: none !important;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.ice-gold-text {
+  color: var(--luna-honey-dark) !important;
+  font-weight: 900 !important;
+}
+
+.ice-sort-bar,
+.market-sort-bar {
+  flex: 0 0 auto !important;
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 5px !important;
+  padding: 5px 10px !important;
+  background: var(--luna-cream-hi) !important;
+  background-image: none !important;
+  border: 1.5px solid var(--luna-line) !important;
+  border-radius: 10px !important;
+  box-shadow: none !important;
+  margin: 0 !important;
+}
+
+.sort-label {
+  color: var(--luna-ink-2) !important;
+  font-size: 11.5px !important;
+  font-weight: 800 !important;
+  text-shadow: none !important;
+  margin-right: 2px;
+}
+
+.sort-chip,
+.rods-filter-btn,
+.bestiary-ctrl-btn,
+.odds-zone-btn {
+  background: var(--luna-cream-deep) !important;
+  background-image: none !important;
+  color: var(--luna-ink-2) !important;
+  border: 1.5px solid var(--luna-line) !important;
+  border-radius: 999px !important;
+  font-family: var(--font-cozy) !important;
+  font-size: 11.5px !important;
+  font-weight: 800 !important;
+  min-height: 27px;
+  padding: 2px 10px !important;
+  cursor: pointer;
+  text-shadow: none !important;
+  box-shadow: none !important;
+}
+
+.sort-chip:hover,
+.rods-filter-btn:hover,
+.bestiary-ctrl-btn:hover,
+.odds-zone-btn:hover {
+  border-color: var(--luna-wood) !important;
+  color: var(--luna-ink) !important;
+}
+
+.sort-chip.active,
+.rods-filter-btn.active,
+.bestiary-ctrl-btn.active,
+.odds-zone-btn.active {
+  background: var(--luna-sage) !important;
+  border-color: var(--luna-sage-dark) !important;
+  color: #ffffff !important;
+}
+
+/* Main 2-Column Market Workspace: Left = Scrollable Ice Tray, Right = Fixed Compact Scale */
+.ice-cooler-body {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) 262px !important;
+  gap: 10px !important;
+  overflow: hidden !important;
+  align-items: stretch !important;
+}
+
+.ice-bed-pane {
+  display: flex !important;
+  flex-direction: column !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  overflow: hidden !important;
+  background: #e9f3f2 !important;
+  background-image: none !important;
+  border: 1.5px solid #bdd6d3 !important;
+  border-radius: 11px !important;
+  padding: 8px !important;
+  box-shadow: inset 0 2px 6px rgba(34, 74, 70, 0.08) !important;
+}
+
+.ice-bed-caption {
+  flex: 0 0 auto !important;
+  color: #3d635f !important;
+  font-size: 10.5px !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.04em !important;
+  text-shadow: none !important;
+  margin-bottom: 6px !important;
+  padding: 0 2px !important;
+}
+
+/* ONLY scrollable container in the Market! */
+.ice-bed-pane .ice-card-grid {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)) !important;
+  grid-auto-rows: max-content !important;
+  align-content: start !important;
+  align-items: stretch !important;
+  gap: 8px !important;
+  padding: 6px 8px 10px 6px !important;
+  box-sizing: border-box !important;
+}
+
+.ice-catch-card {
+  background: var(--luna-cream-hi) !important;
+  background-image: none !important;
+  border: 1.5px solid var(--luna-line) !important;
+  border-radius: 10px !important;
+  color: var(--luna-ink) !important;
+  padding: 6px !important;
+  gap: 3px !important;
+  min-height: 118px !important;
+  height: auto !important;
+  flex-shrink: 0 !important;
+  box-sizing: border-box !important;
+  transition: transform var(--luna-ease), border-color var(--luna-ease);
+}
+
+.ice-catch-card:hover {
+  transform: translateY(-1px);
+  border-color: var(--luna-wood) !important;
+}
+
+.ice-catch-card.is-selected {
+  border: 2px solid var(--luna-honey) !important;
+  box-shadow: 0 0 0 2px rgba(222, 155, 60, 0.28) !important;
+}
+
+.ice-card-name {
+  color: var(--luna-ink) !important;
+  font-size: 11.5px !important;
+  font-weight: 800 !important;
+  text-shadow: none !important;
+}
+
+.ice-card-weight {
+  color: var(--luna-ink-2) !important;
+  font-size: 10.5px !important;
+}
+
+/* Compact Fixed-Fit Harbor Scale Inspector (Zero overflow!) */
+.harbor-scale-pane {
+  height: 100% !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  gap: 6px !important;
+  background: var(--luna-cream-hi) !important;
+  background-image: none !important;
+  border: 1.5px solid var(--luna-line) !important;
+  border-radius: 11px !important;
+  padding: 10px 12px !important;
+  box-shadow: none !important;
+  overflow: hidden !important;
+}
+
+.scale-header-label {
+  color: var(--luna-ink-2) !important;
+  font-size: 10.5px !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.04em !important;
+  text-shadow: none !important;
+  text-align: center;
+}
+
+.scale-dial-wrap {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  gap: 5px !important;
+  margin: 0 !important;
+}
+
+.scale-dial-ring {
+  width: 92px !important;
+  height: 92px !important;
+  border: 3.5px solid var(--luna-honey) !important;
+  background: var(--luna-cream) !important;
+  box-shadow: inset 0 2px 6px rgba(71, 46, 29, 0.12) !important;
+}
+
+.scale-dial-sprite {
+  width: 66px !important;
+  height: 66px !important;
+}
+
+.scale-weight-readout {
+  background: var(--luna-wood-dark) !important;
+  color: var(--luna-cream-hi) !important;
+  border: 1.5px solid var(--luna-wood) !important;
+  border-radius: 7px !important;
+  padding: 2px 10px !important;
+  font-size: 12px !important;
+}
+
+.scale-meta-block {
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.scale-fish-name {
+  color: var(--luna-ink) !important;
+  font-size: 14px !important;
+  font-weight: 900 !important;
+  text-shadow: none !important;
+}
+
+.scale-fish-sub {
+  color: var(--luna-ink-2) !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  line-height: 1.3 !important;
+  text-shadow: none !important;
+}
+
+.scale-price-slip {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  background: var(--luna-cream-deep) !important;
+  background-image: none !important;
+  border: 1.5px solid var(--luna-line) !important;
+  border-radius: 9px !important;
+  padding: 6px 10px !important;
+}
+
+.scale-slip-label {
+  color: var(--luna-ink-2) !important;
+  font-size: 10.5px !important;
+  font-weight: 800 !important;
+}
+
+.scale-slip-value {
+  color: var(--luna-honey-dark) !important;
+  font-size: 15px !important;
+  font-weight: 900 !important;
+}
+
+.scale-action-row {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr !important;
+  gap: 6px !important;
+}
+
+/* ---------- 6. ALL OTHER TABS & MODALS (Consistent Compact Cozy Cards & Crisp Ink) ---------- */
+
+.rods-header-bar,
+.equipment-showcase,
+.bestiary-header,
+.bestiary-tier-strip,
+.bestiary-spotlight,
+.autorod-top-strip,
+.autocatch-timber-bar,
+.lb-player-bar,
+.odds-meta-strip,
+.fisherman-tip-box,
+.fisherman-quests-bar {
+  background: var(--luna-cream-hi) !important;
+  background-image: none !important;
+  border: 1.5px solid var(--luna-line) !important;
+  border-radius: 10px !important;
+  box-shadow: none !important;
+  color: var(--luna-ink) !important;
+  padding: 9px 12px !important;
+  margin-bottom: 9px !important;
+}
+
+.rods-intro-text,
+.bestiary-kicker,
+.bestiary-sub-stat,
+.portal-subtitle,
+.cabin-sub-hint,
+.fisherman-quests-hint,
+.odds-fish-head {
+  color: var(--luna-ink-2) !important;
+  text-shadow: none !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+}
+
+.bestiary-main-stats strong,
+.spotlight-name,
+.fisherman-speech-text,
+.fisherman-tip-title {
+  color: var(--luna-ink) !important;
+  text-shadow: none !important;
+}
+
+.rod-card,
+.upgrade-card,
+.wb-recipe-card,
+.codex-card,
+.quest-card,
+.biome-card,
+.fisherman-quest-card,
+.odds-fish-card,
+.autorod-stat-cell,
+.autorod-spectrum-card,
+.autorod-upg-card,
+.autorod-build-card,
+.guide-copy .guide-row {
+  background: var(--luna-cream-hi) !important;
+  background-image: none !important;
+  border: 1.5px solid var(--luna-line) !important;
+  border-radius: 11px !important;
+  box-shadow: 0 2px 0 rgba(71, 46, 29, 0.07) !important;
+  color: var(--luna-ink) !important;
+  padding: 10px 12px !important;
+}
+
+.rod-card.is-equipped,
+.wb-recipe-card.is-equipped,
+.biome-card.is-active {
+  border: 2px solid var(--luna-sage) !important;
+  background: #edf7f1 !important;
+}
+
+.rod-card-name,
+.upgrade-title,
+.wb-card-name,
+.codex-name,
+.quest-title,
+.biome-card-name,
+.autorod-upg-name,
+.autorod-stat-value,
+.autorod-section-label,
+.autorod-rating-val,
+.autocatch-summary-copy {
+  color: var(--luna-ink) !important;
+  text-shadow: none !important;
+  font-size: 13.5px !important;
+  font-weight: 800 !important;
+}
+
+.rod-card-desc,
+.upgrade-desc,
+.wb-card-desc,
+.codex-meta,
+.quest-desc,
+.biome-card-desc,
+.autorod-stat-label,
+.autorod-stat-sub,
+.autorod-catches-note,
+.autorod-legend-name,
+.autorod-crate-label,
+.autorod-crate-num,
+.autorod-upg-desc,
+.spotlight-meta {
+  color: var(--luna-ink-2) !important;
+  text-shadow: none !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  line-height: 1.38 !important;
+}
+
+.autorod-crate-track,
+.lb-species-bar,
+.bestiary-progress-track {
+  background: var(--luna-slot) !important;
+  border: 1px solid var(--luna-line) !important;
+  border-radius: 999px !important;
+  height: 9px !important;
+  overflow: hidden;
+}
+
+.autorod-crate-fill,
+.lb-species-bar i,
+.bestiary-progress-fill {
+  background: linear-gradient(90deg, var(--luna-sage) 0%, var(--luna-honey) 100%) !important;
+  border-radius: 999px !important;
+}
+
+/* Leaderboard */
+.lb-nick-group input {
+  background: var(--luna-cream-hi) !important;
+  border: 1.5px solid var(--luna-wood) !important;
+  border-radius: 9px !important;
+  padding: 5px 10px !important;
+  min-height: 34px;
+  color: var(--luna-ink) !important;
+  font-weight: 700 !important;
+}
+
+.lb-row {
+  grid-template-columns: 44px minmax(120px, 1fr) 136px 112px;
+  background: var(--luna-cream-hi) !important;
+  background-image: none !important;
+  border: 1.5px solid var(--luna-line) !important;
+  border-radius: 9px !important;
+  padding: 7px 10px !important;
+  color: var(--luna-ink) !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+}
+
+.lb-row.is-head {
+  background: var(--luna-wood) !important;
+  border-color: var(--luna-wood-dark) !important;
+  color: var(--luna-cream-hi) !important;
+  font-size: 11.5px !important;
+  font-weight: 800 !important;
+}
+
+.lb-row.is-me {
+  background: #fdf3d2 !important;
+  border: 2px solid var(--luna-honey) !important;
+}
+
+.lb-footer-note {
+  background: var(--luna-cream-hi) !important;
+  background-image: none !important;
+  border: 1.5px solid var(--luna-line) !important;
+  border-radius: 9px !important;
+  color: var(--luna-ink-2) !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  padding: 7px 10px !important;
+}
+
+/* Auto-Rod Catch Modal */
+.autocatch-body {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 12px;
-  background: #fbf4e4;
-  border: 2px solid #8a6234;
 }
 
-.lb-cup-card.is-owned {
-  background: #f0f8ec;
-  border-color: #41874c;
+.autocatch-timber-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 0 !important;
 }
 
-.lb-cup-head {
+.autocatch-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.autocatch-ice-tray {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 48dvh;
+  overflow-y: auto;
+  background: #e9f3f2 !important;
+  border: 1.5px solid #bdd6d3 !important;
+  border-radius: 11px !important;
+  padding: 8px !important;
+}
+
+.autocatch-card-grid {
+  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+}
+
+.autocatch-empty-state {
+  grid-column: 1 / -1;
+  text-align: center;
+  padding: 28px 14px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--luna-ink-2);
+}
+
+.autorod-rig-plate {
+  background: var(--luna-cream-hi) !important;
+  border: 1.5px solid var(--luna-line) !important;
+  border-radius: 10px !important;
+}
+
+/* ---------- 7. FULL MOBILE RESPONSIVENESS (Zero Overlap, Single Clean Scroll) ---------- */
+
+@media (max-width: 900px) {
+  #hud-top-left {
+    top: 8px !important;
+    left: 8px !important;
+    max-width: 54vw;
+  }
+
+  #hud-top-right {
+    top: 8px !important;
+    right: 8px !important;
+    max-width: 42vw !important;
+  }
+
+  .tutorial-banner {
+    top: 108px !important;
+    bottom: auto !important;
+    left: 10px !important;
+    right: 10px !important;
+    transform: none !important;
+    width: auto !important;
+    max-width: calc(100vw - 20px) !important;
+  }
+
+  body.is-fishing-minigame .tutorial-banner {
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+
+  .wood-modal,
+  #modal-shop .wood-modal {
+    width: calc(100vw - 12px) !important;
+    max-width: calc(100vw - 12px) !important;
+    height: auto !important;
+    max-height: 92dvh !important;
+    padding: 10px !important;
+    border-radius: 14px !important;
+  }
+
+  /* On mobile/tablet, switch Market back to one clean vertical scroll */
+  #modal-shop .modal-body:has(#pane-sell.active) {
+    overflow-y: auto !important;
+  }
+
+  #pane-sell.active,
+  .ice-cooler-crate,
+  .ice-cooler-body,
+  .ice-bed-pane,
+  .harbor-scale-pane {
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .ice-cooler-body {
+    grid-template-columns: 1fr !important;
+  }
+
+  .ice-bed-pane .ice-card-grid {
+    overflow: visible !important;
+    padding-right: 0 !important;
+  }
+
+  .rods-grid,
+  .upgrade-grid,
+  .wb-grid,
+  .autorod-upgrades-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+@media (max-width: 600px) {
+  #hud-top-left {
+    width: calc(54vw - 10px) !important;
+    max-width: calc(54vw - 10px) !important;
+    gap: 5px !important;
+  }
+
+  .hud-ledger-bar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 4px !important;
+    padding: 6px 8px !important;
+  }
+
+  .hud-tools-row {
+    flex-wrap: wrap !important;
+    gap: 4px !important;
+  }
+
+  #hud-top-right {
+    width: calc(44vw - 10px) !important;
+    max-width: calc(44vw - 10px) !important;
+  }
+
+  .hud-quest-tracker {
+    width: 100% !important;
+    padding: 6px 8px !important;
+  }
+
+  #hud-top-left .info-day-row,
+  #hud-top-left .info-biome-row {
+    font-size: 11px !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .lang-toggle-btn,
+  .qa-tester-toggle {
+    font-size: 10.5px !important;
+    padding: 2px 8px !important;
+    min-height: 28px;
+  }
+
+  .ice-card-grid,
+  .autocatch-card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 7px !important;
+  }
+
+  .lb-row {
+    grid-template-columns: 34px minmax(84px, 1fr) auto auto !important;
+    gap: 6px !important;
+    padding: 7px !important;
+    font-size: 12px !important;
+  }
+
+  .lb-species-bar {
+    width: 48px !important;
+  }
+
+  .lb-nick-group {
+    width: 100%;
+  }
+
+  .lb-nick-group input {
+    flex: 1 1 120px;
+    width: auto !important;
+  }
+
+  .pixel-btn,
+  .wood-action-btn,
+  .scale-sell-btn,
+  .scale-lock-btn,
+  .ice-sell-all-btn,
+  .autorod-collect-btn,
+  .rod-action-btn {
+    min-height: 40px !important;
+    font-size: 12.5px !important;
+  }
+
+  .interact-badge-wrap {
+    min-height: 42px !important;
+  }
+}
+
+@media (max-height: 520px) {
+  .wood-modal,
+  #modal-shop .wood-modal {
+    max-height: 96dvh !important;
+  }
+
+  .main-menu-card {
+    max-height: 94dvh;
+    overflow-y: auto;
+  }
+}
+
+/* ============================================================================
+   MINIMALIST POLISH: MARKET PADLOCK, FULL-WIDTH GEAR/WORKBENCH, TROPHY BOOK
+   ============================================================================ */
+
+/* Market: Single Ultra-Compact Sort + Sell-All Row */
+.market-sort-bar.ice-sort-bar {
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px !important;
+  padding: 5px 8px !important;
+}
+
+.market-sort-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+}
+
+.market-sell-all-btn {
+  flex: 0 0 auto;
+  min-height: 30px !important;
+  padding: 4px 12px !important;
+  font-size: 12px !important;
+  white-space: nowrap;
+}
+
+/* Market Fish Card Padlock Indicator */
+.ice-card-top {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 4px;
+  width: 100%;
+}
+
+.ice-lock-pin.is-locked {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 6px;
+  background: var(--luna-honey);
+  border: 1.5px solid var(--luna-honey-dark);
+  color: #ffffff;
+  flex: 0 0 auto;
+}
+
+.ice-lock-svg {
+  width: 12px;
+  height: 12px;
+  display: block;
+}
+
+.ice-catch-card.is-locked {
+  border-color: var(--luna-honey) !important;
+  background: #fff9ec !important;
+}
+
+/* Compact Centered & Full-Width Category Bars (Rods, Gear, Workbench) */
+.category-bar-shell {
+  background: var(--luna-cream-hi) !important;
+  border: 1.5px solid var(--luna-line) !important;
+  border-radius: 11px !important;
+  padding: 6px 8px !important;
+  margin-bottom: 10px !important;
+}
+
+.wb-cat-shell {
+  background: linear-gradient(180deg, #fffbf2 0%, #f5e6c8 100%) !important;
+  border: 2px solid var(--luna-honey) !important;
+  box-shadow: 0 2px 8px rgba(135, 85, 20, 0.12) !important;
+  padding: 7px 8px !important;
+}
+
+.gear-cat-grid {
+  display: grid !important;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+  gap: 7px !important;
+  width: 100% !important;
+}
+
+.wb-cat-grid {
+  display: grid !important;
+  grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+  gap: 7px !important;
+  width: 100% !important;
+}
+
+.rods-filter-centered {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  justify-content: center !important;
+  align-items: center !important;
+  gap: 6px !important;
+  width: 100% !important;
+}
+
+.gear-cat-grid .rods-filter-btn,
+.wb-cat-grid .rods-filter-btn {
+  width: 100% !important;
+  min-height: 34px !important;
+  border-radius: 9px !important;
+  text-align: center !important;
+  justify-content: center !important;
+  font-size: 12.5px !important;
+  font-weight: 900 !important;
+}
+
+.wb-cat-grid .rods-filter-btn.active {
+  background: linear-gradient(180deg, #e5a744 0%, #c98624 100%) !important;
+  border-color: var(--luna-honey-dark) !important;
+  color: #ffffff !important;
+  box-shadow: 0 2px 0 var(--luna-honey-dark) !important;
+}
+
+/* Compact Rods & Gear Grids */
+#pane-rods .rods-grid,
+#pane-upgrades .rods-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(236px, 1fr)) !important;
+  gap: 8px !important;
+}
+
+/* Bestiary: Royal Trophy Book Hero & Progression WOW-Factor */
+.trophy-book-hero {
+  background: linear-gradient(135deg, #fffbf0 0%, #f5e5c2 100%) !important;
+  border: 2px solid #c99642 !important;
+  border-radius: 13px !important;
+  box-shadow:
+    inset 0 1.5px 0 #ffffff,
+    0 4px 14px rgba(135, 85, 20, 0.14) !important;
+  padding: 11px 14px !important;
+  margin-bottom: 10px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 9px !important;
+}
+
+.trophy-hero-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.trophy-rank-row {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
+  margin-bottom: 3px;
 }
 
-.lb-cup-swatch {
-  width: 32px;
-  height: 32px;
-  border: 2px solid #24130b;
+.trophy-rank-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 11px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #e5aa45 0%, #c48222 100%);
+  border: 1.5px solid #8a5610;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 2px 0 rgba(138, 86, 16, 0.35);
+  color: #ffffff !important;
+  font-size: 12px !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.02em;
+}
+
+.trophy-book-hero .bestiary-pct-pill {
+  background: var(--luna-wood-dark) !important;
+  color: #ffe8ad !important;
+  border-radius: 999px !important;
+  padding: 2px 9px !important;
+  font-size: 11.5px !important;
+  font-weight: 900 !important;
+}
+
+.trophy-progress-wrap {
+  width: 100% !important;
+}
+
+.trophy-progress-track {
+  position: relative;
+  height: 12px !important;
+  background: rgba(122, 84, 56, 0.18) !important;
+  border: 1.5px solid #c99642 !important;
+  border-radius: 999px !important;
+  overflow: hidden;
+}
+
+.trophy-progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, #528f72 0%, #e3a244 65%, #f6c95e 100%) !important;
+  box-shadow: 0 0 10px rgba(227, 162, 68, 0.55);
+  transition: width 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.trophy-milestone {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1.5px;
+  background: rgba(255, 253, 248, 0.72);
+  pointer-events: none;
+}
+
+/* Bestiary Discovered vs Undiscovered Cards */
+.codex-card {
+  transition: transform var(--luna-ease), box-shadow var(--luna-ease), border-color var(--luna-ease);
+}
+
+.codex-card:not(.is-undiscovered):not(.is-missing) {
+  background: linear-gradient(180deg, #fffdf8 0%, #fcf4e3 100%) !important;
+  border: 1.5px solid #d4b072 !important;
+  box-shadow: 0 2px 6px rgba(135, 85, 20, 0.12) !important;
+}
+
+.codex-card:not(.is-undiscovered):not(.is-missing):hover {
+  transform: translateY(-2px);
+  border-color: var(--luna-honey) !important;
+  box-shadow: 0 6px 14px rgba(135, 85, 20, 0.18) !important;
+}
+
+.codex-card.is-undiscovered,
+.codex-card.is-missing {
+  background: rgba(232, 218, 192, 0.52) !important;
+  border: 1.5px dashed var(--luna-line) !important;
+  opacity: 0.72;
+}
+
+@media (max-width: 600px) {
+  .market-sort-bar.ice-sort-bar {
+    flex-wrap: wrap !important;
+  }
+
+  .market-sell-all-btn {
+    width: 100%;
+  }
+
+  .wb-cat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+/* ============================================================================
+   VISUAL HIERARCHY: ATTACHED FOLDER TABS, COMPACT MARKET SELECT, CLEAN BESTIARY
+   ============================================================================ */
+
+/* Distinct Attached Folder-Style Top Navigation Tabs (clearly separated from page buttons!) */
+.modal-tabs,
+.wood-tab-bar {
+  padding: 8px 4px 0 !important;
+  gap: 4px !important;
+  margin-bottom: -1.5px !important;
+  position: relative;
+  z-index: 2;
+}
+
+.wood-tab,
+.tab-btn {
+  border-radius: 10px 10px 0 0 !important;
+  border: 1.5px solid var(--luna-line) !important;
+  border-bottom-color: transparent !important;
+  background: #e5d8be !important;
+  color: var(--luna-ink-2) !important;
+  padding: 6px 15px 7px !important;
+  min-height: 34px;
+  font-size: 12.5px !important;
+  font-weight: 800 !important;
+  box-shadow: none !important;
+}
+
+.wood-tab:hover,
+.tab-btn:hover {
+  background: #f0e4cc !important;
+  color: var(--luna-ink) !important;
+  border-color: var(--luna-wood) !important;
+  border-bottom-color: transparent !important;
+}
+
+.wood-tab.active,
+.tab-btn.active {
+  background: var(--luna-cream-deep) !important;
+  color: var(--luna-ink) !important;
+  border-color: var(--luna-wood) !important;
+  border-bottom: 2px solid var(--luna-cream-deep) !important;
+  box-shadow: inset 0 3px 0 var(--luna-sage) !important;
+  font-weight: 900 !important;
+}
+
+/* Market Compact Sort Dropdown (1 clean select instead of 5 buttons!) */
+.market-sort-select-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  cursor: pointer;
+}
+
+.market-sort-select {
+  background: var(--luna-cream) !important;
+  color: var(--luna-ink) !important;
+  border: 1.5px solid var(--luna-wood) !important;
+  border-radius: 8px !important;
+  padding: 4px 10px !important;
+  min-height: 30px;
+  font-family: var(--font-cozy) !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  cursor: pointer;
+  outline: none;
+}
+
+.market-sort-select:focus {
+  border-color: var(--luna-sage-dark) !important;
+  box-shadow: 0 0 0 2px rgba(82, 143, 114, 0.22);
+}
+
+/* Strip Legacy Double Brown Border off Bestiary Almanac Container */
+.bestiary-almanac {
+  background: transparent !important;
+  background-image: none !important;
+  border: none !important;
+  outline: none !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  margin: 0 !important;
+}
+
+.bestiary-tier-strip {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  gap: 5px !important;
+  padding: 7px 9px !important;
+  background: var(--luna-cream-hi) !important;
+  border: 1.5px solid var(--luna-line) !important;
+  border-radius: 10px !important;
+  margin-bottom: 10px !important;
+}
+
+.tier-grad-pill {
+  background: var(--luna-cream-deep) !important;
+  color: var(--luna-ink) !important;
+  border: 1.5px solid var(--luna-line) !important;
+  border-radius: 8px !important;
+  padding: 3px 8px !important;
+  font-family: var(--font-cozy) !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  text-shadow: none !important;
+}
+
+.tier-grad-pill.active {
+  background: var(--luna-wood) !important;
+  border-color: var(--luna-wood-dark) !important;
+  color: #ffffff !important;
+}
+
+.tier-grad-count {
+  color: inherit !important;
+  opacity: 0.85;
+}
+
+.bestiary-chapter {
+  background: rgba(255, 253, 248, 0.6) !important;
+  border: 1.5px solid var(--luna-line) !important;
+  border-radius: 12px !important;
+  padding: 10px !important;
+  margin-bottom: 10px !important;
+}
+
+.bestiary-chapter-head {
+  color: var(--luna-ink) !important;
+  border-bottom: 1px solid var(--luna-line) !important;
+  padding-bottom: 6px !important;
+  margin-bottom: 8px !important;
+}
+
+.bestiary-chapter-title {
+  color: var(--luna-ink) !important;
+  text-shadow: none !important;
+  font-weight: 900 !important;
+}
+
+/* ============================================================================
+   RODS 2-COLUMN LAYOUT + 2-PAGE TROPHY BOOK BESTIARY + WORKBENCH LOCK ACCENT
+   ============================================================================ */
+
+/* Rods: Calm 2-Column Layout (less visual density, easy to read!) */
+#pane-rods .rods-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+}
+
+/* Workbench Auto-Lock Padlock Accent */
+.ice-lock-pin.is-wb-lock {
+  background: linear-gradient(180deg, #e5a744 0%, #c6821e 100%) !important;
+  border-color: #7c4b0e !important;
+  box-shadow: 0 0 0 2px rgba(229, 167, 68, 0.25);
+}
+
+/* Bestiary: Single-Scroll 2-Page Trophy Book Spread */
+#modal-shop .modal-body:has(#pane-codex.active) {
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  padding: 10px !important;
+}
+
+#pane-codex.active {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  overflow: hidden !important;
+}
+
+#pane-codex .bestiary-almanac {
+  display: flex !important;
+  flex-direction: column !important;
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  height: 100% !important;
+  gap: 9px !important;
+}
+
+#pane-codex .trophy-book-hero {
+  flex: 0 0 auto !important;
+  margin-bottom: 0 !important;
+  padding: 9px 12px !important;
+  gap: 7px !important;
+}
+
+.trophy-count-text {
+  color: var(--luna-ink) !important;
+  font-size: 13px !important;
+  font-weight: 900 !important;
+}
+
+.codex-select-controls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.codex-book-spread {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) 252px !important;
+  gap: 10px !important;
+  overflow: hidden !important;
+}
+
+/* Left Trophy Book Page (ONLY this scrolls!) */
+#pane-codex .bestiary-chapters {
+  min-height: 0 !important;
+  height: 100% !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  padding-right: 4px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 10px !important;
+}
+
+#pane-codex .bestiary-chapters::-webkit-scrollbar {
+  width: 6px;
+}
+
+#pane-codex .bestiary-chapters::-webkit-scrollbar-thumb {
+  background: rgba(122, 84, 56, 0.36);
+  border-radius: 999px;
+}
+
+#pane-codex .bestiary-chapter {
+  margin-bottom: 0 !important;
+  background: rgba(255, 253, 248, 0.72) !important;
+  border: 1.5px solid var(--luna-line) !important;
+  border-radius: 12px !important;
+  padding: 9px 10px !important;
+}
+
+#pane-codex .bestiary-chapter-head {
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 8px;
+  padding-bottom: 6px !important;
+  margin-bottom: 8px !important;
+  border-bottom: 1.5px solid var(--luna-line) !important;
+}
+
+.chapter-head-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.chapter-title {
+  color: var(--luna-ink) !important;
+  font-size: 12px !important;
+  font-weight: 900 !important;
+  letter-spacing: 0.03em;
+}
+
+.chapter-stars {
+  color: var(--luna-honey-dark) !important;
+  font-size: 11px !important;
+}
+
+.chapter-head-right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.chapter-count {
+  color: var(--luna-ink-2) !important;
+  font-family: var(--font-num) !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+}
+
+.chapter-mini-bar {
+  width: 48px;
+  height: 6px;
+  background: var(--luna-slot);
+  border-radius: 999px;
+  overflow: hidden;
+  display: inline-block;
+}
+
+.chapter-mini-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--luna-sage);
+  border-radius: 999px;
+}
+
+#pane-codex .codex-grid {
+  display: grid !important;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr)) !important;
+  gap: 7px !important;
+}
+
+#pane-codex .codex-card {
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  text-align: center !important;
+  gap: 4px !important;
+  padding: 8px 6px !important;
+  position: relative;
+  cursor: pointer;
+}
+
+#pane-codex .codex-card:not(.locked) {
+  background: linear-gradient(180deg, #fffdf8 0%, #fcf4e2 100%) !important;
+  border: 1.5px solid #d4b072 !important;
+  box-shadow: 0 2px 6px rgba(135, 85, 20, 0.11) !important;
+}
+
+#pane-codex .codex-card.is-selected {
+  border: 2px solid var(--luna-sage) !important;
+  box-shadow: 0 0 0 2px rgba(82, 143, 114, 0.28) !important;
+}
+
+#pane-codex .codex-card.locked {
+  background: rgba(232, 218, 192, 0.48) !important;
+  border: 1.5px dashed var(--luna-line) !important;
+  box-shadow: none !important;
+}
+
+#pane-codex .codex-card.locked img {
+  filter: brightness(0) saturate(0) opacity(0.62) !important;
+}
+
+.codex-count-badge {
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  background: var(--luna-cream-deep);
+  border: 1px solid var(--luna-line);
+  color: var(--luna-ink-2);
+  border-radius: 999px;
+  padding: 0 5px;
+  font-family: var(--font-num);
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.codex-icon-wrap {
+  width: 52px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 14px;
-  font-weight: 700;
-  color: #1f1208;
+}
+
+.codex-icon-wrap img {
+  max-width: 100%;
+  max-height: 100%;
+}
+
+/* Right Permanent Trophy Inspector Page */
+.trophy-inspector-page {
+  height: 100% !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  text-align: center !important;
+  background: linear-gradient(180deg, #fffdf7 0%, #f7ead0 100%) !important;
+  border: 2px solid #cfa052 !important;
+  border-radius: 13px !important;
+  padding: 14px 12px !important;
+  margin: 0 !important;
+  box-shadow: inset 0 1.5px 0 #ffffff, 0 4px 14px rgba(135, 85, 20, 0.12) !important;
+  overflow: hidden !important;
+}
+
+.trophy-inspector-page .spotlight-icon-box {
+  width: 112px !important;
+  height: 112px !important;
+  border-radius: 50% !important;
+  background: radial-gradient(circle, #ffffff 0%, #f5e6c8 100%) !important;
+  border: 3px solid var(--spot-col, #cfa052) !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  box-shadow: inset 0 2px 8px rgba(71, 46, 29, 0.12), 0 4px 12px rgba(135, 85, 20, 0.14) !important;
+  flex: 0 0 auto;
+}
+
+.trophy-inspector-page .spotlight-sprite {
+  width: 78px !important;
+  height: 78px !important;
+}
+
+.trophy-inspector-page .spotlight-sprite.is-locked {
+  filter: brightness(0) saturate(0) opacity(0.62) !important;
+}
+
+.trophy-inspector-page .spotlight-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+.trophy-inspector-page .spotlight-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.trophy-inspector-page .spotlight-tier-badge {
+  color: #ffffff !important;
+  border-radius: 999px !important;
+  padding: 2px 9px !important;
+  font-size: 10.5px !important;
+  font-weight: 900 !important;
+}
+
+.trophy-inspector-page .spotlight-stars {
+  color: var(--luna-honey-dark) !important;
+  font-size: 12px !important;
+}
+
+.trophy-inspector-page .spotlight-name {
+  color: var(--luna-ink) !important;
+  font-size: 15px !important;
+  font-weight: 900 !important;
+  line-height: 1.25;
+}
+
+.trophy-inspector-page .spotlight-meta {
+  color: var(--luna-ink-2) !important;
+  font-size: 11.5px !important;
+  font-weight: 700 !important;
+  line-height: 1.45 !important;
+}
+
+.trophy-book-footer-stats {
+  width: 100%;
+  border-top: 1px solid var(--luna-line);
+  padding-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 11px;
+}
+
+@media (max-width: 900px) {
+  #modal-shop .modal-body:has(#pane-codex.active) {
+    overflow-y: auto !important;
+  }
+
+  #pane-codex.active,
+  #pane-codex .bestiary-almanac,
+  .codex-book-spread,
+  #pane-codex .bestiary-chapters,
+  .trophy-inspector-page {
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .codex-book-spread {
+    grid-template-columns: 1fr !important;
+  }
+
+  .trophy-inspector-page {
+    order: -1;
+  }
+}
+
+@media (max-width: 600px) {
+  #pane-rods .rods-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+/* ============================================================================
+   RODS 6-PER-SCREEN SIZING + FULL CONTRAST & COLOR HIERARCHY AUDIT
+   Eliminates all dark-on-dark / brown-on-brown text and monochrome button blur
+   across Bestiary, Rods, Gear, Workbench, Market, and all modals.
+   ============================================================================ */
+
+/* 1. Rods Tab: 2 Columns x 3 Rows = Exactly 6 Full Cards Visible per Screen */
+#pane-rods .rods-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+}
+
+#pane-rods .rod-card {
+  min-height: 152px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  padding: 12px 14px !important;
+  gap: 10px !important;
+  background: var(--luna-cream-hi) !important;
+  border: 1.5px solid #cab38e !important;
+}
+
+#pane-rods .rod-card.is-equipped {
+  background: #eaf7ef !important;
+  border: 2px solid var(--luna-sage) !important;
+  box-shadow: 0 3px 10px rgba(47, 91, 70, 0.14) !important;
+}
+
+#pane-rods .rod-card.is-locked {
+  background: #f3ead8 !important;
+  border: 1.5px dashed #cab695 !important;
+}
+
+#pane-rods .rod-icon-box,
+#pane-upgrades .rod-icon-box {
+  width: 56px !important;
+  height: 56px !important;
+  min-width: 56px !important;
+  border-radius: 11px !important;
+  background: var(--luna-cream-deep) !important;
+  border: 1.5px solid var(--luna-line) !important;
+}
+
+/* 2. Crisp High-Contrast Typography & Colored Badges across Rods / Gear / Workbench */
+.rod-name,
+.wb-item-name {
+  color: var(--luna-ink) !important;
+  text-shadow: none !important;
+  font-size: 14px !important;
+  font-weight: 900 !important;
+  margin: 0 !important;
+}
+
+.rod-desc,
+.rod-hint,
+.wb-item-desc {
+  color: var(--luna-ink-2) !important;
+  text-shadow: none !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  line-height: 1.35 !important;
+}
+
+/* Distinct Color-Coded Source Badges (Never monochrome!) */
+.rod-source-badge {
+  border-radius: 999px !important;
+  padding: 2px 9px !important;
+  font-size: 10.5px !important;
+  font-weight: 900 !important;
+  color: #ffffff !important;
+  text-shadow: none !important;
+  border: none !important;
+  white-space: nowrap;
+}
+
+.rod-source-badge.src-shop {
+  background: #d48c2a !important;
+}
+
+.rod-source-badge.src-bestiary {
+  background: #6c549c !important;
+}
+
+.rod-source-badge.src-drop {
+  background: #2f8296 !important;
+}
+
+.rod-source-badge.src-npc {
+  background: #468364 !important;
+}
+
+/* Distinct Mint-Sage Stat Bonus Pills */
+.rod-bonus-pill {
+  background: #e4f2ea !important;
+  color: #24523b !important;
+  border: 1px solid #b3d8c4 !important;
+  border-radius: 7px !important;
+  padding: 2px 7px !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  text-shadow: none !important;
+}
+
+/* Recipe Chips & Workbench Ingredient Slots (Zero dark-on-dark!) */
+.recipe-chip,
+.wb-ing-slot {
+  background: var(--luna-cream) !important;
+  background-image: none !important;
+  border: 1.5px solid var(--luna-line) !important;
+  border-radius: 9px !important;
+  color: var(--luna-ink) !important;
+  text-shadow: none !important;
+}
+
+.wb-ing-slot.is-met,
+.recipe-chip.is-met {
+  background: #e9f6ee !important;
+  border-color: var(--luna-sage) !important;
+}
+
+.wb-ing-name {
+  color: var(--luna-ink) !important;
+  text-shadow: none !important;
+  font-weight: 800 !important;
+}
+
+.wb-ing-count {
+  background: #472e1d !important;
+  color: #fffaf0 !important;
+  border-radius: 5px !important;
+  text-shadow: none !important;
+  font-weight: 800 !important;
+}
+
+.wb-ing-slot.is-met .wb-ing-count {
+  background: #1d7a4f !important;
+  color: #ffffff !important;
+}
+
+.wb-ing-hint {
+  color: var(--luna-ink-2) !important;
+  text-shadow: none !important;
+}
+
+/* 3. Bestiary Chapter Headers — Fix Legacy Dark Brown Background! */
+#pane-codex .bestiary-chapter-head {
+  background: var(--luna-cream) !important;
+  background-image: none !important;
+  border: 1px solid var(--luna-line) !important;
+  border-left: 4px solid var(--tier-col, #c99642) !important;
+  border-radius: 8px !important;
+  padding: 6px 10px !important;
+  margin-bottom: 8px !important;
+}
+
+#pane-codex .chapter-title,
+#pane-codex .codex-name {
+  color: var(--luna-ink) !important;
+  text-shadow: none !important;
+}
+
+#pane-codex .chapter-count,
+#pane-codex .codex-meta {
+  color: var(--luna-ink-2) !important;
+  text-shadow: none !important;
+}
+
+.chapter-complete-tag {
+  background: var(--luna-sage) !important;
+  color: #ffffff !important;
+  border-radius: 999px !important;
+  padding: 1px 7px !important;
+  font-size: 10px !important;
+  font-weight: 900 !important;
+}
+
+/* 4. Market Rarity Pills — High Contrast White Text on Rarity Color */
+.ice-tier-pill {
+  background: var(--card-accent, #5a8ea0) !important;
+  color: #ffffff !important;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35) !important;
+  border: none !important;
+  border-radius: 6px !important;
+  padding: 1px 6px !important;
+  font-size: 9.5px !important;
+  font-weight: 900 !important;
+}
+
+/* 5. Clean Distinct Disabled Button State (Never muddy or invisible!) */
+.pixel-btn:disabled,
+.wood-action-btn:disabled,
+.scale-sell-btn:disabled,
+.scale-lock-btn:disabled,
+.rod-action-btn:disabled {
+  background: #e7dcc6 !important;
+  border-color: #9e8260 !important;
+  color: #6b523c !important;
+  text-shadow: none !important;
+  box-shadow: none !important;
+  opacity: 1 !important;
+  cursor: default;
+}
+
+/* ============================================================================
+   CRISP 3-LEVEL DEPTH & CLEAR BORDERS (Zero Merging / Washed-Out Beige Blur!)
+   Level 0 (Outer Shell): #F4E8CF + 3px #5A3B24
+   Level 1 (Recessed Well): #DFCFAF + 2px #8E6947
+   Level 2 (Cards & Controls): #FFFDF8 + 2px #8A6542 + crisp bottom edge
+   ============================================================================ */
+
+.wood-modal,
+.main-menu-card {
+  background: #f4e8cf !important;
+  border: 3px solid #5a3b24 !important;
+}
+
+.wood-modal-header {
+  border-bottom: 2px solid #b5946d !important;
+}
+
+.wood-tab,
+.tab-btn {
+  background: #d9c6a3 !important;
+  border: 2px solid #8a6542 !important;
+  border-bottom-color: transparent !important;
+  color: #4a311e !important;
+}
+
+.wood-tab.active,
+.tab-btn.active {
+  background: #dfcfaf !important;
+  border-color: #5a3b24 !important;
+  border-bottom: 2px solid #dfcfaf !important;
+  color: #24150b !important;
+}
+
+/* Distinct Recessed Tray Well — makes every ivory card POP! */
+.modal-body {
+  background: #dfcfaf !important;
+  border: 2px solid #7d5938 !important;
+  box-shadow: inset 0 2px 7px rgba(58, 36, 18, 0.14) !important;
+}
+
+/* Crisp Clearly-Outlined Cards & Sub-Panels */
+.category-bar-shell,
+.market-sort-bar.ice-sort-bar,
+.harbor-scale-pane,
+.rod-card,
+.upgrade-card,
+.wb-recipe-card,
+.quest-card,
+.biome-card,
+.fisherman-quest-card,
+.odds-fish-card,
+.autorod-stat-cell,
+.autorod-spectrum-card,
+.autorod-upg-card,
+.autorod-build-card,
+.autorod-top-strip,
+.autocatch-timber-bar,
+.lb-player-bar,
+.lb-row,
+.odds-meta-strip,
+.fisherman-tip-box,
+.fisherman-quests-bar,
+.guide-copy .guide-row {
+  background: #fffdf8 !important;
+  border: 2px solid #8c6744 !important;
+  box-shadow: 0 2px 0 rgba(68, 44, 24, 0.22) !important;
+}
+
+#pane-rods .rod-card {
+  background: #fffdf8 !important;
+  border: 2px solid #8c6744 !important;
+  box-shadow: 0 2px 0 rgba(68, 44, 24, 0.22) !important;
+}
+
+#pane-rods .rod-card.is-equipped,
+.rod-card.is-equipped,
+.wb-recipe-card.is-equipped,
+.biome-card.is-active {
+  background: #e7f6ec !important;
+  border: 2.5px solid #2f6c4f !important;
+  box-shadow: 0 2px 0 rgba(47, 108, 79, 0.30) !important;
+}
+
+#pane-rods .rod-card.is-locked {
+  background: #ece0c7 !important;
+  border: 2px dashed #8c6744 !important;
+  box-shadow: none !important;
+}
+
+/* Crisp Ice Tray & Market Fish Cards */
+.ice-bed-pane,
+.autocatch-ice-tray {
+  background: #d6ebe8 !important;
+  border: 2px solid #649691 !important;
+}
+
+.ice-catch-card {
+  background: #fffdf8 !important;
+  border: 2px solid #8c6744 !important;
+  box-shadow: 0 2px 0 rgba(68, 44, 24, 0.18) !important;
+}
+
+.ice-catch-card.is-selected {
+  border: 2.5px solid #c97f1d !important;
+  box-shadow: 0 0 0 2px rgba(222, 155, 60, 0.35) !important;
+}
+
+.scale-price-slip {
+  background: #efe2c8 !important;
+  border: 2px solid #9c7954 !important;
+}
+
+/* Crisp Bestiary Chapters, Cards & Inspector Borders */
+#pane-codex .trophy-book-hero {
+  border: 2px solid #9c6c24 !important;
+}
+
+#pane-codex .bestiary-chapter {
+  background: #f5ebd6 !important;
+  border: 2px solid #96734e !important;
+}
+
+#pane-codex .bestiary-chapter-head {
+  background: #fffdf8 !important;
+  border: 1.5px solid #9c7954 !important;
+  border-left: 4px solid var(--tier-col, #c99642) !important;
+}
+
+#pane-codex .codex-card:not(.locked) {
+  background: #fffdf8 !important;
+  border: 2px solid #9c7442 !important;
+  box-shadow: 0 2px 0 rgba(84, 54, 24, 0.18) !important;
+}
+
+#pane-codex .codex-card.locked {
+  background: #e6d8bc !important;
+  border: 2px dashed #96734e !important;
+}
+
+.trophy-inspector-page {
+  border: 2.5px solid #9c6c24 !important;
+  box-shadow: 0 2px 0 rgba(96, 62, 18, 0.24) !important;
+}
+
+/* Workbench Slots & Recipe Chips */
+.wb-ing-slot,
+.recipe-chip {
+  background: #f7eedb !important;
+  border: 1.5px solid #96734e !important;
+}
+
+.wb-ing-slot.is-met,
+.recipe-chip.is-met {
+  background: #e4f4ea !important;
+  border: 1.5px solid #3c7c5c !important;
+}
+
+.rods-filter-btn {
+  border: 1.5px solid #8c6744 !important;
+  background: #efe2c8 !important;
+  color: #3a2416 !important;
+}
+
+/* ============================================================================
+   AUTO-ROD MODAL (#modal-winch): FULL-HEIGHT SINGLE-SCREEN FIT (ZERO SCROLL!)
+   ============================================================================ */
+
+.wood-modal.winch-modal {
+  width: min(940px, calc(100vw - 24px)) !important;
+  max-width: min(940px, calc(100vw - 24px)) !important;
+  height: auto !important;
+  max-height: 94dvh !important;
+}
+
+.winch-modal .modal-body {
+  overflow-y: visible !important;
+  padding: 11px 12px !important;
+}
+
+.winch-modal .autorod-top-strip {
+  padding: 8px 11px !important;
+  margin-bottom: 8px !important;
+}
+
+.winch-modal .autorod-upgrades-grid {
+  gap: 8px !important;
+}
+
+.winch-modal .autorod-upg-card {
+  padding: 8px 10px !important;
+}
+
+@media (max-width: 900px), (max-height: 700px) {
+  .winch-modal .modal-body {
+    overflow-y: auto !important;
+  }
+}
+
+/* ============================================================================
+   MAIN SHOP MODAL HEIGHT + GEAR TAB ZERO-SCROLL & ZERO-JUMP FIXED CARD GRID
+   ============================================================================ */
+
+#modal-shop .wood-modal {
+  height: min(710px, 92dvh) !important;
+  max-height: min(710px, 92dvh) !important;
+}
+
+#modal-shop .modal-body:has(#pane-upgrades.active) {
+  overflow-y: hidden !important;
+}
+
+#pane-upgrades.active {
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100% !important;
+  min-height: 0 !important;
+}
+
+#pane-upgrades .gear-cat-shell {
+  flex: 0 0 auto !important;
+  margin-bottom: 10px !important;
+}
+
+#pane-upgrades .rods-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  grid-auto-rows: 168px !important;
+  gap: 10px !important;
+  align-content: start !important;
+}
+
+#pane-upgrades .rod-card {
+  height: 100% !important;
+  min-height: 0 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  padding: 11px 13px !important;
+  gap: 8px !important;
+  overflow: hidden !important;
+}
+
+#pane-upgrades .rod-desc {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 32px;
+}
+
+@media (max-width: 900px), (max-height: 720px) {
+  #modal-shop .modal-body:has(#pane-upgrades.active) {
+    overflow-y: auto !important;
+  }
+
+  #pane-upgrades.active {
+    height: auto !important;
+  }
+}
+
+@media (max-width: 600px) {
+  #pane-upgrades .rods-grid {
+    grid-template-columns: 1fr !important;
+    grid-auto-rows: auto !important;
+  }
+
+  #pane-upgrades .rod-card {
+    height: auto !important;
+  }
+}
+
+/* ============================================================================
+   MINIMALIST 4-COLOR DMG-01 LCD MINIGAME ENHANCEMENTS
+   Sweet-spot center notch, focus combo pill, telegraphed thrash flash, bonus star
+   ============================================================================ */
+
+.gb-sweet-notch {
+  position: absolute;
+  left: 50%;
+  top: 2px;
+  bottom: 2px;
+  width: 2px;
+  transform: translateX(-50%);
+  background: #0f380f;
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.horiz-safe-zone.is-sweet {
+  box-shadow: inset 0 0 0 2px #0f380f !important;
+}
+
+.horiz-safe-zone.is-sweet .gb-sweet-notch {
+  opacity: 0.95;
+  width: 3px;
+}
+
+.gb-combo-pill {
+  background: #0f380f;
+  color: #9bbc0f;
+  font-family: var(--font-num);
+  font-size: 11px;
+  font-weight: 900;
+  padding: 1px 6px;
+  border-radius: 3px;
+  letter-spacing: 0.03em;
+}
+
+.gb-combo-pill.hidden {
+  display: none !important;
+}
+
+.gb-bonus-star {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  width: 18px;
+  height: 18px;
+  z-index: 4;
+  pointer-events: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  animation: gbStarBob 0.55s steps(2, end) infinite;
+}
+
+.gb-bonus-star.hidden {
+  display: none !important;
+}
+
+.gb-bonus-star svg {
+  width: 13px;
+  height: 13px;
+  display: block;
+}
+
+.gb-bonus-ring {
+  display: block;
+  height: 3px;
+  margin-top: 1px;
+  background: #0f380f;
+  align-self: flex-start;
+}
+
+@keyframes gbStarBob {
+  0%, 100% { transform: translate(-50%, -56%); }
+  50% { transform: translate(-50%, -44%); }
+}
+
+#minigame-overlay.is-thrash-warn .gb-lcd-screen {
+  box-shadow: inset 0 0 0 3px #0f380f !important;
+}
+
+/* ============================================================================
+   MARKET & CRATE RARITY COLOR TIERS (Clear, Unmistakable Background + Border!)
+   ============================================================================ */
+
+.ice-catch-card[data-rarity="junk"] {
+  background: linear-gradient(180deg, #f1f3f2 0%, #e1e6e5 100%) !important;
+  border: 2px solid #7c878a !important;
+}
+
+.ice-catch-card[data-rarity="common"] {
+  background: linear-gradient(180deg, #fffdf8 0%, #f6eedc 100%) !important;
+  border: 2px solid #967856 !important;
+}
+
+.ice-catch-card[data-rarity="uncommon"] {
+  background: linear-gradient(180deg, #eefbf2 0%, #d5f0de 100%) !important;
+  border: 2px solid #358e56 !important;
+}
+
+.ice-catch-card[data-rarity="rare"] {
+  background: linear-gradient(180deg, #ebf6ff 0%, #cfe6fa 100%) !important;
+  border: 2px solid #2878c4 !important;
+}
+
+.ice-catch-card[data-rarity="epic"] {
+  background: linear-gradient(180deg, #f6edff 0%, #e4d0fa 100%) !important;
+  border: 2px solid #7f3ec2 !important;
+}
+
+.ice-catch-card[data-rarity="legendary"] {
+  background: linear-gradient(180deg, #fff8de 0%, #fce3a1 100%) !important;
+  border: 2.5px solid #cf8214 !important;
+  box-shadow: 0 2px 8px rgba(207, 130, 20, 0.28) !important;
+}
+
+.ice-catch-card[data-rarity="mythic"] {
+  background: linear-gradient(180deg, #ffedf3 0%, #fac8da 100%) !important;
+  border: 2.5px solid #c72e60 !important;
+  box-shadow: 0 2px 8px rgba(199, 46, 96, 0.26) !important;
+}
+
+.ice-catch-card[data-rarity="celestial"] {
+  background: linear-gradient(180deg, #e6fcfe 0%, #bdf0f5 100%) !important;
+  border: 2.5px solid #1891a3 !important;
+  box-shadow: 0 2px 9px rgba(24, 145, 163, 0.28) !important;
+}
+
+.ice-catch-card[data-rarity="chrono"] {
+  background: linear-gradient(180deg, #fff2e2 0%, #f5d3ab 100%) !important;
+  border: 2.5px solid #b5651a !important;
+  box-shadow: 0 2px 8px rgba(181, 101, 26, 0.26) !important;
+}
+
+.ice-catch-card[data-rarity="eldritch"] {
+  background: linear-gradient(180deg, #e4faf4 0%, #bce8dc 100%) !important;
+  border: 2.5px solid #187863 !important;
+  box-shadow: 0 2px 9px rgba(24, 120, 99, 0.28) !important;
+}
+
+.ice-catch-card[data-rarity="paradox"] {
+  background: linear-gradient(180deg, #fcebff 0%, #ebc4f7 100%) !important;
+  border: 2.5px solid #9f29b3 !important;
+  box-shadow: 0 2px 9px rgba(159, 41, 179, 0.30) !important;
+}
+
+.ice-catch-card[data-rarity="singularity"] {
+  background: linear-gradient(145deg, #ebe5ff 0%, #fde2f4 52%, #fff1c2 100%) !important;
+  border: 2.5px solid #5939c4 !important;
+  box-shadow: 0 2px 12px rgba(89, 57, 196, 0.36) !important;
+}
+
+.ice-catch-card.is-selected {
+  box-shadow: 0 0 0 3px var(--card-accent, #c97f1d), 0 4px 12px rgba(34, 20, 10, 0.24) !important;
+  transform: translateY(-2px);
+}
+
+/* ============================================================================
+   BALATRO-STYLE FLOATING MULTIPLIER CHIP ABOVE PLAYER (World-Space Compact X)
+   ============================================================================ */
+
+.balatro-combo-hud {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  z-index: 26;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  pointer-events: none;
+  user-select: none;
+}
+
+.balatro-combo-hud.hidden {
+  display: none !important;
+}
+
+.balatro-combo-plate {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  background: rgba(34, 20, 14, 0.9);
+  border: 2px solid #e8bd6d;
+  border-radius: 9px;
+  box-shadow: 0 3px 0 #1a0f0a, 0 6px 14px rgba(15, 8, 4, 0.38);
+  transform-origin: center bottom;
+}
+
+.balatro-chip-mult {
+  background: linear-gradient(180deg, #f25757 0%, #c72828 100%);
+  border: 1.5px solid #6b1111;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.32);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 900;
+  line-height: 1.1;
+  padding: 2px 8px;
+  border-radius: 6px;
+  text-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+}
+
+.balatro-combo-plate.tier-hot .balatro-chip-mult {
+  background: linear-gradient(180deg, #ff8f32 0%, #d45510 100%);
+  border-color: #6e2806;
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.35), 0 2px 0 #6e2806;
+}
+
+.balatro-combo-plate.tier-fire .balatro-chip-mult {
+  background: linear-gradient(180deg, #ffd147 0%, #db8410 100%);
+  border-color: #6b3d04;
+  color: #261204;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.4);
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.5), 0 2px 0 #6b3d04, 0 0 14px rgba(255, 196, 56, 0.55);
+}
+
+.balatro-combo-plate.tier-cosmic .balatro-chip-mult {
+  background: linear-gradient(135deg, #c64dff 0%, #ff5793 52%, #ffd447 100%);
+  border-color: #4a126e;
+  box-shadow: inset 0 1.5px 0 rgba(255, 255, 255, 0.45), 0 2px 0 #4a126e, 0 0 18px rgba(214, 92, 255, 0.65);
+}
+
+.balatro-combo-sub {
+  background: rgba(250, 244, 230, 0.9);
+  border: 1.5px solid var(--luna-wood);
+  border-radius: 999px;
+  padding: 2px 10px;
+  color: var(--luna-ink);
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+  box-shadow: 0 2px 6px rgba(24, 14, 8, 0.22);
+}
+
+.balatro-combo-plate.is-punch {
+  animation: balatroPunch 340ms cubic-bezier(0.2, 1.55, 0.45, 1);
+}
+
+.balatro-combo-plate.is-broken {
+  animation: balatroBreak 420ms ease-in-out;
+  border-color: #d64545 !important;
+  opacity: 0.65;
+}
+
+.balatro-combo-pop {
+  font-family: var(--font-num);
+  font-size: 13px;
+  font-weight: 900;
+  color: #ffe98a;
+  text-shadow: 0 2px 0 #241106, 0 0 10px rgba(255, 196, 56, 0.5);
+  opacity: 0;
+  transform: translateY(8px) scale(0.8);
+}
+
+.balatro-combo-pop.is-popping {
+  animation: balatroPopFloat 1050ms cubic-bezier(0.18, 0.9, 0.3, 1) forwards;
+}
+
+@keyframes balatroPunch {
+  0%   { transform: scale(1) rotate(0deg); }
+  28%  { transform: scale(1.18) rotate(-4deg); }
+  62%  { transform: scale(0.95) rotate(2deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+@keyframes balatroBreak {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-7px) rotate(-3deg); }
+  45% { transform: translateX(7px) rotate(3deg); }
+  70% { transform: translateX(-4px); }
+}
+
+@keyframes balatroPopFloat {
+  0%   { opacity: 0; transform: translateY(10px) scale(0.75); }
+  22%  { opacity: 1; transform: translateY(-2px) scale(1.12); }
+  75%  { opacity: 1; transform: translateY(-10px) scale(1); }
+  100% { opacity: 0; transform: translateY(-20px) scale(0.95); }
+}
+
+@media (max-width: 600px) {
+  .balatro-combo-hud {
+    right: 10px;
+    bottom: 10px;
+  }
+
+  .balatro-chip-blue,
+  .balatro-chip-mult {
+    font-size: 13.5px;
+    padding: 2px 8px;
+  }
+}
+
+/* ============================================================================
+   PASS 2: COZY WOODEN WEATHER HUD (TOP-LEFT) + LUNA SCROLL QUEST TRACKER (TOP-RIGHT)
+   Clean Nunito + JetBrains Mono readability, dynamic Day/Dawn/Sunset/Night/Rain sky
+   ============================================================================ */
+
+:root {
+  --font-hud-clean: 'Nunito', 'Segoe UI', system-ui, -apple-system, sans-serif;
+}
+
+/* TOP-LEFT: Cozy Wooden Weather + Gold Card (compact, super readable, dynamic sky!) */
+#hud-top-left {
+  top: 10px !important;
+  left: 10px !important;
+  width: 250px !important;
+  gap: 6px !important;
+  align-items: stretch !important;
+}
+
+#hud-top-left .hud-ledger-bar {
+  background: #5b3a22 !important;
+  background-image: none !important;
+  border: 2px solid #1b0f08 !important;
+  border-radius: 0 !important;
+  padding: 5px !important;
+  gap: 5px !important;
+  align-items: stretch !important;
+  backdrop-filter: none !important;
+  box-shadow:
+    inset 2px 2px 0 #8c603c,
+    inset -2px -2px 0 #382112,
+    0 3px 0 rgba(14, 8, 4, 0.68) !important;
+}
+
+/* Dynamic Sky Header inside wooden frame — Default = Sunny Day (NO stars!) */
+#hud-top-left .hud-sky-panel {
+  background-color: #4aa3eb;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.42)),
+    linear-gradient(rgba(255, 255, 255, 0.34), rgba(255, 255, 255, 0.34)),
+    linear-gradient(rgba(255, 255, 255, 0.36), rgba(255, 255, 255, 0.36)),
+    linear-gradient(rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.28)),
+    linear-gradient(180deg, #2b7cd4 0%, #4ba7ee 56%, #7dc9f6 100%);
+  background-size:
+    30px 5px,
+    18px 4px,
+    34px 5px,
+    20px 4px,
+    100% 100%;
+  background-position:
+    14px 18px,
+    20px 14px,
+    178px 66px,
+    185px 62px,
+    0 0;
+  background-repeat: no-repeat;
+  border: 2px solid #1a3554;
+  box-shadow:
+    inset 0 2px 0 rgba(20, 62, 112, 0.42),
+    inset 0 -2px 0 rgba(255, 255, 255, 0.24);
+  padding: 7px 10px 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  transition: background 450ms ease, border-color 450ms ease;
+}
+
+#hud-top-left .hud-ledger-bar.phase-dawn .hud-sky-panel {
+  background-color: #7c5c8a;
+  background-image:
+    radial-gradient(2px 2px at 22px 12px, rgba(255, 246, 224, 0.55) 100%, transparent 0),
+    radial-gradient(2px 2px at 204px 14px, rgba(255, 244, 210, 0.5) 100%, transparent 0),
+    linear-gradient(180deg, #4b4785 0%, #9b648f 54%, #e8a074 100%);
+  background-size: 100% 100%;
+  background-position: 0 0;
+  border-color: #2f1f42;
+}
+
+#hud-top-left .hud-ledger-bar.phase-sunset .hud-sky-panel {
+  background-color: #8c4048;
+  background-image:
+    radial-gradient(2px 2px at 20px 12px, rgba(255, 244, 205, 0.72) 100%, transparent 0),
+    radial-gradient(2px 2px at 208px 14px, rgba(255, 236, 190, 0.65) 100%, transparent 0),
+    radial-gradient(1px 1px at 114px 10px, rgba(255, 245, 220, 0.55) 100%, transparent 0),
+    linear-gradient(180deg, #35235c 0%, #9d4247 54%, #eb8a3b 100%);
+  background-size: 100% 100%;
+  background-position: 0 0;
+  border-color: #2a1420;
+}
+
+#hud-top-left .hud-ledger-bar.phase-night .hud-sky-panel {
+  background-color: #192447;
+  background-image:
+    radial-gradient(2px 2px at 18px 12px, rgba(255, 250, 210, 0.94) 100%, transparent 0),
+    radial-gradient(1.5px 1.5px at 54px 30px, rgba(205, 228, 255, 0.82) 100%, transparent 0),
+    radial-gradient(2px 2px at 198px 14px, rgba(255, 244, 195, 0.92) 100%, transparent 0),
+    radial-gradient(1.5px 1.5px at 172px 50px, rgba(210, 232, 255, 0.8) 100%, transparent 0),
+    radial-gradient(1.5px 1.5px at 28px 62px, rgba(255, 248, 215, 0.76) 100%, transparent 0),
+    radial-gradient(1.5px 1.5px at 212px 58px, rgba(255, 250, 224, 0.86) 100%, transparent 0),
+    linear-gradient(180deg, #101730 0%, #19264d 56%, #243769 100%);
+  background-size: 100% 100%;
+  background-position: 0 0;
+  border-color: #111328;
+}
+
+#hud-top-left .hud-ledger-bar.weather-rain.phase-day .hud-sky-panel,
+#hud-top-left .hud-ledger-bar.weather-rain.phase-dawn .hud-sky-panel,
+#hud-top-left .hud-ledger-bar.weather-rain.phase-sunset .hud-sky-panel {
+  background-color: #466378;
+  background-image:
+    repeating-linear-gradient(
+      112deg,
+      transparent 0px,
+      transparent 18px,
+      rgba(205, 236, 255, 0.16) 18px,
+      rgba(205, 236, 255, 0.16) 20px
+    ),
+    linear-gradient(180deg, #334c61 0%, #4c6b82 55%, #67879d 100%);
+  background-size: 100% 100%;
+  background-position: 0 0;
+  border-color: #1c2e3d;
+}
+
+#hud-top-left .hud-ledger-bar.weather-rain.phase-night .hud-sky-panel {
+  background-color: #16243b;
+  background-image:
+    repeating-linear-gradient(
+      112deg,
+      transparent 0px,
+      transparent 18px,
+      rgba(175, 218, 255, 0.14) 18px,
+      rgba(175, 218, 255, 0.14) 20px
+    ),
+    linear-gradient(180deg, #0d1628 0%, #172740 55%, #203654 100%);
+  background-size: 100% 100%;
+  background-position: 0 0;
+  border-color: #0b1220;
+}
+
+#hud-top-left .hud-ledger-divider {
+  height: 2px;
+  background: rgba(255, 255, 255, 0.26);
+  opacity: 1;
+}
+
+#hud-top-left #hud-weather-icon {
+  width: 21px !important;
+  height: 21px !important;
   flex-shrink: 0;
 }
 
-.lb-cup-name {
+#hud-top-left .info-day-row {
+  font-family: var(--font-hud-clean) !important;
+  color: #ffffff !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.01em !important;
+  line-height: 1.2 !important;
+  gap: 6px;
+  text-shadow:
+    0 1px 0 rgba(12, 20, 38, 0.9),
+    0 0 4px rgba(12, 20, 38, 0.5) !important;
+}
+
+#hud-top-left .info-dot {
+  color: #ffe294 !important;
+  opacity: 0.95;
+}
+
+#hud-top-left #hud-clock-text {
+  font-family: 'JetBrains Mono', var(--font-hud-clean) !important;
+  color: #ffffff !important;
+  font-size: 19px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.03em !important;
+  line-height: 1.15 !important;
+  text-shadow:
+    -1px -1px 0 rgba(12, 20, 38, 0.85),
+     1px -1px 0 rgba(12, 20, 38, 0.85),
+    -1px  1px 0 rgba(12, 20, 38, 0.85),
+     1px  1px 0 rgba(12, 20, 38, 0.85),
+     0px  2px 0 rgba(12, 20, 38, 0.92) !important;
+}
+
+#hud-top-left .info-biome-row {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  height: auto;
+  padding: 0;
+  gap: 6px;
+  font-family: var(--font-hud-clean) !important;
+  color: #fff2b2 !important;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.01em !important;
+  line-height: 1.2 !important;
+  text-shadow:
+    0 1px 0 rgba(12, 20, 38, 0.9),
+    0 0 4px rgba(12, 20, 38, 0.5) !important;
+}
+
+#hud-top-left .biome-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 0 !important;
+  border: 1.5px solid #160e08 !important;
+  flex-shrink: 0;
+}
+
+/* Recessed warm parchment gold bar inside the wooden frame */
+#hud-top-left .info-gold-row {
+  background: #f5e5c0 !important;
+  background-image: none !important;
+  border: 2px solid #28160b !important;
+  border-radius: 0 !important;
+  width: 100% !important;
+  height: auto !important;
+  padding: 5px 10px !important;
+  gap: 6px !important;
+  color: #3a210f !important;
+  box-shadow:
+    inset 0 2px 0 #d5b47a,
+    inset 0 -2px 0 #fff5dc !important;
+}
+
+#hud-top-left #hud-coin-icon {
+  width: 22px !important;
+  height: 22px !important;
+  flex-shrink: 0;
+}
+
+#hud-top-left .gold-val-wrap {
+  font-family: 'JetBrains Mono', var(--font-hud-clean) !important;
+  color: #3a210f !important;
+  font-size: 16.5px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.02em !important;
+  line-height: 1.1 !important;
+  text-shadow: none !important;
+}
+
+/* BOTTOM-RIGHT: 2 Compact Golden Utility Tiles (ТЕСТЕР / RU / EN; Menu opens via Escape!) */
+#hud-top-left .hud-tools-row {
+  position: fixed !important;
+  right: 12px !important;
+  bottom: 12px !important;
+  top: auto !important;
+  left: auto !important;
+  z-index: 36 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 6px !important;
+  width: auto !important;
+  pointer-events: auto !important;
+}
+
+#hud-top-left .hud-tools-row .lang-toggle-btn,
+#hud-top-left .hud-tools-row .qa-tester-toggle {
+  min-width: 92px !important;
+  width: auto !important;
+  white-space: nowrap !important;
+  height: 32px !important;
+  background: #f4c542 !important;
+  background-image: none !important;
+  color: #2b1508 !important;
+  border: 2px solid #2b1508 !important;
+  border-radius: 2px !important;
+  padding: 0 10px !important;
+  font-family: var(--font-hud-clean) !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.01em !important;
+  text-shadow: none !important;
+  box-shadow:
+    inset 0 2px 0 #ffeb99,
+    inset 0 -3px 0 #c28219,
+    0 2px 0 rgba(25, 12, 4, 0.6) !important;
+  transition: background 80ms ease, transform 60ms ease !important;
+}
+
+#hud-top-left .hud-tools-row .lang-toggle-btn:hover,
+#hud-top-left .hud-tools-row .qa-tester-toggle:hover {
+  background: #ffd459 !important;
+  color: #1c0d04 !important;
+}
+
+#hud-top-left .hud-tools-row .lang-toggle-btn:active,
+#hud-top-left .hud-tools-row .qa-tester-toggle:active {
+  transform: translateY(1px);
+  box-shadow:
+    inset 0 2px 0 #c28219,
+    inset 0 -1px 0 #ffeb99 !important;
+}
+
+/* QA Drawer opens cleanly beside the bottom-right golden tiles */
+#hud-top-left .qa-drawer {
+  position: fixed !important;
+  right: 92px !important;
+  bottom: 12px !important;
+  width: 280px !important;
+  z-index: 38 !important;
+  background: #ecd09f !important;
+  border: 2px solid #2b1508 !important;
+  border-radius: 2px !important;
+  backdrop-filter: none !important;
+  font-family: var(--font-hud-clean) !important;
+  box-shadow:
+    inset 0 2px 0 #faebc9,
+    inset 0 -2px 0 #cfa86e,
+    0 4px 0 rgba(25, 12, 4, 0.55) !important;
+  padding: 10px 12px !important;
+}
+
+#hud-top-left .qa-drawer-head span {
+  font-family: var(--font-hud-clean) !important;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  color: #2b1508 !important;
+}
+
+/* TOP-RIGHT: Comfortably Sized Luna-Style Parchment Quest Ribbon */
+#hud-top-right {
+  top: 10px !important;
+  right: 10px !important;
+  max-width: 316px !important;
+}
+
+#hud-top-right .hud-quest-tracker {
+  width: 304px !important;
+  padding: 10px 13px 10px 11px !important;
+  background: rgba(236, 208, 159, 0.56) !important;
+  background-image: none !important;
+  border: 2px solid rgba(43, 21, 8, 0.65) !important;
+  border-radius: 0 !important;
+  backdrop-filter: blur(2px) !important;
+  color: #1f0e04 !important;
+  font-family: var(--font-hud-clean) !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-start !important;
+  gap: 10px !important;
+  opacity: 1 !important;
+  transition: background 150ms ease, border-color 150ms ease !important;
+  box-shadow:
+    inset 0 2px 0 rgba(250, 235, 201, 0.55),
+    inset 0 -2px 0 rgba(207, 168, 110, 0.45),
+    0 3px 0 rgba(25, 12, 4, 0.28) !important;
+}
+
+#hud-top-right .hud-quest-tracker:hover {
+  background: rgba(242, 218, 176, 0.90) !important;
+  border-color: rgba(43, 21, 8, 0.92) !important;
+  opacity: 1 !important;
+}
+
+#hud-top-right .hqt-title,
+#hud-top-right .hqt-item-name,
+#hud-top-right .hqt-item-prog,
+#hud-top-right .hqt-item-desc,
+#hud-top-right .hqt-empty,
+#hud-top-right .hqt-return-tag {
+  text-shadow: 0 1px 0 rgba(255, 248, 232, 0.55) !important;
+}
+
+#hud-top-right .hqt-scroll-emblem {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  margin-top: 2px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+#hud-top-right .hqt-body {
+  flex: 1;
+  min-width: 0;
+}
+
+#hud-top-right .hqt-head {
+  border-bottom: 1.5px solid rgba(92, 52, 22, 0.28) !important;
+  padding-bottom: 5px !important;
+  margin-bottom: 6px !important;
+}
+
+#hud-top-right .hqt-title {
+  font-family: var(--font-hud-clean) !important;
+  color: #6e411d !important;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+#hud-top-right .hqt-count {
+  font-family: var(--font-hud-clean) !important;
+  background: #dfc088 !important;
+  color: #2b1508 !important;
+  border: 1.5px solid #6b3f1c !important;
+  border-radius: 2px !important;
+  padding: 1px 7px !important;
+  font-size: 12.5px !important;
+  font-weight: 800 !important;
+  box-shadow: none !important;
+}
+
+#hud-top-right .hqt-list {
+  gap: 6px !important;
+}
+
+#hud-top-right .hqt-item {
+  background: transparent !important;
+  border: none !important;
+  border-bottom: 1px dashed rgba(92, 52, 22, 0.25) !important;
+  border-radius: 0 !important;
+  padding: 3px 0 6px !important;
+  box-shadow: none !important;
+}
+
+#hud-top-right .hqt-item:last-child {
+  border-bottom: none !important;
+  padding-bottom: 1px !important;
+}
+
+#hud-top-right .hqt-item.is-ready {
+  background: rgba(98, 168, 64, 0.18) !important;
+  border-left: 3px solid #3f8528 !important;
+  padding: 5px 8px !important;
+}
+
+#hud-top-right .hqt-item-top {
+  gap: 8px !important;
+  margin-bottom: 2px !important;
+}
+
+#hud-top-right .hqt-item-name {
+  font-family: var(--font-hud-clean) !important;
+  color: #261306 !important;
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  line-height: 1.25 !important;
+}
+
+#hud-top-right .hqt-item-prog {
+  font-family: 'JetBrains Mono', var(--font-hud-clean) !important;
+  color: #261306 !important;
+  font-size: 14px !important;
+  font-weight: 800 !important;
+  white-space: nowrap;
+}
+
+#hud-top-right .hqt-item.is-ready .hqt-item-prog {
+  color: #1d6b22 !important;
+}
+
+#hud-top-right .hqt-item-desc {
+  font-family: var(--font-hud-clean) !important;
+  color: #523117 !important;
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  line-height: 1.3 !important;
+}
+
+#hud-top-right .hqt-return-tag {
+  font-family: var(--font-hud-clean) !important;
+  margin-top: 4px !important;
+  color: #1c6b21 !important;
+  font-size: 13.5px !important;
+  font-weight: 800 !important;
+  line-height: 1.25 !important;
+}
+
+#hud-top-right .hqt-empty {
+  font-family: var(--font-hud-clean) !important;
+  color: #523117 !important;
+  font-size: 13.5px !important;
+  font-weight: 700 !important;
+  line-height: 1.35 !important;
+}
+
+#hud-top-right .hqt-bar,
+#hud-top-right .hqt-bar-track,
+#hud-top-right .hqt-progress-track {
+  background: rgba(74, 42, 18, 0.22) !important;
+  border: none !important;
+  border-radius: 0 !important;
+  height: 5px !important;
+  margin-top: 6px !important;
+}
+
+#hud-top-right .hqt-bar-fill,
+#hud-top-right .hqt-progress-fill {
+  background: #4e9634 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+@media (max-width: 820px) {
+  #hud-top-left {
+    width: 218px !important;
+  }
+  #hud-top-right .hud-quest-tracker {
+    width: 244px !important;
+  }
+}
+
+/* Clean Frameless Pixel-Art Floating Multiplier Numbers Above Player (Balatro Feel) */
+.balatro-combo-plate {
+  padding: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+
+.balatro-chip-mult {
+  background: transparent !important;
+  border: none !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  color: #ff6b6b !important;
+  font-family: var(--font-cozy) !important;
+  font-size: 17px !important;
+  font-weight: 700 !important;
+  padding: 0 !important;
+  letter-spacing: 0.04em;
+  text-shadow:
+    -1px -1px 0 #1a0909,
+     1px -1px 0 #1a0909,
+    -1px  1px 0 #1a0909,
+     1px  1px 0 #1a0909,
+     0px  2px 0 #120606 !important;
+}
+
+.balatro-combo-plate.tier-hot .balatro-chip-mult {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #ffa94d !important;
+  text-shadow:
+    -1px -1px 0 #261004,
+     1px -1px 0 #261004,
+    -1px  1px 0 #261004,
+     1px  1px 0 #261004,
+     0px  2px 0 #1a0902 !important;
+}
+
+.balatro-combo-plate.tier-fire .balatro-chip-mult {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #ffe066 !important;
+  text-shadow:
+    -1px -1px 0 #2b1803,
+     1px -1px 0 #2b1803,
+    -1px  1px 0 #2b1803,
+     1px  1px 0 #2b1803,
+     0px  2px 0 #1c0f02 !important;
+}
+
+.balatro-combo-plate.tier-cosmic .balatro-chip-mult {
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  color: #e599ff !important;
+  text-shadow:
+    -1px -1px 0 #240736,
+     1px -1px 0 #240736,
+    -1px  1px 0 #240736,
+     1px  1px 0 #240736,
+     0px  2px 0 #160421 !important;
+}
+
+/* Compact pixel decay timer bar under floating combo numbers (pauses while actively fishing) */
+.balatro-combo-timer {
+  width: 40px;
+  height: 4px;
+  background: rgba(18, 10, 6, 0.82);
+  border: 1px solid #140a05;
+  overflow: hidden;
+  margin-top: 1px;
+}
+
+.balatro-combo-timer-fill {
+  width: 100%;
+  height: 100%;
+  background: #ffd452;
+  transition: opacity 120ms linear;
+}
+
+.balatro-combo-timer.is-paused .balatro-combo-timer-fill {
+  background: #8be8d8;
+  opacity: 0.72;
+}
+
+.balatro-combo-timer.is-low .balatro-combo-timer-fill {
+  background: #ff5d5d;
+}
+
+/* Compact Luna-Style Interact Prompt & Cast Bar */
+.interact-badge-wrap {
+  border-radius: 0 !important;
+  border: 2px solid #2b1508 !important;
+  padding: 4px 10px 4px 6px !important;
+  gap: 7px !important;
+  background: #ecd09f !important;
+  color: #2b1508 !important;
+  box-shadow:
+    inset 0 2px 0 #faebc9,
+    inset 0 -2px 0 #cfa86e,
+    0 2px 0 rgba(25, 12, 4, 0.55) !important;
+}
+
+.interact-badge-wrap .interact-caption {
+  font-family: var(--font-hud-clean) !important;
+  color: #2b1508 !important;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.01em;
+  text-shadow: none !important;
+}
+
+.interact-key-cap {
+  font-family: var(--font-hud-clean) !important;
+  border-radius: 2px !important;
+  min-width: 22px !important;
+  height: 22px !important;
+  font-size: 12.5px !important;
+  font-weight: 800 !important;
+  background: #f4c542 !important;
+  color: #2b1508 !important;
+  border: 2px solid #2b1508 !important;
+  box-shadow: inset 0 1px 0 #ffea94 !important;
+}
+
+.cast-bar-frame {
+  border-radius: 0 !important;
+  border: 2px solid #1b0f08 !important;
+  box-shadow: 0 2px 0 rgba(14, 8, 4, 0.7) !important;
+}
+
+.cast-bar-caption {
+  border-radius: 0 !important;
+  font-family: var(--font-cozy) !important;
+}
+
+/* ============================================================================
+   AUDIT PASS: HIGH-CONTRAST TYPOGRAPHY, PORTAL, BADGES, LEADERBOARD & GUIDE
+   ============================================================================ */
+
+/* Never flash broken-image boxes before async sprite URLs hydrate */
+img[src=""],
+img:not([src]) {
+  visibility: hidden;
+}
+
+/* Keep fishing minigame cleanly above QA drawer & clearly interactive on LMB */
+#minigame-overlay {
+  z-index: 44 !important;
+  cursor: pointer;
+}
+
+/* Portal Biome Cards: high-contrast espresso ink on warm cream cards */
+#modal-portal .portal-subtitle {
+  color: var(--luna-ink-2) !important;
+  font-weight: 700 !important;
+  text-shadow: none !important;
+}
+
+#modal-portal .biome-card {
+  color: var(--luna-ink) !important;
+}
+
+#modal-portal .biome-card h3 {
+  color: var(--luna-ink) !important;
+  font-size: 14.5px !important;
+  font-weight: 900 !important;
+  text-shadow: none !important;
+}
+
+#modal-portal .biome-card p {
+  color: var(--luna-ink-2) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  line-height: 1.45 !important;
+  text-shadow: none !important;
+}
+
+#modal-portal .biome-req {
+  color: #7c4d0f !important;
+  font-size: 11.5px !important;
+  font-weight: 800 !important;
+  text-shadow: none !important;
+}
+
+#modal-portal .biome-swatch {
+  border: 2px solid var(--luna-wood-dark) !important;
+  border-radius: 4px;
+}
+
+/* Leaderboard header columns: crisp warm cream on dark espresso bar */
+#modal-leaderboard .lb-row.is-head,
+#modal-leaderboard .lb-row.is-head span,
+#modal-leaderboard .lb-row.is-head .lb-gold,
+#modal-leaderboard .lb-row.is-head .lb-species {
+  color: #f8ebd0 !important;
+  text-shadow: none !important;
+}
+
+/* Rarity badges: guarantee high readability even for light tiers (Singularity / Common / Junk) */
+.ice-tier-pill,
+.spotlight-tier-badge,
+.scale-tier-badge,
+.odds-fish-tier {
+  text-shadow: 0 1px 2px rgba(15, 10, 20, 0.55) !important;
+}
+
+.ice-catch-card[data-rarity="legendary"] .ice-tier-pill {
+  background: #b85d00 !important;
+  color: #fff6c9 !important;
+  border: 1px solid #f0b429 !important;
+}
+
+.ice-catch-card[data-rarity="mythic"] .ice-tier-pill {
+  background: #b81d38 !important;
+  color: #ffffff !important;
+}
+
+.ice-catch-card[data-rarity="common"] .ice-tier-pill {
+  background: #3d6b7d !important;
+  color: #ffffff !important;
+}
+
+.ice-catch-card[data-rarity="junk"] .ice-tier-pill {
+  background: #6c5b4c !important;
+  color: #ffffff !important;
+}
+
+.scale-tier-badge {
+  border-radius: 999px !important;
+  padding: 2px 10px !important;
+  font-weight: 900 !important;
+}
+
+/* Bestiary undiscovered cards: crisp silhouette, never faded ghost */
+#pane-codex .codex-card.is-undiscovered,
+#pane-codex .codex-card.is-missing {
+  opacity: 0.94 !important;
+}
+
+/* QA button variants: always high-contrast on normal and hover */
+.qa-btn:hover {
+  background: var(--luna-cream-hi) !important;
+  color: var(--luna-ink) !important;
+}
+
+.qa-btn-danger {
+  background: #c9473d !important;
+  color: #ffffff !important;
+  border-color: #7d241e !important;
+}
+
+.qa-btn-danger:hover {
+  background: #dc5348 !important;
+  color: #ffffff !important;
+}
+
+.qa-btn-play {
+  background: var(--luna-sage) !important;
+  color: #ffffff !important;
+  border-color: var(--luna-sage-dark) !important;
+}
+
+.qa-btn-play:hover {
+  background: var(--luna-sage-hi) !important;
+  color: #ffffff !important;
+}
+
+.qa-btn-accent {
+  background: #5b318a !important;
+  color: #ffffff !important;
+  border-color: #381b59 !important;
+}
+
+.qa-btn-accent:hover {
+  background: #7140a8 !important;
+  color: #ffffff !important;
+}
+
+/* Guide modal inline keycaps: clean spacing so (E) never overlaps parentheses */
+#modal-guide .guide-row {
+  font-size: 13px !important;
+  line-height: 1.55 !important;
+  color: var(--luna-ink) !important;
+}
+
+#modal-guide .guide-row kbd {
+  display: inline-block;
+  margin: 0 3px;
+  padding: 1px 6px;
+  font-family: var(--font-num) !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  line-height: 1.3;
+  vertical-align: baseline;
+  background: #efe3c8;
+  color: #2b180c;
+  border: 1.5px solid #8a6542;
+  border-radius: 5px;
+  box-shadow: 0 1px 0 #8a6542;
+}
+
+/* Catch Odds readability */
+.odds-fish-tier {
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-weight: 800;
+}
+
+/* Keep QA drawer offset cleanly left of wider bottom-right golden tiles */
+#hud-top-left .qa-drawer {
+  right: 114px !important;
+}
+
+/* ============================================================================
+   ZERO-SHIFT LOCKED SIZING FOR ALL MARKET & CABIN MODAL BUTTONS, CARDS & PANELS
+   ============================================================================ */
+
+/* 1. Identical rock-solid height, padding, font-size & border on ALL modal buttons across states */
+.wood-modal .pixel-btn,
+.wood-modal .pixel-btn.green,
+.wood-modal .wood-action-btn,
+.wood-modal .wood-action-btn.accent,
+.wood-modal .rod-action-btn,
+.wood-modal .wb-craft-btn,
+.wood-modal .upgrade-buy-btn,
+.wood-modal .scale-lock-btn,
+.wood-modal .scale-sell-btn,
+.wood-modal .ice-sell-all-btn,
+.wood-modal .autorod-collect-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  padding: 0 12px !important;
+  font-size: 12px !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+  border-width: 2px !important;
+  box-sizing: border-box !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  transform: none !important;
+  transition: background 120ms ease, color 120ms ease, filter 120ms ease, border-color 120ms ease, opacity 120ms ease !important;
+}
+
+.wood-modal .pixel-btn:hover,
+.wood-modal .pixel-btn:active,
+.wood-modal .pixel-btn.green:hover,
+.wood-modal .pixel-btn.green:active,
+.wood-modal .wood-action-btn:hover,
+.wood-modal .wood-action-btn:active,
+.wood-modal .wood-action-btn.accent:hover,
+.wood-modal .wood-action-btn.accent:active,
+.wood-modal .rod-action-btn:hover,
+.wood-modal .rod-action-btn:active,
+.wood-modal .wb-craft-btn:hover,
+.wood-modal .wb-craft-btn:active,
+.wood-modal .upgrade-buy-btn:hover,
+.wood-modal .upgrade-buy-btn:active,
+.wood-modal .scale-lock-btn:hover,
+.wood-modal .scale-lock-btn:active,
+.wood-modal .scale-sell-btn:hover,
+.wood-modal .scale-sell-btn:active,
+.wood-modal .ice-sell-all-btn:hover,
+.wood-modal .ice-sell-all-btn:active,
+.wood-modal .autorod-collect-btn:hover,
+.wood-modal .autorod-collect-btn:active {
+  transform: none !important;
+}
+
+/* 2. Tabs & filter chips: identical geometry on inactive, hover & active */
+.wood-tab,
+.tab-btn,
+.wood-tab.active,
+.tab-btn.active {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 34px !important;
+  min-height: 34px !important;
+  max-height: 34px !important;
+  padding: 0 14px !important;
+  font-size: 12.5px !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+  border-width: 1.5px !important;
+  box-sizing: border-box !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  transform: none !important;
+}
+
+.sort-chip,
+.rods-filter-btn,
+.bestiary-ctrl-btn,
+.odds-zone-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  max-height: 28px !important;
+  padding: 0 10px !important;
+  font-size: 11.5px !important;
+  font-weight: 800 !important;
+  line-height: 1 !important;
+  border-width: 1.5px !important;
+  box-sizing: border-box !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  transform: none !important;
+}
+
+/* 3. Market Toolbar & Sell All Button: fixed width so locking/unlocking fish NEVER shifts the bar */
+#pane-sell #btn-sell-all,
+.ice-sell-all-btn {
+  width: 232px !important;
+  min-width: 232px !important;
+  max-width: 232px !important;
+  flex: 0 0 232px !important;
+  padding: 0 10px !important;
+}
+
+.market-toolbar,
+.ice-market-top,
+.ice-sort-row {
+  min-height: 38px !important;
+  box-sizing: border-box !important;
+}
+
+/* 4. Market Ice Catch Cards: strict fixed dimensions, single-line weight & gold, crisp rarity pill */
+.ice-bed-pane .ice-card-grid {
+  grid-template-columns: repeat(auto-fill, minmax(126px, 1fr)) !important;
+  grid-auto-rows: 152px !important;
+}
+
+.ice-catch-card,
+.ice-catch-card:hover,
+.ice-catch-card.is-selected,
+.ice-catch-card.is-locked {
+  height: 152px !important;
+  min-height: 152px !important;
+  max-height: 152px !important;
+  border-width: 2px !important;
+  padding: 6px 6px 6px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  box-sizing: border-box !important;
+  transform: none !important;
+}
+
+.ice-card-top {
+  height: 22px !important;
+  min-height: 22px !important;
+  max-height: 22px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 4px !important;
+  flex-shrink: 0 !important;
+}
+
+.ice-tier-pill {
+  font-size: 8.5px !important;
+  line-height: 1 !important;
+  padding: 2px 5px !important;
+  max-width: calc(100% - 22px) !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  flex-shrink: 1 !important;
+}
+
+.ice-lock-pin {
+  width: 20px !important;
+  height: 20px !important;
+  min-width: 20px !important;
+  min-height: 20px !important;
+  flex: 0 0 20px !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+}
+
+.ice-card-icon-wrap {
+  height: 68px !important;
+  min-height: 68px !important;
+  max-height: 68px !important;
+  flex-shrink: 0 !important;
+}
+
+.ice-card-sprite {
+  width: 76px !important;
+  height: 64px !important;
+  max-width: 82px !important;
+  max-height: 64px !important;
+  object-fit: contain !important;
+}
+
+.ice-card-name {
+  height: 16px !important;
+  line-height: 16px !important;
+  font-size: 11px !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  text-align: left !important;
+  width: 100% !important;
+  flex-shrink: 0 !important;
+}
+
+.ice-card-footer {
+  height: 22px !important;
+  min-height: 22px !important;
+  max-height: 22px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  flex-wrap: nowrap !important;
+  gap: 4px !important;
+  width: 100% !important;
+  flex-shrink: 0 !important;
+}
+
+.ice-card-weight {
+  font-size: 10px !important;
+  line-height: 1 !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+.ice-paper-tag {
+  font-size: 10px !important;
+  line-height: 1 !important;
+  padding: 2px 5px !important;
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+}
+
+/* 5. Market Harbor Scale Inspector: locked width & internal slot heights (0px jump on Lock/Sell/Select) */
+.ice-cooler-body {
+  grid-template-columns: minmax(0, 1fr) 264px !important;
+}
+
+.harbor-scale-pane {
+  width: 264px !important;
+  min-width: 264px !important;
+  max-width: 264px !important;
+  box-sizing: border-box !important;
+}
+
+.scale-meta-block {
+  height: 76px !important;
+  min-height: 76px !important;
+  max-height: 76px !important;
+  justify-content: center !important;
+  align-items: center !important;
+  overflow: hidden !important;
+  flex-shrink: 0 !important;
+}
+
+.scale-fish-name {
+  display: block !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  height: 20px !important;
+  line-height: 20px !important;
+  font-size: 13px !important;
+  text-align: center !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  box-sizing: border-box !important;
+}
+
+.scale-fish-sub {
+  width: 100% !important;
+  height: 28px !important;
+  line-height: 14px !important;
+  overflow: hidden !important;
+  display: -webkit-box !important;
+  -webkit-line-clamp: 2 !important;
+  -webkit-box-orient: vertical !important;
+}
+
+.scale-price-slip {
+  height: 54px !important;
+  min-height: 54px !important;
+  max-height: 54px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 2px !important;
+  padding: 4px 10px !important;
+  box-sizing: border-box !important;
+  flex-shrink: 0 !important;
+}
+
+.scale-action-row {
+  display: grid !important;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) !important;
+  gap: 6px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  flex-shrink: 0 !important;
+}
+
+.scale-action-row > button {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  padding: 0 6px !important;
+  font-size: 11.5px !important;
+}
+
+/* 6. ALL Cabin Modal Cards & Action Buttons: consistent 2px borders + fixed button widths (0px shift!) */
+.rod-card,
+.upgrade-card,
+.wb-recipe-card,
+.codex-card,
+.quest-card,
+.biome-card,
+.fisherman-quest-card,
+.odds-fish-card,
+.autorod-stat-cell,
+.autorod-spectrum-card,
+.autorod-upg-card,
+.autorod-build-card,
+.aq-fish-card {
+  border-width: 2px !important;
+  box-sizing: border-box !important;
+  transform: none !important;
+}
+
+.aq-fish-card,
+.aq-fish-card:hover,
+.aq-fish-card.in-tank {
+  height: 124px !important;
+  min-height: 124px !important;
+  max-height: 124px !important;
+  transform: none !important;
+}
+
+.rod-card .rod-action-btn,
+.rod-card .wood-action-btn,
+.upgrade-card .upgrade-buy-btn,
+.upgrade-card .wood-action-btn,
+.wb-recipe-card .wb-craft-btn,
+.wb-recipe-card .wood-action-btn,
+.fisherman-quest-card .wood-action-btn,
+.autorod-upg-card .wood-action-btn,
+.autorod-build-card .wood-action-btn {
+  width: 132px !important;
+  min-width: 132px !important;
+  max-width: 132px !important;
+  flex: 0 0 132px !important;
+  padding: 0 8px !important;
+}
+
+.biome-card .wood-action-btn {
+  width: 100% !important;
+  min-width: 100% !important;
+  max-width: 100% !important;
+  flex: 0 0 auto !important;
+  padding: 0 12px !important;
+}
+
+.wood-modal-header .close-modal-btn,
+.wood-modal-header .modal-close-btn {
+  width: 32px !important;
+  height: 32px !important;
+  min-width: 32px !important;
+  min-height: 32px !important;
+  padding: 0 !important;
+  flex: 0 0 32px !important;
+  transform: none !important;
+}
+
+/* Fixed steady modal heights for Cabin & Harbor modals */
+#modal-aquarium .wood-modal,
+#modal-leaderboard .wood-modal,
+#modal-auto-catch .wood-modal {
+  height: min(600px, 86dvh) !important;
+}
+
+/* PORTAL MODAL: Fits all 6 location cards cleanly with ZERO vertical scroll and fixed equal sizes */
+#modal-portal .wood-modal {
+  width: min(880px, calc(100vw - 24px)) !important;
+  max-width: min(880px, calc(100vw - 24px)) !important;
+  height: min(565px, 90dvh) !important;
+  max-height: min(565px, 90dvh) !important;
+  padding: 10px 14px 12px !important;
+}
+
+#modal-portal .modal-body {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 8px !important;
+  padding: 8px 2px 0 !important;
+}
+
+#modal-portal .portal-subtitle {
+  flex: 0 0 auto !important;
+  margin: 0 !important;
+  font-size: 12px !important;
+  line-height: 1.3 !important;
+}
+
+#modal-portal .biome-cards-grid {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  grid-template-rows: repeat(3, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+}
+
+#modal-portal .biome-card {
+  height: 100% !important;
+  min-height: 0 !important;
+  padding: 8px 11px !important;
+  gap: 4px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  justify-content: space-between !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+
+#modal-portal .biome-card-top {
+  min-height: 0 !important;
+}
+
+#modal-portal .biome-card h3 {
+  font-size: 13.5px !important;
+  line-height: 1.2 !important;
+  margin: 0 !important;
+}
+
+#modal-portal .biome-card p {
+  margin: 3px 0 0 !important;
+  font-size: 11px !important;
+  line-height: 1.3 !important;
+  display: -webkit-box !important;
+  -webkit-line-clamp: 2 !important;
+  -webkit-box-orient: vertical !important;
+  overflow: hidden !important;
+}
+
+#modal-portal .biome-card-foot {
+  flex: 0 0 auto !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 5px !important;
+}
+
+#modal-portal .biome-req {
+  font-size: 11px !important;
+  line-height: 1.2 !important;
+  margin: 0 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+
+#modal-portal .biome-card .wood-action-btn {
+  height: 32px !important;
+  min-height: 32px !important;
+  max-height: 32px !important;
+}
+
+/* OLD BARNABY NPC MODAL: Keep original styling intact — ONLY make width narrower & remove wasted empty height */
+#modal-fisherman .wood-modal {
+  width: min(610px, calc(100vw - 24px)) !important;
+  max-width: min(610px, calc(100vw - 24px)) !important;
+  height: auto !important;
+  max-height: min(620px, 88dvh) !important;
+}
+
+#modal-fisherman .fisherman-body {
+  overflow-y: auto !important;
+}
+
+#modal-fisherman .fisherman-dialogue-view {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+#modal-fisherman .fisherman-dialogue-view.hidden,
+#modal-fisherman .fisherman-quests-view.hidden {
+  display: none !important;
+}
+
+/* ============================================================================
+   UNIFIED ICON COHESION & DISTINCT LOCKED / UNDISCOVERED ITEM STYLING
+   ============================================================================ */
+
+/* 1. Consistent crisp icon rendering, framing, centering & subtle ground shadow across EVERY tab */
+.ice-card-sprite,
+.scale-dial-sprite,
+.rod-icon-box img,
+.wb-ing-thumb img,
+.wb-mini-slot img,
+.codex-icon-wrap img,
+#spotlight-img,
+.aq-fish-card img,
+.odds-fish-card img,
+.autorod-fish-icon,
+.autocatch-fish-card img {
+  image-rendering: auto !important;
+  object-fit: contain !important;
+  filter: drop-shadow(0 2px 2px rgba(28, 18, 10, 0.24));
+  transition: filter 160ms ease, opacity 160ms ease !important;
+}
+
+.rod-icon-box {
+  position: relative !important;
+  width: 58px !important;
+  height: 58px !important;
+  min-width: 58px !important;
+  min-height: 58px !important;
+  padding: 5px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: #f4ebd8 !important;
+  border: 2px solid #b89f78 !important;
+  border-radius: 11px !important;
+  box-shadow: inset 0 2px 4px rgba(56, 36, 18, 0.10) !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+
+.rod-icon-box img {
+  width: 46px !important;
+  height: 46px !important;
+  max-width: 46px !important;
+  max-height: 46px !important;
+}
+
+.wb-ing-thumb {
+  width: 46px !important;
+  height: 46px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: #f3e8d2 !important;
+  border: 1.5px solid #c2ab86 !important;
+  border-radius: 9px !important;
+  padding: 4px !important;
+  box-sizing: border-box !important;
+  overflow: hidden !important;
+}
+
+.wb-ing-thumb img {
+  width: 36px !important;
+  height: 36px !important;
+  max-width: 36px !important;
+  max-height: 36px !important;
+}
+
+.wb-mini-slot {
+  width: 28px !important;
+  height: 28px !important;
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: #f3e8d2 !important;
+  border: 1.5px solid #b59b74 !important;
+  border-radius: 7px !important;
+  padding: 2px !important;
+  box-sizing: border-box !important;
+}
+
+.wb-mini-slot img {
+  width: 22px !important;
+  height: 22px !important;
+}
+
+.codex-icon-wrap {
+  position: relative !important;
+  width: 56px !important;
+  height: 56px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  background: #f5ecd9 !important;
+  border: 1.5px solid #c7b08b !important;
+  border-radius: 10px !important;
+  padding: 4px !important;
+  box-sizing: border-box !important;
+  margin: 0 auto 4px !important;
+  overflow: hidden !important;
+}
+
+.codex-icon-wrap img {
+  width: 44px !important;
+  height: 44px !important;
+  max-width: 44px !important;
+  max-height: 44px !important;
+}
+
+/* 2. LOCKED / UNOPENED ITEMS:
+      Cards & icon boxes keep their clean light parchment look — ONLY the icon itself is darkened! */
+#pane-rods .rod-card.is-locked .rod-icon-box img,
+#pane-upgrades .rod-card.is-locked .rod-icon-box img,
+#pane-workbench .wb-recipe-card:not(.is-crafted) .rod-icon-box img {
+  filter: brightness(0.30) saturate(0.38) contrast(1.08) drop-shadow(0 1px 2px rgba(24, 15, 8, 0.22)) !important;
+  opacity: 1 !important;
+}
+
+.wb-ing-slot:not(.is-met) .wb-ing-thumb img,
+.wb-mini-slot:not(.is-met) img {
+  filter: brightness(0.32) saturate(0.38) contrast(1.08) drop-shadow(0 1px 1px rgba(24, 15, 8, 0.20)) !important;
+  opacity: 1 !important;
+}
+
+/* Undiscovered Bestiary species & spotlight: crisp darkened icon only (no card darkening, no blur, no '?' overlay) */
+#pane-codex .codex-card.locked .codex-icon-wrap img,
+#pane-codex .codex-card.locked img,
+#spotlight-img.is-locked {
+  filter: brightness(0.20) saturate(0.25) contrast(1.10) drop-shadow(0 1px 2px rgba(24, 15, 8, 0.22)) !important;
+  opacity: 1 !important;
+}
+
+/* Locked Portal biome color swatch: darken only the icon/swatch, keep card bright */
+#modal-portal .biome-card.is-locked .biome-swatch {
+  filter: brightness(0.32) saturate(0.40) !important;
+}
+
+/* ============================================================================
+   CATCH ODDS MODAL & GLOBAL LARGER READABLE FONTS + ICONS
+   ============================================================================ */
+
+/* Auto-fit Catch Odds height cleanly with zero half-empty dead space */
+#modal-catch-odds .odds-modal {
+  width: min(820px, 94vw) !important;
+  height: auto !important;
+  max-height: 86dvh !important;
+}
+
+#modal-catch-odds .odds-body {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+}
+
+#modal-catch-odds .odds-fish-head {
+  margin: 2px 0 8px !important;
+  padding-top: 0 !important;
+  border-top: none !important;
+  font-size: 13.5px !important;
+  font-weight: 800 !important;
+  color: #24150b !important;
+}
+
+#modal-catch-odds .odds-fish-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 10px !important;
+}
+
+@media (max-width: 640px) {
+  #modal-catch-odds .odds-fish-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+#modal-catch-odds .odds-fish-card {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  padding: 9px 12px !important;
+  min-height: 76px !important;
+}
+
+#modal-catch-odds .odds-fish-thumb {
+  width: 58px !important;
+  height: 58px !important;
+  flex: 0 0 58px !important;
+  padding: 4px !important;
+  background: #f4ebd8 !important;
+  border: 1.5px solid #c2ab86 !important;
+  border-radius: 10px !important;
+  box-sizing: border-box !important;
+}
+
+#modal-catch-odds .odds-fish-thumb img {
+  width: 48px !important;
+  height: 48px !important;
+  max-width: 48px !important;
+  max-height: 48px !important;
+}
+
+#modal-catch-odds .odds-fish-name {
+  font-size: 14px !important;
+  font-weight: 800 !important;
+  line-height: 1.25 !important;
+  color: #24150b !important;
+}
+
+#modal-catch-odds .odds-fish-sub {
+  display: flex !important;
+  flex-wrap: wrap !important;
+  align-items: center !important;
+  gap: 6px !important;
+  margin-top: 4px !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  color: #4f3828 !important;
+}
+
+#modal-catch-odds .odds-fish-tier {
+  display: inline-block !important;
+  padding: 2px 8px !important;
+  border-radius: 6px !important;
+  font-size: 11px !important;
+  font-weight: 800 !important;
+  color: #ffffff !important;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35) !important;
+  line-height: 1.25 !important;
+}
+
+#modal-catch-odds .odds-zone-btn {
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  font-size: 12.5px !important;
+}
+
+#modal-catch-odds .odds-meta-strip {
+  font-size: 13px !important;
+  padding: 9px 13px !important;
+  gap: 10px !important;
+  color: #2f1b0e !important;
+}
+
+#modal-catch-odds .odds-list {
+  gap: 8px !important;
+  max-height: none !important;
+  overflow: visible !important;
+}
+
+#modal-catch-odds .odds-row {
+  grid-template-columns: 168px 1fr 78px !important;
+  padding: 10px 14px !important;
+  gap: 14px !important;
+  background: #fffdf8 !important;
+  border: 2px solid #b59467 !important;
+  border-radius: 10px !important;
+}
+
+#modal-catch-odds .odds-tier-pill {
+  gap: 10px !important;
+  font-size: 13.5px !important;
+  font-weight: 800 !important;
+  color: #24150b !important;
+}
+
+#modal-catch-odds .odds-tier-dot {
+  width: 16px !important;
+  height: 16px !important;
+  border-radius: 4px !important;
+  border: 1.5px solid #2b180c !important;
+}
+
+#modal-catch-odds .odds-bar-track {
+  height: 14px !important;
+  border-radius: 7px !important;
+  background: #e3d3b4 !important;
+  border: 1.5px solid #9c7b52 !important;
+}
+
+#modal-catch-odds .odds-pct-val {
+  font-size: 13.5px !important;
+  font-weight: 800 !important;
+  color: #24150b !important;
+}
+
+#modal-catch-odds .odds-row.is-locked .odds-pct-val {
+  font-size: 12.5px !important;
+  color: #6e523a !important;
+}
+
+/* Enlarged crisp icons & readable typography across Market, Rods, Workbench, Bestiary & Barnaby */
+.rod-icon-box {
+  width: 64px !important;
+  height: 64px !important;
+  min-width: 64px !important;
+  min-height: 64px !important;
+}
+
+.rod-icon-box img {
+  width: 52px !important;
+  height: 52px !important;
+  max-width: 52px !important;
+  max-height: 52px !important;
+}
+
+.wb-ing-thumb {
+  width: 52px !important;
+  height: 52px !important;
+}
+
+.wb-ing-thumb img {
+  width: 42px !important;
+  height: 42px !important;
+  max-width: 42px !important;
+  max-height: 42px !important;
+}
+
+.wb-mini-slot {
+  width: 32px !important;
+  height: 32px !important;
+}
+
+.wb-mini-slot img {
+  width: 26px !important;
+  height: 26px !important;
+}
+
+.codex-icon-wrap {
+  width: 64px !important;
+  height: 64px !important;
+}
+
+.codex-icon-wrap img {
+  width: 52px !important;
+  height: 52px !important;
+  max-width: 52px !important;
+  max-height: 52px !important;
+}
+
+.rod-name {
+  font-size: 14.5px !important;
+}
+
+.rod-desc,
+.wb-ing-name,
+.wb-ing-count {
+  font-size: 12px !important;
+}
+
+.rod-bonus-pill,
+.rod-hint {
+  font-size: 11.5px !important;
+}
+
+.rod-source-badge {
+  font-size: 10.5px !important;
+}
+
+.codex-name {
+  font-size: 12.5px !important;
+}
+
+.codex-meta,
+.codex-count-badge {
+  font-size: 11px !important;
+}
+
+.ice-tier-pill {
+  font-size: 9.5px !important;
+}
+
+.ice-card-name {
+  font-size: 12px !important;
+}
+
+.ice-card-weight,
+.ice-paper-tag {
+  font-size: 11px !important;
+}
+
+#modal-fisherman .fisherman-tip-card img {
+  width: 44px !important;
+  height: 44px !important;
+  object-fit: contain !important;
+}
+
+#modal-fisherman .fisherman-tip-name {
+  font-size: 13px !important;
+}
+
+#modal-fisherman .fisherman-tip-tier {
+  font-size: 11px !important;
+  font-weight: 800 !important;
+}
+
+#modal-fisherman .fisherman-speech-text {
+  font-size: 14px !important;
+  line-height: 1.42 !important;
+}
+
+#modal-fisherman .fq-title {
+  font-size: 14.5px !important;
+}
+
+#modal-fisherman .fq-desc {
+  font-size: 12.5px !important;
+}
+
+/* ============================================================
+   ADS, TIMED BOOSTS & PIKABU MODAL
+   ============================================================ */
+.ad-hud-boost-btn {
+  padding: 5px 10px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  color: #3a1f0b;
+  background: linear-gradient(180deg, #ffe784 0%, #f5b942 100%);
+  border: 2px solid #6b3c14;
+  border-radius: 7px;
+  box-shadow: 0 2px 0 #3f2108;
+  cursor: pointer;
+  transition: transform 0.1s ease, filter 0.15s ease;
+}
+
+.ad-hud-boost-btn:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
+}
+
+.ad-hud-boost-btn.is-active {
+  color: #ecfdf5;
+  background: linear-gradient(180deg, #22c55e 0%, #15803d 100%);
+  border-color: #14532d;
+  box-shadow: 0 2px 0 #0b2e19, 0 0 10px rgba(74, 222, 128, 0.45);
+}
+
+.ad-boost-btn {
+  background: linear-gradient(180deg, #fde047 0%, #eab308 100%) !important;
+  color: #3b2009 !important;
+  border-color: #713f12 !important;
+  font-weight: 800 !important;
+}
+
+.ad-boost-btn:disabled {
+  opacity: 0.48;
+  cursor: not-allowed;
+}
+
+.ad-modal-backdrop {
+  z-index: 9500 !important;
+  background: rgba(10, 14, 22, 0.84) !important;
+}
+
+.ad-modal-card {
+  max-width: 440px !important;
+  width: 92vw !important;
+}
+
+.ad-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: center;
+}
+
+.ad-preview-banner {
+  background: linear-gradient(135deg, #2a3d4e 0%, #172432 100%);
+  border: 2px solid #8a5b31;
+  border-radius: 8px;
+  padding: 16px 14px;
+  color: #fef3c7;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.ad-banner-tag {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  color: #93c5fd;
+  text-transform: uppercase;
+}
+
+.ad-banner-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: #fde68a;
+}
+
+.ad-desc-text {
+  margin: 0;
+  font-size: 13px;
+  color: #3e2514;
+  font-weight: 700;
+}
+
+.ad-progress-track {
+  width: 100%;
+  height: 12px;
+  background: #402615;
+  border: 2px solid #2b180c;
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.ad-progress-fill {
+  width: 0%;
+  height: 100%;
+  background: linear-gradient(90deg, #f59e0b 0%, #22c55e 100%);
+  transition: width 0.25s linear;
+}
+
+.ad-modal-actions {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+}
+
+.ad-confirm-btn {
+  min-width: 190px;
+  font-size: 13px !important;
+  padding: 8px 16px !important;
+}
+
+/* ============================================================================
+   FULL RESPONSIVE ADAPTATION (Desktop, Tablet, Mobile Portrait & Landscape)
+   ============================================================================ */
+
+/* Global mobile/iframe touch ergonomics */
+html,
+body,
+#game-root {
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+#three-canvas {
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  touch-action: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+.mm-btn,
+.tab-btn,
+.wood-tab,
+.wood-action-btn,
+.pixel-btn {
+  touch-action: manipulation;
+}
+
+.wood-modal .modal-body,
+.ice-bed-pane .ice-card-grid {
+  touch-action: pan-y;
+}
+
+#world-ui-layer,
+#hud-top-left,
+#hud-top-right,
+#minigame-overlay,
+#mobile-touch-controls {
+  -webkit-user-select: none;
+  user-select: none;
+}
+
+#minigame-overlay,
+#mobile-touch-controls,
+.touch-joystick,
+.touch-action-btn,
+.touch-interact-btn {
+  touch-action: none;
+}
+
+/* TOP-LEFT UTILITY GRID (Directly under the Sky/Gold card on Desktop & Mobile!) */
+#hud-top-left .hud-tools-row {
+  position: static !important;
+  right: auto !important;
+  bottom: auto !important;
+  top: auto !important;
+  left: auto !important;
+  z-index: 36 !important;
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 5px !important;
+  width: 100% !important;
+  pointer-events: auto !important;
+}
+
+#hud-top-left .hud-tools-row .hud-menu-toggle,
+#hud-top-left .hud-tools-row .hud-music-toggle,
+#hud-top-left .hud-tools-row .lang-toggle-btn,
+#hud-top-left .hud-tools-row .qa-tester-toggle,
+#hud-top-left .hud-tools-row .hud-donate-btn {
+  min-width: 0 !important;
+  width: 100% !important;
+  white-space: nowrap !important;
+  height: 30px !important;
+  background: #f4c542 !important;
+  background-image: none !important;
+  color: #2b1508 !important;
+  border: 2px solid #2b1508 !important;
+  border-radius: 2px !important;
+  padding: 0 7px !important;
+  font-family: var(--font-hud-clean) !important;
+  font-size: 11.5px !important;
+  font-weight: 800 !important;
+  letter-spacing: 0.01em !important;
+  text-shadow: none !important;
+  box-shadow:
+    inset 0 2px 0 #ffeb99,
+    inset 0 -3px 0 #c28219,
+    0 2px 0 rgba(25, 12, 4, 0.6) !important;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+#hud-top-left .hud-tools-row .hud-donate-btn {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  margin-top: 0 !important;
+}
+
+#hud-top-left .hud-tools-row .hud-donate-btn.is-owned {
+  background: #2c8b4e !important;
+  color: #f0fdf4 !important;
+  border-color: #14532d !important;
+  box-shadow:
+    inset 0 2px 0 #5cd186,
+    inset 0 -3px 0 #1b5c33,
+    0 2px 0 rgba(20, 48, 28, 0.55) !important;
+}
+
+#hud-top-left .hud-tools-row .hud-menu-toggle:hover,
+#hud-top-left .hud-tools-row .hud-music-toggle:hover,
+#hud-top-left .hud-tools-row .lang-toggle-btn:hover,
+#hud-top-left .hud-tools-row .qa-tester-toggle:hover,
+#hud-top-left .hud-tools-row .hud-donate-btn:hover {
+  background: #ffd459 !important;
+  color: #1c0d04 !important;
+}
+
+#hud-top-left .hud-tools-row .hud-donate-btn.is-owned:hover {
+  background: #34a15b !important;
+  color: #ffffff !important;
+}
+
+#hud-top-left .hud-tools-row .hud-music-toggle.is-muted {
+  background: #cbb692 !important;
+  color: #4f3828 !important;
+  box-shadow:
+    inset 0 2px 0 #e6d6ba,
+    inset 0 -2px 0 #9c8662,
+    0 2px 0 rgba(25, 12, 4, 0.45) !important;
+}
+
+#hud-top-left .hud-tools-row .ad-hud-boost-btn {
+  min-width: 0 !important;
+  width: 100% !important;
+  height: 30px !important;
+  border-radius: 2px !important;
+  border: 2px solid #2b1508 !important;
+  font-family: var(--font-hud-clean) !important;
+  font-size: 11.5px !important;
+  padding: 0 7px !important;
+  white-space: nowrap !important;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.hqt-head,
+#hud-top-right .hud-quest-tracker,
+#hud-top-right .hqt-head {
+  pointer-events: auto !important;
+  cursor: pointer;
+}
+
+.hqt-head-right {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.hqt-collapse-btn {
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(92, 52, 22, 0.14);
+  border: 1px solid rgba(92, 52, 22, 0.45);
+  border-radius: 2px;
+  color: #2b1508;
+  font-size: 11px;
+  font-weight: 800;
+  line-height: 1;
+  cursor: pointer;
+}
+
+#hud-top-right .hud-quest-tracker.is-collapsed .hqt-list {
+  display: none !important;
+}
+
+#hud-top-right .hud-quest-tracker.is-collapsed .hqt-head {
+  border-bottom: none !important;
+  margin-bottom: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+/* Virtual Touch Controls (Displayed cleanly on touch screens & mobile viewports) */
+.mobile-touch-controls {
+  display: none;
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 34;
+  pointer-events: none;
+}
+
+body.has-touch-controls .mobile-touch-controls {
+  display: block;
+}
+
+@media (max-width: 900px), (max-height: 540px), (pointer: coarse) {
+  .mobile-touch-controls {
+    display: block;
+  }
+}
+
+.mobile-touch-controls.is-hidden-overlay {
+  display: none !important;
+}
+
+.touch-joystick {
+  position: fixed;
+  left: max(14px, env(safe-area-inset-left, 14px));
+  bottom: max(16px, env(safe-area-inset-bottom, 16px));
+  width: 108px;
+  height: 108px;
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.touch-stick-base {
+  position: relative;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  background: rgba(34, 21, 12, 0.42);
+  border: 2.5px solid rgba(244, 214, 158, 0.72);
+  box-shadow:
+    inset 0 0 10px rgba(0, 0, 0, 0.35),
+    0 3px 10px rgba(0, 0, 0, 0.35);
+}
+
+.touch-joystick.is-active .touch-stick-base {
+  background: rgba(34, 21, 12, 0.58);
+  border-color: #ffe28a;
+}
+
+.touch-stick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+  background: radial-gradient(circle at 35% 30%, #fff4cf 0%, #e4b86a 70%, #b57c34 100%);
+  border: 2px solid #2b1508;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+
+.touch-right-pad {
+  position: fixed;
+  right: max(14px, env(safe-area-inset-right, 14px));
+  bottom: max(16px, env(safe-area-inset-bottom, 16px));
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.touch-action-btn,
+.touch-interact-btn {
+  pointer-events: auto;
+  border-radius: 50%;
+  border: 2.5px solid #2b1508;
+  font-family: var(--font-hud-clean);
+  font-weight: 800;
+  color: #2b1508;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  cursor: pointer;
+}
+
+.touch-action-btn {
+  width: 78px;
+  height: 78px;
+  padding: 6px;
+  font-size: 13px;
+  line-height: 1.1;
+  background: linear-gradient(180deg, #ffe78a 0%, #f1b638 100%);
+  box-shadow:
+    inset 0 2px 0 #fff7cc,
+    inset 0 -3px 0 #b87914,
+    0 4px 10px rgba(0, 0, 0, 0.42);
+}
+
+.touch-action-btn.is-pressed {
+  transform: scale(0.95);
+}
+
+.touch-action-btn.is-bite {
+  background: linear-gradient(180deg, #6ef29b 0%, #24b85b 100%);
+  color: #0b2414;
+  border-color: #0e2e1a;
+  box-shadow:
+    inset 0 2px 0 #cbffdd,
+    inset 0 -3px 0 #16803d,
+    0 0 14px rgba(74, 222, 128, 0.65);
+}
+
+.touch-action-btn.is-fight {
+  background: linear-gradient(180deg, #7cd4ff 0%, #2a8bd4 100%);
+  color: #091d2e;
+  border-color: #0d2a42;
+  box-shadow:
+    inset 0 2px 0 #d6f3ff,
+    inset 0 -3px 0 #1a639e,
+    0 4px 10px rgba(0, 0, 0, 0.42);
+}
+
+.touch-action-btn.is-warn {
+  background: linear-gradient(180deg, #ff998a 0%, #e04638 100%);
+  color: #ffffff;
+  border-color: #420e0b;
+}
+
+.touch-interact-btn {
+  width: 52px;
+  height: 52px;
+  font-size: 15px;
+  background: linear-gradient(180deg, #f8ebc8 0%, #dfc088 100%);
+  box-shadow:
+    inset 0 2px 0 #fffaf0,
+    inset 0 -2px 0 #a87f47,
+    0 3px 8px rgba(0, 0, 0, 0.38);
+}
+
+.touch-interact-btn.hidden {
+  display: none !important;
+}
+
+/* ============================================================================
+   TABLET & MOBILE PORTRAIT / SHORT LANDSCAPE OVERRIDES
+   (Must sit AFTER lines 8920-10480 overrides so nothing overlaps or clips!)
+   ============================================================================ */
+
+@media (max-width: 900px), (max-height: 540px) {
+  /* 1. Top-Left Sky Card + Compact Utility Strip tucked directly underneath it
+        (keeps bottom-left joystick & bottom-right thumb button 100% clear!) */
+  #hud-top-left {
+    top: max(6px, env(safe-area-inset-top, 6px)) !important;
+    left: max(6px, env(safe-area-inset-left, 6px)) !important;
+    width: min(192px, 45vw) !important;
+    max-width: min(192px, 45vw) !important;
+    gap: 4px !important;
+    z-index: 36 !important;
+  }
+
+  #hud-top-left .hud-ledger-bar {
+    padding: 4px !important;
+    gap: 4px !important;
+  }
+
+  #hud-top-left .hud-sky-panel {
+    padding: 5px 7px !important;
+    gap: 3px !important;
+  }
+
+  #hud-top-left #hud-weather-icon {
+    width: 16px !important;
+    height: 16px !important;
+  }
+
+  #hud-top-left .info-day-row {
+    font-size: 11.5px !important;
+    gap: 4px !important;
+  }
+
+  #hud-top-left #hud-clock-text {
+    font-size: 14.5px !important;
+  }
+
+  #hud-top-left .info-biome-row {
+    font-size: 11px !important;
+    gap: 4px !important;
+  }
+
+  #hud-top-left .info-gold-row {
+    padding: 3px 7px !important;
+    gap: 5px !important;
+  }
+
+  #hud-top-left #hud-coin-icon {
+    width: 17px !important;
+    height: 17px !important;
+  }
+
+  #hud-top-left .gold-val-wrap {
+    font-size: 13.5px !important;
+  }
+
+  #hud-top-left .hud-tools-row {
+    position: static !important;
+    right: auto !important;
+    bottom: auto !important;
+    left: auto !important;
+    top: auto !important;
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    flex-direction: row !important;
+    gap: 4px !important;
+    width: 100% !important;
+  }
+
+  #hud-top-left .hud-tools-row .ad-hud-boost-btn,
+  #hud-top-left .hud-tools-row .hud-music-toggle,
+  #hud-top-left .hud-tools-row .hud-menu-toggle,
+  #hud-top-left .hud-tools-row .lang-toggle-btn,
+  #hud-top-left .hud-tools-row .qa-tester-toggle,
+  #hud-top-left .hud-tools-row .hud-donate-btn {
+    min-width: 0 !important;
+    width: 100% !important;
+    height: 26px !important;
+    min-height: 26px !important;
+    padding: 0 5px !important;
+    font-size: 10.5px !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  #hud-top-left .hud-tools-row .hud-donate-icon {
+    width: 15px !important;
+    height: 14px !important;
+  }
+
+  /* 2. Top-Right Tutorial & Quest Tracker: Guaranteed clean horizontal gap & compact height */
+  #hud-top-right {
+    top: max(6px, env(safe-area-inset-top, 6px)) !important;
+    right: max(6px, env(safe-area-inset-right, 6px)) !important;
+    width: min(260px, calc(100vw - min(192px, 45vw) - 20px)) !important;
+    max-width: min(260px, calc(100vw - min(192px, 45vw) - 20px)) !important;
+    z-index: 35 !important;
+  }
+
+  #hud-top-right .hud-quest-tracker {
+    width: 100% !important;
+    padding: 6px 8px !important;
+    gap: 6px !important;
+    max-height: 36dvh;
+    overflow-y: auto;
+  }
+
+  #hud-top-right .hqt-scroll-emblem {
+    display: none !important;
+  }
+
+  #hud-top-right .hqt-head {
+    padding-bottom: 3px !important;
+    margin-bottom: 4px !important;
+  }
+
+  #hud-top-right .hqt-title {
+    font-size: 10.5px !important;
+    letter-spacing: 0.02em !important;
+  }
+
+  #hud-top-right .hqt-count {
+    font-size: 10.5px !important;
+    padding: 0 5px !important;
+  }
+
+  #hud-top-right .hqt-item {
+    padding: 2px 0 4px !important;
+  }
+
+  #hud-top-right .hqt-item-name {
+    font-size: 12px !important;
+    line-height: 1.2 !important;
+  }
+
+  #hud-top-right .hqt-item-prog {
+    font-size: 11px !important;
+  }
+
+  #hud-top-right .hqt-item-desc,
+  #hud-top-right .hqt-return-tag,
+  #hud-top-right .hqt-empty {
+    font-size: 11px !important;
+    line-height: 1.22 !important;
+  }
+
+  /* Tuck auxiliary corner HUD slightly while actively fighting a fish on mobile */
+  body.is-fishing-minigame #hud-top-right,
+  body.is-fishing-minigame #hud-top-left .hud-tools-row {
+    opacity: 0.35;
+    pointer-events: none;
+  }
+
+  /* 3. QA Tester Drawer centered safely inside mobile viewport */
+  #hud-top-left .qa-drawer {
+    position: fixed !important;
+    left: 10px !important;
+    right: 10px !important;
+    bottom: auto !important;
+    top: 50% !important;
+    transform: translateY(-50%) !important;
+    margin: 0 auto !important;
+    width: min(320px, calc(100vw - 20px)) !important;
+    max-height: 78dvh !important;
+    overflow-y: auto !important;
+    z-index: 60 !important;
+  }
+
+  /* 4. Minigame & Catch Banner & Toasts cleanly clear of left/right touch pads */
+  #minigame-overlay {
+    bottom: max(106px, calc(env(safe-area-inset-bottom, 0px) + 102px)) !important;
+    width: min(94vw, 390px) !important;
+    box-sizing: border-box !important;
+  }
+
+  #minigame-overlay .gb-black-bezel {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 8px 10px 10px !important;
+    box-sizing: border-box !important;
+  }
+
+  #minigame-overlay .gb-lcd-screen {
+    width: 100% !important;
+    max-width: 100% !important;
+    padding: 8px !important;
+    box-sizing: border-box !important;
+  }
+
+  #minigame-overlay .tension-main-layout {
+    width: 100% !important;
+    min-width: 0 !important;
+    gap: 6px !important;
+  }
+
+  #minigame-overlay .horiz-bar-shell {
+    flex: 1 1 auto !important;
+    width: auto !important;
+    min-width: 0 !important;
+    height: 50px !important;
+  }
+
+  #minigame-overlay .vert-gauge-shell {
+    flex: 0 0 20px !important;
+    width: 20px !important;
+    height: 50px !important;
+  }
+
+  #minigame-overlay .reel-crank-box {
+    flex: 0 0 34px !important;
+    width: 34px !important;
+    height: 34px !important;
+  }
+
+  #minigame-overlay .reel-crank-box svg {
+    width: 26px !important;
+    height: 26px !important;
+  }
+
+  #minigame-overlay .tension-top-row {
+    gap: 5px !important;
+    flex-wrap: wrap !important;
+  }
+
+  #catch-banner {
+    top: 42% !important;
+    width: min(92vw, 360px) !important;
+  }
+
+  #catch-banner .catch-retro-shell {
+    max-width: 100% !important;
+  }
+
+  #toast-stack {
+    left: 50% !important;
+    right: auto !important;
+    bottom: max(112px, calc(env(safe-area-inset-bottom, 0px) + 108px)) !important;
+    transform: translateX(-50%) !important;
+    align-items: center !important;
+    max-width: calc(100vw - 24px) !important;
+  }
+
+  #toast-stack > div,
+  .toast-item {
+    font-size: 11.5px !important;
+    padding: 5px 11px !important;
+    text-align: center;
+  }
+
+  /* 5. All Modals Cleanly Responsive (Single scroll, crisp 4px spacing, no clipped buttons) */
+  #modal-shop .wood-modal,
+  #modal-winch .wood-modal,
+  #modal-autocatch .wood-modal,
+  #modal-catch-odds .odds-modal,
+  #modal-fisherman .wood-modal,
+  #modal-portal .wood-modal,
+  #modal-leaderboard .wood-modal,
+  #modal-cabin-aquarium .wood-modal,
+  #modal-cabin-tv .wood-modal,
+  .wood-modal,
+  .wood-modal.compact-modal {
+    width: calc(100vw - 12px) !important;
+    max-width: calc(100vw - 12px) !important;
+    height: auto !important;
+    max-height: 92dvh !important;
+    padding: 8px 10px 10px !important;
+  }
+
+  #modal-shop .wood-modal {
+    height: auto !important;
+    max-height: 92dvh !important;
+    display: flex !important;
+    flex-direction: column !important;
+    overflow: hidden !important;
+  }
+
+  .wood-modal-header {
+    padding: 8px 10px !important;
+  }
+
+  .wood-modal-header h2 {
+    font-size: 13px !important;
+  }
+
+  .modal-tabs {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    overflow-y: hidden !important;
+    gap: 5px !important;
+    scrollbar-width: none;
+    padding-bottom: 4px !important;
+  }
+
+  .modal-tabs::-webkit-scrollbar {
+    display: none;
+  }
+
+  .modal-tabs .tab-btn {
+    flex: 0 0 auto !important;
+    white-space: nowrap !important;
+    font-size: 11.5px !important;
+    padding: 0 10px !important;
+    height: 32px !important;
+    min-height: 32px !important;
+  }
+
+  .market-sort-bar.ice-sort-bar {
+    flex-wrap: wrap !important;
+    gap: 6px !important;
+  }
+
+  #modal-shop .modal-body,
+  #modal-shop .modal-body:has(#pane-sell.active) {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    display: block !important;
+    padding: 8px !important;
+  }
+
+  #pane-sell.active,
+  .ice-cooler-crate {
+    display: block !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .ice-cooler-body {
+    display: flex !important;
+    flex-direction: column !important;
+    height: auto !important;
+    overflow: visible !important;
+    gap: 10px !important;
+  }
+
+  .ice-bed-pane {
+    width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: hidden !important;
+    box-sizing: border-box !important;
+  }
+
+  .ice-bed-pane .ice-card-grid {
+    height: auto !important;
+    max-height: 256px !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    padding-right: 4px !important;
+  }
+
+  .harbor-scale-pane {
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: auto !important;
+    overflow: visible !important;
+    box-sizing: border-box !important;
+    position: relative !important;
+    z-index: 2 !important;
+  }
+
+  .scale-meta-block {
+    height: auto !important;
+    min-height: 0 !important;
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  #modal-portal .modal-body,
+  .winch-modal .modal-body,
+  .autocatch-body {
+    overflow-y: auto !important;
+  }
+
+  #modal-portal .biome-cards-grid {
+    grid-template-columns: 1fr !important;
+    grid-template-rows: none !important;
+    grid-auto-rows: auto !important;
+  }
+
+  #modal-portal .biome-card p {
+    -webkit-line-clamp: 3 !important;
+  }
+
+  .autorod-build-card,
+  .autocatch-timber-bar {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    text-align: center;
+    gap: 10px !important;
+  }
+
+  .autocatch-actions-row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+  }
+
+  .rods-grid,
+  .upgrade-grid,
+  .wb-grid,
+  .autorod-upgrades-grid,
+  .aquarium-fish-grid {
+    grid-template-columns: 1fr !important;
+  }
+
+  #modal-catch-odds .odds-zone-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  #modal-catch-odds .odds-zone-btn {
+    flex: 1 1 44% !important;
+    font-size: 11.5px !important;
+    padding: 0 8px !important;
+  }
+}
+
+@media (max-width: 600px) {
+  #modal-catch-odds .odds-row {
+    grid-template-columns: minmax(90px, 1fr) 74px 52px !important;
+    padding: 8px 10px !important;
+    gap: 8px !important;
+  }
+
+  .ice-card-grid,
+  .autocatch-card-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 6px !important;
+  }
+
+  .ice-catch-card {
+    height: auto !important;
+    min-height: 132px !important;
+  }
+
+  .main-menu-card {
+    width: calc(100vw - 24px) !important;
+    max-width: 360px !important;
+    padding: 18px 16px !important;
+  }
+
+  .mm-title {
+    font-size: 24px !important;
+  }
+}
+
+/* Short Landscape Phones (e.g. 844x390, 667x375): maximize vertical playfield & fit LCD between thumbs */
+@media (max-height: 500px) {
+  #hud-top-left {
+    width: auto !important;
+    max-width: 56vw !important;
+  }
+
+  #hud-top-left .hud-ledger-bar {
+    flex-direction: row !important;
+    align-items: center !important;
+  }
+
+  #hud-top-left .hud-sky-panel {
+    flex-direction: row !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 6px !important;
+  }
+
+  #hud-top-left .hud-ledger-divider {
+    display: none !important;
+  }
+
+  #hud-top-left .hud-tools-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+
+  #hud-top-right {
+    width: min(230px, 38vw) !important;
+    max-width: min(230px, 38vw) !important;
+  }
+
+  #hud-top-right .hud-quest-tracker {
+    max-height: 34dvh !important;
+  }
+
+  .touch-joystick {
+    width: 88px;
+    height: 88px;
+    left: max(10px, env(safe-area-inset-left, 10px));
+    bottom: max(10px, env(safe-area-inset-bottom, 10px));
+  }
+
+  .touch-stick-base {
+    width: 78px;
+    height: 78px;
+  }
+
+  .touch-stick-knob {
+    width: 34px;
+    height: 34px;
+  }
+
+  .touch-right-pad {
+    right: max(10px, env(safe-area-inset-right, 10px));
+    bottom: max(10px, env(safe-area-inset-bottom, 10px));
+  }
+
+  .touch-action-btn {
+    width: 64px;
+    height: 64px;
+    font-size: 11.5px;
+  }
+
+  .touch-interact-btn {
+    width: 44px;
+    height: 44px;
+    font-size: 13px;
+  }
+
+  #minigame-overlay {
+    bottom: 10px !important;
+    width: min(56vw, 370px) !important;
+  }
+
+  #toast-stack {
+    bottom: 12px !important;
+  }
+
+  #catch-banner {
+    top: 46% !important;
+  }
+
+  #modal-portal .biome-cards-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+}
+
+/* =====================================================================
+   GROUPED MAIN MENU + COZY PARCHMENT DONATE PACK UI (100 RUB)
+   ===================================================================== */
+.main-menu-card {
+  max-height: 92dvh;
+  overflow-y: auto;
+}
+
+.mm-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+  background: #eadbc0;
+  border: 1.5px solid #bfa17a;
+  border-radius: 10px;
+}
+
+.mm-group-label {
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #6b4c32;
+  text-align: left;
+  padding: 0 2px;
+}
+
+.mm-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.mm-grid-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.mm-btn-donate {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: #f4c542 !important;
+  border-color: #5a3b24 !important;
+  color: #2b180e !important;
+  box-shadow: inset 0 2px 0 #ffeb99, inset 0 -2px 0 #c28219, 0 2px 0 rgba(43, 24, 14, 0.35) !important;
+  padding: 9px 8px !important;
+  font-size: 11.5px !important;
+  font-weight: 800 !important;
+  border-radius: 7px;
+}
+
+.mm-btn-donate:hover {
+  background: #ffd459 !important;
+}
+
+.mm-btn-donate.is-owned {
+  background: #2c8b4e !important;
+  border-color: #14532d !important;
+  color: #f0fdf4 !important;
+  box-shadow: inset 0 2px 0 #5cd186, inset 0 -2px 0 #1b5c33, 0 2px 0 rgba(20, 48, 28, 0.45) !important;
+}
+
+.mm-btn-boost {
+  background: #f5deb3 !important;
+  border-color: #8a623c !important;
+  color: #2b180e !important;
+  padding: 9px 8px !important;
+  font-size: 11.5px !important;
+  font-weight: 800 !important;
+  border-radius: 7px;
+}
+
+.mm-btn-boost.is-active {
+  background: #2c8b4e !important;
+  border-color: #14532d !important;
+  color: #f0fdf4 !important;
+}
+
+.mm-grid-3 .mm-btn-quiet {
+  padding: 7px 5px !important;
+  font-size: 10.5px !important;
+  border-radius: 7px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mm-grid-3 .mm-btn-quiet.is-muted {
+  background: #d8c6a6 !important;
+  color: #6b523b !important;
+}
+
+.hud-donate-icon {
+  width: 17px;
+  height: 15px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  flex-shrink: 0;
+}
+
+.donate-pack-modal {
+  width: min(760px, 95vw) !important;
+  max-height: min(88dvh, 700px) !important;
+}
+
+.donate-modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  padding: 12px !important;
+  border-radius: 10px;
+}
+
+.donate-hero-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 14px;
+  background: #fffdf8;
+  border: 2px solid #8c6239;
+  border-radius: 10px;
+  box-shadow: inset 0 1px 0 #ffffff;
+  color: #2b180e;
+}
+
+.donate-subtitle {
+  margin: 0;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.38;
+  color: #4a2e16;
+}
+
+.donate-price-pill {
+  flex-shrink: 0;
+  padding: 6px 12px;
+  background: #f4c542;
+  border: 2px solid #5a3b24;
+  border-radius: 8px;
+  box-shadow: inset 0 2px 0 #ffeb99, inset 0 -2px 0 #c28219;
+  color: #2b1508;
+  font-size: 12.5px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+.donate-price-pill.is-owned {
+  background: #2c8b4e;
+  border-color: #14532d;
+  box-shadow: inset 0 2px 0 #5cd186, inset 0 -2px 0 #1b5c33;
+  color: #f0fdf4;
+}
+
+.donate-items-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 9px;
+}
+
+.donate-item-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 5px;
+  padding: 10px 8px;
+  background: #fffdf8;
+  border: 2px solid #8c6239;
+  border-radius: 10px;
+  box-shadow: inset 0 1px 0 #ffffff, 0 2px 0 rgba(90, 59, 36, 0.14);
+}
+
+.donate-item-card.is-equipped {
+  border-color: #2c8b4e;
+  background: #f0faf3;
+}
+
+.donate-item-thumb {
+  width: 60px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #e9d9ba;
+  border: 2px solid #a67c52;
+  border-radius: 9px;
+  box-shadow: inset 0 2px 4px rgba(58, 36, 18, 0.14);
+  padding: 4px;
+}
+
+.donate-item-thumb img {
+  max-width: 50px;
+  max-height: 50px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+
+.donate-item-title {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #2b180e;
+  line-height: 1.2;
+}
+
+.donate-item-sub {
+  font-size: 11px;
+  font-weight: 700;
+  color: #8a5624;
+  line-height: 1.15;
+}
+
+.donate-item-stats {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #573b24;
+  line-height: 1.28;
+  margin-top: auto;
+}
+
+.donate-footer-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 8px 12px;
+  background: #fffdf8;
+  border: 2px solid #8c6239;
+  border-radius: 10px;
+}
+
+.donate-bonus-note {
   font-size: 12px;
   font-weight: 700;
-  color: #24140a;
+  color: #4a2e16;
 }
 
-.lb-cup-bonus {
-  font-size: 10px;
-  color: #2e6b3a;
-  font-weight: 700;
+.donate-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
 }
 
-.lb-cup-desc {
-  font-size: 10px;
-  color: #543a24;
-  line-height: 1.4;
-  flex: 1;
+#btn-donate-bobber-toggle.hidden {
+  display: none !important;
+}
+
+.donate-buy-btn {
+  padding: 9px 18px !important;
+  font-size: 13.5px !important;
+  font-weight: 800 !important;
+}
+
+.rod-source-badge.src-donate {
+  background: #f4c542;
+  border-color: #8a5624;
+  color: #2b1508;
+}
+
+@media (max-width: 720px) {
+  .donate-items-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .donate-hero-banner {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .donate-footer-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .donate-actions-row {
+    width: 100%;
+    justify-content: stretch;
+  }
+  .donate-actions-row button {
+    flex: 1 1 auto;
+  }
+  .mm-grid-3 {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 920px), (pointer: coarse) {
+  body.is-fishing-minigame #hud-top-left .hud-donate-btn {
+    opacity: 0.35;
+    pointer-events: none;
+  }
 }

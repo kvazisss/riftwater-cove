@@ -36,6 +36,7 @@ export class SheetAssetCatalog {
     this.biomes = {};          // 40 Biome Architecture, Pier, Boat, Tree & Prop PNG sprites
     this.rods = {};            // 20 Unique Collectible & Specialized Fishing Rod PNG sprites
     this.tackle = {};          // 15 HD Craftable Tackle PNG sprites (5 Reels, 5 Lines, 5 Baits)
+    this.donat = {};           // 8 Supporter / Donate Pack PNG sprites (Rod, Reel, Line, Bobber, Lure, Bait, Box, Medallion)
     this.biomeFish = {};       // 18 Bespoke Biome-Themed Fish PNG sprites (3 per biome)
     this.smoothPlayer = null; // 32-bit HD Stardew-smooth multi-frame LPC fisherman animations
     this.lootCatalog = []; // Complete list of catchable fish, bosses, junk, and artifacts
@@ -86,11 +87,11 @@ export class SheetAssetCatalog {
             texture: canvasToPixelTexture(c, 1, 1, false),
             width: c.width,
             height: c.height,
-            dataUrl: `./assets/extra/${name}.png`,
+            dataUrl: `./assets/extra/${name}.png?v=8`,
           }]);
         };
         img.onerror = () => resolve([name, null]);
-        img.src = `./assets/extra/${name}.png`;
+        img.src = `./assets/extra/${name}.png?v=8`;
       });
 
     const entries = await Promise.all(names.map(loadOne));
@@ -102,39 +103,11 @@ export class SheetAssetCatalog {
   }
 
   async loadCabinSprites() {
+    // Load only actively used cabin assets (skip 45 legacy unused furniture PNGs to save boot bandwidth & GPU memory)
     const names = [
+      'cabin_room_master',
+      'cabin_aquarium_fg_plants',
       'cabin_room_bg',
-      'cabin_fireplace',
-      'cabin_window',
-      'cabin_clock',
-      'cabin_aquarium',
-      'cabin_rod_rack',
-      'cabin_bed',
-      'cabin_tv_radio',
-      'cabin_bestiary_desk',
-      'cabin_workbench',
-      'cabin_rug',
-      'cabin_painting',
-      'cabin_dried_fish',
-      'cabin_ship_wheel',
-      'cabin_cobweb',
-      'cabin_grand_clock',
-      'cabin_firewood',
-      'cabin_barrel',
-      'cabin_rod_bucket',
-      'cabin_rope',
-      'cabin_blueprints',
-      'cabin_plant_1',
-      'cabin_plant_2',
-      'cabin_boots',
-      'cabin_slippers',
-      'cabin_trash_bin',
-      'cabin_bed_horiz',
-      'cabin_workbench_vert',
-      'cabin_desk_right',
-      'cabin_chair_right',
-      'cabin_fireplace_tall',
-      'cabin_fireplace_side',
     ];
     const loadOne = (name) =>
       new Promise((resolve) => {
@@ -156,7 +129,9 @@ export class SheetAssetCatalog {
           }]);
         };
         img.onerror = () => resolve([name, null]);
-        img.src = `./assets/cabin/${name}.png`;
+        img.src = (name === 'cabin_room_master' || name === 'cabin_aquarium_fg_plants')
+          ? `./assets/cabin/${name}.png?v=10`
+          : `./assets/cabin/${name}.png`;
       });
 
     const entries = await Promise.all(names.map(loadOne));
@@ -192,7 +167,7 @@ export class SheetAssetCatalog {
           const c = document.createElement('canvas');
           c.width = img.naturalWidth || img.width;
           c.height = img.naturalHeight || img.height;
-          const ctx = c.getContext('2d');
+          const ctx = c.getContext('2d', { willReadFrequently: true });
           ctx.imageSmoothingEnabled = false;
           ctx.drawImage(img, 0, 0);
           resolve([name, {
@@ -200,11 +175,11 @@ export class SheetAssetCatalog {
             texture: canvasToPixelTexture(c, 1, 1, false),
             width: c.width,
             height: c.height,
-            dataUrl: `./assets/cosmic/${name}.png`,
+            dataUrl: `./assets/cosmic/${name}.png?v=5`,
           }]);
         };
         img.onerror = () => resolve([name, null]);
-        img.src = `./assets/cosmic/${name}.png`;
+        img.src = `./assets/cosmic/${name}.png?v=5`;
       });
 
     const entries = await Promise.all(names.map(loadOne));
@@ -225,7 +200,7 @@ export class SheetAssetCatalog {
           const c = document.createElement('canvas');
           c.width = img.naturalWidth || img.width;
           c.height = img.naturalHeight || img.height;
-          const ctx = c.getContext('2d');
+          const ctx = c.getContext('2d', { willReadFrequently: true });
           ctx.imageSmoothingEnabled = false;
           ctx.drawImage(img, 0, 0);
           resolve([name, {
@@ -233,11 +208,11 @@ export class SheetAssetCatalog {
             texture: canvasToPixelTexture(c, 1, 1, false),
             width: c.width,
             height: c.height,
-            dataUrl: `./assets/relics/${name}.png`,
+            dataUrl: `./assets/relics/${name}.png?v=4`,
           }]);
         };
         img.onerror = () => resolve([name, null]);
-        img.src = `./assets/relics/${name}.png`;
+        img.src = `./assets/relics/${name}.png?v=4`;
       });
 
     const entries = await Promise.all(names.map(loadOne));
@@ -246,6 +221,206 @@ export class SheetAssetCatalog {
       if (v) map[k] = v;
     }
     return map;
+  }
+
+  /**
+   * Unified 16/32-bit Biome Sprite Sanitizer:
+   * 1. Strips ragged magenta chromakey fringe around all 41 biome PNGs and normalizes outer edge to crisp dark pixel outline.
+   * 2. Fills interior alpha holes eaten by old global chromakey (especially void_crystal, void_orb_lamp, trees, lanterns).
+   * 3. Reconstructs the eaten glowing orb atop void_orb_lamp in crisp pixel-art style.
+   */
+  sanitizeBiomeSpriteCanvas(name, canvas) {
+    const w = canvas.width;
+    const h = canvas.height;
+    if (w < 4 || h < 4) return;
+    const ctx = canvas.getContext('2d');
+    const im = ctx.getImageData(0, 0, w, h);
+    const d = im.data;
+    const total = w * h;
+
+    // 1. Threshold noisy semi-transparent halo pixels so edges are crisp pixel-art
+    for (let i = 0; i < total; i++) {
+      const p = i * 4;
+      d[p + 3] = d[p + 3] >= 165 ? 255 : 0;
+    }
+
+    // 2. Mark exterior transparent pixels via BFS from image border
+    const exterior = new Uint8Array(total);
+    const queue = [];
+    const pushExt = (x, y) => {
+      const idx = y * w + x;
+      if (exterior[idx] || d[idx * 4 + 3] > 0) return;
+      exterior[idx] = 1;
+      queue.push(idx);
+    };
+    for (let x = 0; x < w; x++) {
+      pushExt(x, 0);
+      pushExt(x, h - 1);
+    }
+    for (let y = 0; y < h; y++) {
+      pushExt(0, y);
+      pushExt(w - 1, y);
+    }
+    let head = 0;
+    while (head < queue.length) {
+      const cur = queue[head++];
+      const cx = cur % w;
+      const cy = (cur - cx) / w;
+      if (cx > 0) pushExt(cx - 1, cy);
+      if (cx < w - 1) pushExt(cx + 1, cy);
+      if (cy > 0) pushExt(cx, cy - 1);
+      if (cy < h - 1) pushExt(cx, cy + 1);
+    }
+
+    // 3. Fill interior holes eaten by old magenta chromakey!
+    const isCrystalOrVoid = name === 'void_crystal' || name === 'chasm_crystal' || name === 'void_pine_purple' || name === 'marsh_mushrooms' || name === 'atoll_coral';
+    const maxHoleArea = isCrystalOrVoid ? 2400 : 120;
+    const holeVisited = new Uint8Array(total);
+    const holesToFill = [];
+
+    for (let i = 0; i < total; i++) {
+      if (exterior[i] || holeVisited[i] || d[i * 4 + 3] > 0) continue;
+      const comp = [];
+      const q = [i];
+      holeVisited[i] = 1;
+      let qh = 0;
+      while (qh < q.length) {
+        const cur = q[qh++];
+        comp.push(cur);
+        const cx = cur % w;
+        const cy = (cur - cx) / w;
+        const nbs = [];
+        if (cx > 0) nbs.push(cur - 1);
+        if (cx < w - 1) nbs.push(cur + 1);
+        if (cy > 0) nbs.push(cur - w);
+        if (cy < h - 1) nbs.push(cur + w);
+        for (const nb of nbs) {
+          if (!exterior[nb] && !holeVisited[nb] && d[nb * 4 + 3] === 0) {
+            holeVisited[nb] = 1;
+            q.push(nb);
+          }
+        }
+      }
+      if (comp.length <= maxHoleArea) {
+        for (const idx of comp) holesToFill.push(idx);
+      }
+    }
+
+    // Iterative neighbor-average inpainting for filled holes (gives smooth faceted crystal interior!)
+    if (holesToFill.length > 0) {
+      let remaining = holesToFill;
+      for (let pass = 0; pass < 24 && remaining.length > 0; pass++) {
+        const nextRem = [];
+        const updates = [];
+        for (const idx of remaining) {
+          const cx = idx % w;
+          const cy = (idx - cx) / w;
+          let sr = 0, sg = 0, sb = 0, cnt = 0;
+          for (let dy = -1; dy <= 1; dy++) {
+            for (let dx = -1; dx <= 1; dx++) {
+              if (dx === 0 && dy === 0) continue;
+              const nx = cx + dx, ny = cy + dy;
+              if (nx < 0 || nx >= w || ny < 0 || ny >= h) continue;
+              const np = (ny * w + nx) * 4;
+              if (d[np + 3] > 0) {
+                sr += d[np];
+                sg += d[np + 1];
+                sb += d[np + 2];
+                cnt++;
+              }
+            }
+          }
+          if (cnt > 0) {
+            // Slight specular lift inside void_crystal holes where bright violet highlights were eaten
+            const boost = name === 'void_crystal' ? 1.12 : 1.0;
+            updates.push([
+              idx * 4,
+              Math.min(255, Math.round((sr / cnt) * boost)),
+              Math.min(255, Math.round((sg / cnt) * boost)),
+              Math.min(255, Math.round((sb / cnt) * boost)),
+            ]);
+          } else {
+            nextRem.push(idx);
+          }
+        }
+        for (const [p, r, g, b] of updates) {
+          d[p] = r;
+          d[p + 1] = g;
+          d[p + 2] = b;
+          d[p + 3] = 255;
+        }
+        remaining = nextRem;
+      }
+    }
+
+    // 4. Strip magenta chromakey fringe on outer edge pixels & unify to crisp dark 1px pixel outline!
+    // Preserve authentic native pink/coral/violet sprites without recoloring them brown!
+    const isPurpleNative =
+      name === 'void_crystal' ||
+      name === 'void_orb_lamp' ||
+      name === 'void_pine_purple' ||
+      name === 'atoll_coral' ||
+      name === 'atoll_shells';
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const idx = y * w + x;
+        const p = idx * 4;
+        if (d[p + 3] === 0) continue;
+        const adjExt =
+          x === 0 || x === w - 1 || y === 0 || y === h - 1 ||
+          exterior[idx - 1] || exterior[idx + 1] || exterior[idx - w] || exterior[idx + w];
+        if (!adjExt) continue;
+
+        const r = d[p], g = d[p + 1], b = d[p + 2];
+        const isMagentaFringe = isPurpleNative
+          ? ((r - g) > 16 && (b - g) > 12)
+          : ((r - g) > 6 && (b - g) > 5);
+        if (isMagentaFringe) {
+          if (isPurpleNative) {
+            // Clean deep indigo pixel outline instead of ragged bright magenta fringe
+            d[p] = 24;
+            d[p + 1] = 14;
+            d[p + 2] = 38;
+          } else if (r > 135 && b > 120 && g < 95) {
+            // Stray outer bright magenta pixel -> remove cleanly
+            d[p + 3] = 0;
+          } else {
+            // Convert dark-magenta outline fringe to unified dark forest/espresso 16-bit outline
+            d[p] = 24;
+            d[p + 1] = 26;
+            d[p + 2] = 22;
+          }
+        }
+      }
+    }
+
+    ctx.putImageData(im, 0, 0);
+
+    // 5. Special Pixel-Art Reconstruction for `void_orb_lamp` (its glowing sphere was eaten by old chromakey!)
+    if (name === 'void_orb_lamp') {
+      const cx = Math.round(w * 0.50);
+      const cy = Math.round(h * 0.19);
+      const rad = Math.max(8, Math.round(w * 0.30));
+      // Clear mangled upper orb area above the stone cradle
+      ctx.clearRect(0, 0, w, Math.round(h * 0.30));
+      ctx.imageSmoothingEnabled = false;
+      for (let y = Math.max(0, cy - rad - 1); y <= Math.min(h - 1, cy + rad + 1); y++) {
+        for (let x = Math.max(0, cx - rad - 1); x <= Math.min(w - 1, cx + rad + 1); x++) {
+          const dist = Math.hypot(x - cx, y - cy);
+          if (dist > rad + 0.8) continue;
+          if (dist > rad - 1.1) {
+            ctx.fillStyle = '#1b0e30'; // Crisp 1px dark indigo pixel outline
+          } else {
+            const hl = Math.hypot((x - (cx - rad * 0.28)) / rad, (y - (cy - rad * 0.28)) / rad);
+            if (hl < 0.28) ctx.fillStyle = '#ffffff';
+            else if (hl < 0.56) ctx.fillStyle = '#f0abfc';
+            else if (hl < 0.90) ctx.fillStyle = '#a855f7';
+            else ctx.fillStyle = '#6d28d9';
+          }
+          ctx.fillRect(x, y, 1, 1);
+        }
+      }
+    }
   }
 
   async loadBiomeSprites() {
@@ -270,16 +445,17 @@ export class SheetAssetCatalog {
           const ctx = c.getContext('2d');
           ctx.imageSmoothingEnabled = false;
           ctx.drawImage(img, 0, 0);
+          this.sanitizeBiomeSpriteCanvas(name, c);
           resolve([name, {
             canvas: c,
             texture: canvasToPixelTexture(c, 1, 1, false),
             width: c.width,
             height: c.height,
-            dataUrl: `./assets/biomes/${name}.png`,
+            dataUrl: c.toDataURL(),
           }]);
         };
         img.onerror = () => resolve([name, null]);
-        img.src = `./assets/biomes/${name}.png`;
+        img.src = `./assets/biomes/${name}.png?v=6`;
       });
 
     const entries = await Promise.all(names.map(loadOne));
@@ -291,7 +467,7 @@ export class SheetAssetCatalog {
   }
 
   async loadRodSprites() {
-    const names = UNIQUE_RODS.map((r) => r.id);
+    const names = UNIQUE_RODS.filter((r) => !r.donatKey).map((r) => r.id);
     const loadOne = (name) =>
       new Promise((resolve) => {
         const img = new Image();
@@ -308,11 +484,11 @@ export class SheetAssetCatalog {
             texture: canvasToPixelTexture(c, 1, 1, false),
             width: c.width,
             height: c.height,
-            dataUrl: `./assets/rods/${name}.png`,
+            dataUrl: `./assets/rods/${name}.png?v=4`,
           }]);
         };
         img.onerror = () => resolve([name, null]);
-        img.src = `./assets/rods/${name}.png`;
+        img.src = `./assets/rods/${name}.png?v=4`;
       });
 
     const entries = await Promise.all(names.map(loadOne));
@@ -325,9 +501,9 @@ export class SheetAssetCatalog {
 
   async loadTackleSprites() {
     const names = [
-      ...CRAFTABLE_REELS.map((r) => r.id),
-      ...CRAFTABLE_LINES.map((l) => l.id),
-      ...CRAFTABLE_BAITS.map((b) => b.id),
+      ...CRAFTABLE_REELS.filter((r) => !r.donatKey).map((r) => r.id),
+      ...CRAFTABLE_LINES.filter((l) => !l.donatKey).map((l) => l.id),
+      ...CRAFTABLE_BAITS.filter((b) => !b.donatKey).map((b) => b.id),
     ];
     const loadOne = (name) =>
       new Promise((resolve) => {
@@ -345,11 +521,11 @@ export class SheetAssetCatalog {
             texture: canvasToPixelTexture(c, 1, 1, false),
             width: c.width,
             height: c.height,
-            dataUrl: `./assets/tackle/${name}.png`,
+            dataUrl: `./assets/tackle/${name}.png?v=4`,
           }]);
         };
         img.onerror = () => resolve([name, null]);
-        img.src = `./assets/tackle/${name}.png`;
+        img.src = `./assets/tackle/${name}.png?v=4`;
       });
 
     const entries = await Promise.all(names.map(loadOne));
@@ -370,6 +546,260 @@ export class SheetAssetCatalog {
           const c = document.createElement('canvas');
           c.width = img.naturalWidth || img.width;
           c.height = img.naturalHeight || img.height;
+          const ctx = c.getContext('2d', { willReadFrequently: true });
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(img, 0, 0);
+          resolve([name, {
+            canvas: c,
+            texture: canvasToPixelTexture(c, 1, 1, false),
+            width: c.width,
+            height: c.height,
+            dataUrl: `./assets/biome_fish/${name}.png?v=4`,
+          }]);
+        };
+        img.onerror = () => resolve([name, null]);
+        img.src = `./assets/biome_fish/${name}.png?v=4`;
+      });
+
+    const entries = await Promise.all(names.map(loadOne));
+    const map = {};
+    for (const [k, v] of entries) {
+      if (v) map[k] = v;
+    }
+    return map;
+  }
+
+  /**
+   * Slice the 5x2 white-background double-lantern lamppost sheet (`public/light.jpeg`):
+   * - Row 0 (cols 0..4): Daytime unlit double lampposts
+   * - Row 1 (cols 0..4): Nighttime glowing double lampposts
+   * Uses exterior BFS flood-fill stopping strictly at the dark pixel-art outline so the white background
+   * and JPEG outer glow fringe are completely stripped while the bright flame INSIDE the lantern stays 100% intact!
+   */
+  async loadAnimatedLampSheet() {
+    const img = await new Promise((resolve) => {
+      const el = new Image();
+      el.crossOrigin = 'anonymous';
+      el.onload = () => resolve(el);
+      el.onerror = () => resolve(null);
+      el.src = './light.jpeg';
+    });
+    if (!img || !img.naturalWidth) return null;
+
+    const COLS = 5;
+    const ROWS = 2;
+    const cellW = img.naturalWidth / COLS;
+    const cellH = img.naturalHeight / ROWS;
+    const innerW = Math.max(8, Math.floor(cellW));
+    const innerH = Math.max(8, Math.floor(cellH));
+
+    const extractCell = (col, row) => {
+      const c = document.createElement('canvas');
+      c.width = innerW;
+      c.height = innerH;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(
+        img,
+        Math.round(col * cellW),
+        Math.round(row * cellH),
+        innerW,
+        innerH,
+        0,
+        0,
+        innerW,
+        innerH
+      );
+
+      const im = ctx.getImageData(0, 0, innerW, innerH);
+      const d = im.data;
+      const visited = new Uint8Array(innerW * innerH);
+
+      // Exterior background or soft JPEG outer glow (stops cleanly at the dark #1a1410 pixel-art outline!)
+      const isExteriorBg = (i) => {
+        const r = d[i];
+        const g = d[i + 1];
+        const b = d[i + 2];
+        const lum = (r + g + b) / 3;
+        return lum > 155;
+      };
+
+      const queue = [];
+      const pushIfBg = (x, y) => {
+        const idx = y * innerW + x;
+        if (visited[idx]) return;
+        if (isExteriorBg(idx * 4)) {
+          visited[idx] = 1;
+          queue.push(idx);
+        }
+      };
+      for (let x = 0; x < innerW; x++) {
+        pushIfBg(x, 0);
+        pushIfBg(x, innerH - 1);
+      }
+      for (let y = 0; y < innerH; y++) {
+        pushIfBg(0, y);
+        pushIfBg(innerW - 1, y);
+      }
+
+      let head = 0;
+      while (head < queue.length) {
+        const cur = queue[head++];
+        const cx = cur % innerW;
+        const cy = (cur - cx) / innerW;
+        d[cur * 4 + 3] = 0;
+        if (cx > 0) pushIfBg(cx - 1, cy);
+        if (cx < innerW - 1) pushIfBg(cx + 1, cy);
+        if (cy > 0) pushIfBg(cx, cy - 1);
+        if (cy < innerH - 1) pushIfBg(cx, cy + 1);
+      }
+
+      // Clean 1px semi-bright JPEG fringe right outside the dark outline
+      for (let y = 1; y < innerH - 1; y++) {
+        for (let x = 1; x < innerW - 1; x++) {
+          const idx = y * innerW + x;
+          const p = idx * 4;
+          if (d[p + 3] === 0) continue;
+          const adjClear =
+            d[(idx - 1) * 4 + 3] === 0 ||
+            d[(idx + 1) * 4 + 3] === 0 ||
+            d[(idx - innerW) * 4 + 3] === 0 ||
+            d[(idx + innerW) * 4 + 3] === 0;
+          if (adjClear) {
+            const lum = (d[p] + d[p + 1] + d[p + 2]) / 3;
+            if (lum > 118) {
+              d[p + 3] = 0;
+            }
+          }
+        }
+      }
+
+      // For daytime unlit frames (row === 0), turn trapped pure-white interior window pixels
+      // into realistic semi-transparent tinted glass so grass/water subtly shows through!
+      if (row === 0) {
+        for (let i = 0; i < d.length; i += 4) {
+          if (d[i + 3] === 0) continue;
+          const r = d[i], g = d[i + 1], b = d[i + 2];
+          if (r > 205 && g > 205 && b > 205 && Math.abs(r - g) < 18 && Math.abs(r - b) < 18) {
+            d[i] = 152;
+            d[i + 1] = 196;
+            d[i + 2] = 212;
+            d[i + 3] = 88;
+          }
+        }
+      }
+
+      ctx.putImageData(im, 0, 0);
+
+      let minX = innerW, minY = innerH, maxX = -1, maxY = -1;
+      for (let y = 0; y < innerH; y++) {
+        for (let x = 0; x < innerW; x++) {
+          if (d[(y * innerW + x) * 4 + 3] > 20) {
+            if (x < minX) minX = x;
+            if (y < minY) minY = y;
+            if (x > maxX) maxX = x;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+      return { canvas: c, minX, minY, maxX, maxY, w: Math.max(1, maxX - minX + 1), h: Math.max(1, maxY - minY + 1) };
+    };
+
+    // Build 3 distinct matched perspective variants from the 5x2 sheet.
+    // CRITICAL: each variant uses STRICTLY ONE night column matching its day column angle
+    // so the wooden post NEVER flips or jumps during flame flicker animation!
+    const buildVariant = (dayCol, nightCol) => {
+      const dayRaw = extractCell(dayCol, 0);
+      const nightRaw = extractCell(nightCol, 1);
+
+      const outW = Math.max(dayRaw.w, nightRaw.w);
+      const outH = Math.max(dayRaw.h, nightRaw.h);
+
+      const buildAnchoredFrame = (raw, brightnessBoost = 1.0) => {
+        const out = document.createElement('canvas');
+        out.width = outW;
+        out.height = outH;
+        const octx = out.getContext('2d');
+        octx.imageSmoothingEnabled = false;
+        const dx = Math.round((outW - raw.w) * 0.5);
+        const dy = outH - raw.h;
+        octx.drawImage(raw.canvas, raw.minX, raw.minY, raw.w, raw.h, dx, dy, raw.w, raw.h);
+
+        const im = octx.getImageData(0, 0, outW, outH);
+        const pxData = im.data;
+        for (let i = 0; i < pxData.length; i += 4) {
+          if (pxData[i + 3] === 0) continue;
+          const r = pxData[i], g = pxData[i + 1], b = pxData[i + 2];
+          const isFlame = r > 150 && g > 95 && (r - b) > 35;
+          const isGlass = pxData[i + 3] < 200;
+          const isOutline = r < 42 && g < 38 && b < 38;
+          if (isFlame) {
+            if (brightnessBoost !== 1.0) {
+              pxData[i] = Math.min(255, Math.round(r * brightnessBoost));
+              pxData[i + 1] = Math.min(255, Math.round(g * (0.5 + brightnessBoost * 0.5)));
+              pxData[i + 2] = Math.min(255, Math.round(b * brightnessBoost));
+            }
+          } else if (!isGlass && !isOutline) {
+            // Warm honey-brown wood harmonization so lamp posts match the cabin, pier, barrels & signpost palette!
+            pxData[i] = Math.min(255, Math.round(r * 1.16));
+            pxData[i + 1] = Math.min(255, Math.round(g * 1.02));
+            pxData[i + 2] = Math.min(255, Math.round(b * 0.84));
+          }
+        }
+        octx.putImageData(im, 0, 0);
+
+        const tex = new THREE.CanvasTexture(out);
+        tex.minFilter = THREE.NearestFilter;
+        tex.magFilter = THREE.NearestFilter;
+        tex.generateMipmaps = false;
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.needsUpdate = true;
+        return { canvas: out, texture: tex, width: outW, height: outH };
+      };
+
+      const dayFrame = buildAnchoredFrame(dayRaw, 1.0);
+      const nightF0 = buildAnchoredFrame(nightRaw, 0.92);
+      const nightF1 = buildAnchoredFrame(nightRaw, 1.03);
+      const nightF2 = buildAnchoredFrame(nightRaw, 1.14);
+
+      return {
+        day: dayFrame,
+        duskFrames: [nightF0, nightF1],
+        nightFrames: [nightF0, nightF1, nightF2, nightF1],
+      };
+    };
+
+    const variants = [
+      buildVariant(1, 3), // Variant 0: angled left-high / right-low (\) — strictly matched!
+      buildVariant(3, 1), // Variant 1: angled right-high / left-low (/) — strictly matched!
+      buildVariant(4, 4), // Variant 2: angled right-high / left-low (/) — strictly matched!
+    ];
+
+    return {
+      ...variants[0],
+      variants,
+    };
+  }
+
+  async loadDonatSprites() {
+    const names = [
+      'donat_rod',
+      'donat_reel',
+      'donat_line',
+      'donat_bobber',
+      'donat_lure',
+      'donat_bait',
+      'donat_tackle_box',
+      'donat_medallion',
+    ];
+    const loadOne = (name) =>
+      new Promise((resolve) => {
+        const img = new Image();
+        img.decoding = 'async';
+        img.onload = () => {
+          const c = document.createElement('canvas');
+          c.width = img.naturalWidth || img.width;
+          c.height = img.naturalHeight || img.height;
           const ctx = c.getContext('2d');
           ctx.imageSmoothingEnabled = false;
           ctx.drawImage(img, 0, 0);
@@ -378,11 +808,11 @@ export class SheetAssetCatalog {
             texture: canvasToPixelTexture(c, 1, 1, false),
             width: c.width,
             height: c.height,
-            dataUrl: `./assets/biome_fish/${name}.png`,
+            dataUrl: `./assets/donat/${name}.png?v=1`,
           }]);
         };
         img.onerror = () => resolve([name, null]);
-        img.src = `./assets/biome_fish/${name}.png`;
+        img.src = `./assets/donat/${name}.png?v=1`;
       });
 
     const entries = await Promise.all(names.map(loadOne));
@@ -394,7 +824,7 @@ export class SheetAssetCatalog {
   }
 
   async loadDefaultSheets() {
-    const [img1, img2, img3, smoothPlayer, extra, cosmic, cabin, lowRelics, biomes, rods, tackle, biomeFish] = await Promise.all([
+    const [img1, img2, img3, smoothPlayer, extra, cosmic, cabin, lowRelics, biomes, rods, tackle, donat, biomeFish, animatedLamp] = await Promise.all([
       SpriteAtlasSlicer.loadImageWithFallback('1'),
       SpriteAtlasSlicer.loadImageWithFallback('2'),
       SpriteAtlasSlicer.loadImageWithFallback('3'),
@@ -406,7 +836,9 @@ export class SheetAssetCatalog {
       this.loadBiomeSprites(),
       this.loadRodSprites(),
       this.loadTackleSprites(),
+      this.loadDonatSprites(),
       this.loadBiomeFishSprites(),
+      this.loadAnimatedLampSheet(),
     ]);
     this.smoothPlayer = smoothPlayer;
     this.extra = extra || {};
@@ -416,7 +848,14 @@ export class SheetAssetCatalog {
     this.biomes = biomes || {};
     this.rods = rods || {};
     this.tackle = tackle || {};
+    this.donat = donat || {};
+    if (this.donat.donat_rod) this.rods.rod_21_imperial_leviathan = this.donat.donat_rod;
+    if (this.donat.donat_reel) this.tackle.reel_6_royal_dragon = this.donat.donat_reel;
+    if (this.donat.donat_line) this.tackle.line_6_enchanted_aether = this.donat.donat_line;
+    if (this.donat.donat_lure) this.tackle.donat_lure = this.donat.donat_lure;
+    if (this.donat.donat_bait) this.tackle.donat_bait = this.donat.donat_bait;
     this.biomeFish = biomeFish || {};
+    this.animatedLamp = animatedLamp || null;
     if (img1 && img2 && img3) {
       this.processImages(img1, img2, img3);
       return true;
@@ -463,55 +902,79 @@ export class SheetAssetCatalog {
   }
 
   /**
-   * Crisp 16-Bit Pixel-Oval Contact Shadow (Strict THREE.NearestFilter, zero blurry filters!).
-   * Grounded directly beneath every tree trunk, rock, bush, chest, portal pillar, pier post, and character.
+   * Soft Colored Multiply Contact Shadow (#162630 cool deep blue-green, alpha 0.34-0.44).
+   * Rendered on a pure #ffffff multiply-identity canvas with THREE.LinearFilter so overlapping
+   * shadows compound cleanly into rich cool shade without muddy grey or black box seams!
    */
-  static getProjectedShadow(spr, { contactScale = 1.0 } = {}) {
-    if (!spr || !spr.canvas) return null;
-    const cacheKey = `pixel_oval_${contactScale.toFixed(2)}`;
-    if (spr._projShadow && spr._projShadowKey === cacheKey) return spr._projShadow;
+  static createSoftMultiplyShadowTexture(maxAlpha = 0.42) {
+    const key = `soft_mul_shadow_${maxAlpha.toFixed(2)}`;
+    if (SheetAssetCatalog._softShadowCache && SheetAssetCatalog._softShadowCache[key]) {
+      return SheetAssetCatalog._softShadowCache[key];
+    }
+    if (!SheetAssetCatalog._softShadowCache) SheetAssetCatalog._softShadowCache = {};
 
-    const sw = Math.max(16, spr.canvas.width);
-    const sh = Math.max(16, spr.canvas.height);
-    const cw = 32;
-    const ch = 16;
-
+    const cw = 64;
+    const ch = 32;
     const c = document.createElement('canvas');
     c.width = cw;
     c.height = ch;
     const ctx = c.getContext('2d');
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = true;
 
-    const cx = cw * 0.5;
-    const cy = ch * 0.52;
-    const rx = 13.5;
-    const ry = 5.8;
+    // Pure white base = exact 1.0 identity for THREE.MultiplyBlending (zero edge box seams!)
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, cw, ch);
 
-    // Crisp 2-step 16-bit pixel-art dark shadow oval (Stardew Valley grounded shadow style!)
-    for (let y = 0; y < ch; y++) {
-      for (let x = 0; x < cw; x++) {
-        const dx = (x + 0.5 - cx) / rx;
-        const dy = (y + 0.5 - cy) / ry;
-        const d = Math.sqrt(dx * dx + dy * dy);
-        if (d <= 0.72) {
-          ctx.fillStyle = 'rgba(14, 28, 18, 0.50)';
-          ctx.fillRect(x, y, 1, 1);
-        } else if (d <= 1.0) {
-          ctx.fillStyle = 'rgba(14, 28, 18, 0.28)';
-          ctx.fillRect(x, y, 1, 1);
-        }
-      }
-    }
+    ctx.save();
+    ctx.translate(cw * 0.5, ch * 0.52);
+    ctx.scale(1.0, 0.44);
+    const r = cw * 0.44;
+    const grad = ctx.createRadialGradient(0, 0, r * 0.08, 0, 0, r);
+    // Cool deep blue-green shadow #162630 (22, 38, 48)
+    grad.addColorStop(0.0, `rgba(22, 38, 48, ${maxAlpha.toFixed(3)})`);
+    grad.addColorStop(0.45, `rgba(22, 38, 48, ${(maxAlpha * 0.80).toFixed(3)})`);
+    grad.addColorStop(0.78, `rgba(22, 38, 48, ${(maxAlpha * 0.34).toFixed(3)})`);
+    grad.addColorStop(1.0, 'rgba(22, 38, 48, 0.0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
 
-    const tex = canvasToPixelTexture(c, 1, 1, false);
+    const tex = new THREE.CanvasTexture(c);
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.generateMipmaps = false;
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+
+    SheetAssetCatalog._softShadowCache[key] = tex;
+    return tex;
+  }
+
+  /**
+   * Soft Colored Contact Shadow (#162630 cool blue-green, MultiplyBlending)
+   * Grounded directly beneath every tree trunk, rock, bush, cabin, chest, portal pillar, lamp, and character.
+   */
+  static getProjectedShadow(spr, { contactScale = 1.0, alpha = 0.42 } = {}) {
+    if (!spr || !spr.canvas) return null;
+    const cacheKey = `soft_oval_${contactScale.toFixed(2)}_${alpha.toFixed(2)}`;
+    if (spr._projShadow && spr._projShadowKey === cacheKey) return spr._projShadow;
+
+    const sw = Math.max(16, spr.canvas.width);
+    const sh = Math.max(16, spr.canvas.height);
+    const tex = SheetAssetCatalog.createSoftMultiplyShadowTexture(alpha);
+
     const res = {
       texture: tex,
-      widthPx: cw,
-      heightPx: ch,
+      widthPx: 64,
+      heightPx: 32,
       anchorU: 0.5,
       anchorV: 0.52,
-      scaleW: 0.86 * contactScale,
-      scaleH: (sw / Math.max(1, sh)) * 0.42 * contactScale,
+      scaleW: 0.94 * contactScale,
+      scaleH: Math.max(0.32, (sw / Math.max(1, sh)) * 0.46) * contactScale,
     };
     spr._projShadow = res;
     spr._projShadowKey = cacheKey;
@@ -882,9 +1345,20 @@ export class SheetAssetCatalog {
         drawPilingRipple(rx, sh - 6);
       });
 
-      // Draw left extension bay (anchored firmly into shoreline bank) + right main bay (with mooring bollard)
+      // Draw left extension bay (anchored firmly into shoreline bank) + right main bay
       pctx.drawImage(src, 0, 0, leftSpan, sh, 0, 0, leftSpan, sh);
       pctx.drawImage(src, 0, 0, sw, sh, leftSpan - 8, 0, sw, sh);
+
+      // Cleanly remove the baked grey iron mooring bollard at top-right of wooden_pier
+      // and patch its base with matching clean plank tops so the corner pier lamp stands on clean planks!
+      const rightBayX = leftSpan - 8;
+      const bX = Math.round(sw * 0.815); // ~234 on 287px source
+      const bW = Math.round(sw * 0.160); // ~46px wide (stops cleanly before the 4px right pier edge)
+      const plankTopY = Math.round(sh * 0.161); // ~29 on 180px source
+      const patchH = Math.round(sh * 0.167); // ~30px tall covering bollard base (y=29..59)
+      const cleanSrcX = Math.round(sw * 0.620); // ~178 on 287px source (clean wooden planks)
+      pctx.clearRect(rightBayX + bX, 0, bW + 4, plankTopY + 1);
+      pctx.drawImage(src, cleanSrcX, plankTopY, bW, patchH, rightBayX + bX, plankTopY, bW, patchH);
 
       customWoodenDock = {
         canvas: pc,
@@ -917,7 +1391,26 @@ export class SheetAssetCatalog {
 
     const band1 = SpriteAtlasSlicer.extractSpritesFromRect(c1, 0, H * 0.004, W, H * 0.103, { mergeGap: 3 });
     const band2 = SpriteAtlasSlicer.extractSpritesFromRect(c1, 0, H * 0.113, W, H * 0.106, { mergeGap: 3 });
-    const band3 = SpriteAtlasSlicer.extractSpritesFromRect(c1, 0, H * 0.225, W, H * 0.102, { mergeGap: 4 });
+    // Band 3: Exact 14 Epic & Mythic fish spans (prevents adjacent fish merging & restores all 4 Mythic species!)
+    const band3Spans = [
+      [0.0020, 0.0615],
+      [0.0628, 0.1248],
+      [0.1260, 0.1873],
+      [0.1885, 0.2500],
+      [0.2515, 0.3125],
+      [0.3140, 0.3750],
+      [0.3760, 0.4368],
+      [0.4385, 0.4992],
+      [0.5002, 0.5610],
+      [0.5620, 0.6235],
+      [0.6245, 0.6855],
+      [0.6870, 0.8110], // Double-width Mythic
+      [0.8125, 0.8735],
+      [0.8750, 0.9975], // Double-width Mythic
+    ];
+    const band3 = band3Spans.map(([x0, x1]) =>
+      SpriteAtlasSlicer.cropRect(c1, W * x0, H * 0.225, W * (x1 - x0), H * 0.102, true)
+    );
 
     // Band 4: 7 Major Deep-Water Giants & Bosses left-to-right across exact column spans
     const bossSpans = [
@@ -966,7 +1459,9 @@ export class SheetAssetCatalog {
       sprites.forEach((spr, idx) => {
         const meta = metaList[idx] || [`Specimen #${idx + 1}`, 1.2, 15, defaultRarity];
         const [name, baseWeight, baseGold, fourth, fifth, sixth] = meta;
-        const rarityId = category === 'junk' ? 'junk' : category === 'artifact' ? 'artifact' : (fourth || defaultRarity);
+        const rarityId = category === 'junk' ? 'junk' : category === 'artifact' ? 'rare' : (fourth || defaultRarity);
+        const rIdx = rarityIdxById(rarityId);
+        const tier = RARITY_TIERS[rIdx] || RARITY_TIERS[1];
         this.lootCatalog.push({
           id: `${category}_${this.lootCatalog.length}_${idx}`,
           name,
@@ -977,7 +1472,13 @@ export class SheetAssetCatalog {
           rainBoost: category === 'fish' ? Boolean(fifth) : false,
           nightBoost: category === 'fish' ? Boolean(sixth) : false,
           rarityId,
-          rarityIndex: rarityIdxById(rarityId),
+          rarityName: tier.name,
+          rarityColor: tier.color,
+          rarityIndex: rIdx,
+          stars: tier.stars,
+          difficulty: tier.difficulty,
+          fightTime: tier.fightTime,
+          minZone: tier.minZone,
           baseWeight: baseWeight || 1.0,
           baseGold: baseGold || 10,
           forceTiny,
@@ -993,10 +1494,10 @@ export class SheetAssetCatalog {
     registerGroup(this.sheet1.band4Fry, SHEET1_BAND4_FRY_NAMES, 'fish', 'common', true);
     registerGroup(this.sheet1.band5Junk, SHEET1_BAND5_JUNK_NAMES, 'junk', 'junk');
 
-    // Register the 15 Grounded Low-Level Coastal Relics as the primary `artifact` (Coastal Find) pool!
+    // Register the 15 Coastal Relics in the `rare` pool (while preserving category: 'artifact'!)
     const lowRelicMap = this.lowRelics || {};
-    const artifactTier = RARITY_TIERS.find((t) => t.id === 'artifact') || RARITY_TIERS[5];
-    const artifactIdx = rarityIdxById('artifact');
+    const artifactTier = RARITY_TIERS.find((t) => t.id === 'rare') || RARITY_TIERS[3];
+    const artifactIdx = rarityIdxById('rare');
     let registeredLowRelics = 0;
     LOW_LEVEL_RELICS_LOOT.forEach(([key, name, baseWeight, baseGold, role]) => {
       const spr = lowRelicMap[key];
@@ -1010,7 +1511,7 @@ export class SheetAssetCatalog {
         scrapYield: 0,
         rainBoost: false,
         nightBoost: false,
-        rarityId: 'artifact',
+        rarityId: 'rare',
         rarityName: artifactTier.name,
         rarityColor: artifactTier.color,
         rarityIndex: artifactIdx,
@@ -1024,7 +1525,7 @@ export class SheetAssetCatalog {
 
     // Fall back to Sheet 1 artifacts ONLY if low-relic PNGs failed to load
     if (registeredLowRelics === 0) {
-      registerGroup(this.sheet1.artifacts, SHEET1_ARTIFACTS_NAMES, 'artifact', 'artifact');
+      registerGroup(this.sheet1.artifacts, SHEET1_ARTIFACTS_NAMES, 'artifact', 'rare');
     }
 
     // Register 18 Bespoke Biome-Themed Fish (Common / Uncommon / Rare for each of the 6 biomes)
@@ -1079,8 +1580,8 @@ export class SheetAssetCatalog {
         fightTime: tier.fightTime,
         minZone: tier.minZone,
         isTinyFry: false,
-        rainFavorite: false,
-        nightFavorite: rIdx >= 10,
+        rainBoost: false,
+        nightBoost: Boolean(extraMeta.nightBoost || key.startsWith('eld_') || key.startsWith('sng_')),
         scrapYield: 0,
         artifactRole: extraMeta.artifactRole || null,
         biomeAffinity: extraMeta.biomeId || null,
@@ -1098,6 +1599,58 @@ export class SheetAssetCatalog {
     });
     BOSS_LEVIATHANS_LOOT.forEach(([key, name, w, g, rId]) => {
       registerCosmic(key, name, w, g, rId, 'fish');
+    });
+
+    // All 158 fish sprites across Sheet-1, biome_fish, and cosmic are natively verified LEFT-facing (справа налево).
+    // Harmonize Sheet-1 sliced icons (clean binary alpha + unified #1c1824 outline ink + 4% breathing room)
+    // so every icon in Chest / Market / Bestiary shares one cohesive graphical style!
+    this.lootCatalog.forEach((entry) => {
+      const spr = entry.sprite;
+      if (!spr || !spr.canvas || spr._iconUnified) return;
+      if (String(entry.id).startsWith('low_') || String(entry.id).startsWith('bf_') || String(entry.id).startsWith('cosmic_')) {
+        spr._iconUnified = true;
+        return;
+      }
+      const src = spr.canvas;
+      const w = src.width;
+      const h = src.height;
+      const pad = Math.max(2, Math.round(Math.max(w, h) * 0.05));
+      const out = document.createElement('canvas');
+      out.width = w + pad * 2;
+      out.height = h + pad * 2;
+      const octx = out.getContext('2d', { willReadFrequently: true });
+      octx.imageSmoothingEnabled = false;
+      octx.drawImage(src, pad, pad);
+      const im = octx.getImageData(0, 0, out.width, out.height);
+      const d = im.data;
+      for (let i = 0; i < d.length; i += 4) {
+        if (d[i + 3] < 96) {
+          d[i + 3] = 0;
+          continue;
+        }
+        d[i + 3] = 255;
+        const r = d[i], g = d[i + 1], b = d[i + 2];
+        const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+        if (lum < 34) {
+          d[i] = Math.round(r * 0.55 + 28 * 0.45);
+          d[i + 1] = Math.round(g * 0.55 + 24 * 0.45);
+          d[i + 2] = Math.round(b * 0.55 + 34 * 0.45);
+        } else {
+          d[i] = Math.max(0, Math.min(255, Math.round((r - 128) * 1.05 + 128)));
+          d[i + 1] = Math.max(0, Math.min(255, Math.round((g - 128) * 1.05 + 128)));
+          d[i + 2] = Math.max(0, Math.min(255, Math.round((b - 128) * 1.05 + 128)));
+        }
+      }
+      octx.putImageData(im, 0, 0);
+      spr.canvas = out;
+      spr.width = out.width;
+      spr.height = out.height;
+      spr.dataUrl = out.toDataURL();
+      if (spr.texture) {
+        spr.texture.dispose();
+        spr.texture = canvasToPixelTexture(out, 1, 1, false);
+      }
+      spr._iconUnified = true;
     });
   }
 
@@ -1392,20 +1945,56 @@ export class SheetAssetCatalog {
       { mergeGap: 4 }
     );
 
-    const splashesAndRipples = SpriteAtlasSlicer.extractSpritesFromRect(
-      c2, W * (1012 / 1376), H * (382 / 768), W * (354 / 1376), H * (112 / 768),
-      { mergeGap: 9, keepMultiPart: true, preserveSoftGlow: true }
+    // Exact 5 splash & ripple frames (prevents merging the 2 wide ripples or detaching a stray bubble)
+    const splashSpans = [
+      [1012, 1068], // [0] Water splash
+      [1070, 1136], // [1] Bubble spray
+      [1140, 1204], // [2] Small ripple
+      [1206, 1276], // [3] Medium ripple
+      [1278, 1366], // [4] Wide ripple
+    ];
+    const splashesAndRipples = splashSpans.map(([x0, x1]) =>
+      SpriteAtlasSlicer.cropRect(
+        c2, W * (x0 / 1376), H * (382 / 768), W * ((x1 - x0) / 1376), H * (112 / 768),
+        true, 1, 1, { keepMultiPart: true, preserveSoftGlow: true }
+      )
     );
 
-    // 6. Bottom Band: 12 Progressive Fish Shadows + 4 Ethereal Deep Shadows + Giant 6-Eyed Sea Serpent!
-    const fishShadowsLeft = SpriteAtlasSlicer.extractSpritesFromRect(
-      c2, W * (14 / 1376), H * (502 / 768), W * (638 / 1376), H * (262 / 768),
-      { mergeGap: 5, minWidth: 18, minHeight: 10, sortMode: 'grid', rowTolerance: 36, keepMultiPart: true, preserveSoftGlow: true }
+    // 6. Bottom Band: Exact 13 Progressive Fish Shadows + 4 Ethereal Deep Shadows + Giant 6-Eyed Sea Serpent!
+    // Explicit boxes prevent multi-fish columns from merging into vertical towers!
+    const progressiveShadowBoxes = [
+      [14, 516, 154, 586],   // [0] Plain purple
+      [160, 516, 304, 586],  // [1] Deep purple
+      [314, 516, 468, 586],  // [2] Glowing golden-eye (Rare)
+      [486, 516, 646, 586],  // [3] Bright starburst-eye (Epic/Rare)
+      [14, 594, 154, 654],   // [4] Teal common
+      [160, 594, 304, 654],  // [5] Glowing cyan-rim
+      [314, 594, 468, 654],  // [6] Glowing cyan-eye
+      [486, 594, 646, 650],  // [7] Crimson-rim epic
+      [160, 658, 274, 708],  // [8] Small dark glowing
+      [160, 710, 274, 754],  // [9] Tiny cyan
+      [292, 662, 468, 754],  // [10] Ethereal-fin rare
+      [486, 652, 646, 702],  // [11] Bioluminescent cyan-striped
+      [486, 704, 646, 754],  // [12] Golden-spotted legendary
+    ];
+    const fishShadowsLeft = progressiveShadowBoxes.map(([x0, y0, x1, y1]) =>
+      SpriteAtlasSlicer.cropRect(
+        c2, W * (x0 / 1376), H * (y0 / 768), W * ((x1 - x0) / 1376), H * ((y1 - y0) / 768),
+        true, 1, 1, { keepMultiPart: false, preserveSoftGlow: false }
+      )
     );
 
-    const etherealShadows = SpriteAtlasSlicer.extractSpritesFromRect(
-      c2, W * (680 / 1376), H * (502 / 768), W * (352 / 1376), H * (262 / 768),
-      { mergeGap: 6, minWidth: 22, minHeight: 14, sortMode: 'grid', rowTolerance: 48, keepMultiPart: true, preserveSoftGlow: true }
+    const etherealShadowBoxes = [
+      [698, 520, 792, 572],  // [0] Small void fish
+      [840, 516, 1016, 606], // [1] Cyan-wisp predator
+      [682, 582, 868, 656],  // [2] Violet-wisp swimmer
+      [696, 640, 1018, 758], // [3] Giant 4-eyed abyssal wisp
+    ];
+    const etherealShadows = etherealShadowBoxes.map(([x0, y0, x1, y1]) =>
+      SpriteAtlasSlicer.cropRect(
+        c2, W * (x0 / 1376), H * (y0 / 768), W * ((x1 - x0) / 1376), H * ((y1 - y0) / 768),
+        true, 1, 1, { keepMultiPart: true, preserveSoftGlow: true }
+      )
     );
 
     const seaSerpentBoss = SpriteAtlasSlicer.cropRect(
@@ -1482,11 +2071,12 @@ export class SheetAssetCatalog {
     const reelingRod = extractGroupGrid(856 / 1376, 1122 / 1376, b1Y0, b1Y1, 5);
 
     const triumphPoses = SpriteAtlasSlicer.extractSpritesFromRect(
-      c3, W * (1126 / 1376), H * b1Y0, W * (162 / 1376), H * (b1Y1 - b1Y0),
+      c3, W * (1126 / 1376), H * b1Y0, W * (242 / 1376), H * (b1Y1 - b1Y0),
       { mergeGap: 4, minWidth: 14, minHeight: 24, sortMode: 'x' }
     );
     const triumphStarburst = SpriteAtlasSlicer.cropRect(
-      c3, W * (1292 / 1376), H * (156 / 768), W * (72 / 1376), H * (82 / 768), true
+      c3, W * (1292 / 1376), H * (156 / 768), W * (72 / 1376), H * (82 / 768),
+      true, 1, 1, { keepMultiPart: true }
     );
 
     // Pre-generate horizontally mirrored WALK LEFT frames so scale/UV stays crisp
@@ -1514,12 +2104,59 @@ export class SheetAssetCatalog {
     const tensionFrameRaw = SpriteAtlasSlicer.cropRect(
       c3, W * (32 / 1376), H * (324 / 768), W * (382 / 1376), H * (92 / 768), true
     );
-    // Slice the green fish cursor & red danger triangle right out of the Sheet 3 tension bar demo!
-    const tensionFishCursor = SpriteAtlasSlicer.cropRect(
-      c3, W * (178 / 1376), H * (352 / 768), W * (68 / 1376), H * (38 / 768), true
+    // Slice the green fish cursor & red danger triangle right out of the Sheet 3 tension bar demo,
+    // and flood-fill strip their solid green/red bar background from corners so they aren't opaque boxes!
+    const stripBorderBg = (spr, tolSq = 2800) => {
+      if (!spr || !spr.canvas) return spr;
+      const sc = document.createElement('canvas');
+      sc.width = spr.canvas.width;
+      sc.height = spr.canvas.height;
+      const sctx = sc.getContext('2d', { willReadFrequently: true });
+      sctx.drawImage(spr.canvas, 0, 0);
+      const im = sctx.getImageData(0, 0, sc.width, sc.height);
+      const d = im.data;
+      const w = sc.width, h = sc.height;
+      const bgR = d[0], bgG = d[1], bgB = d[2];
+      const visited = new Uint8Array(w * h);
+      const q = [];
+      const tryPush = (x, y) => {
+        const idx = y * w + x;
+        if (visited[idx]) return;
+        const p = idx * 4;
+        const dr = d[p] - bgR, dg = d[p + 1] - bgG, db = d[p + 2] - bgB;
+        if (d[p + 3] === 0 || (dr * dr + dg * dg + db * db) <= tolSq) {
+          visited[idx] = 1;
+          q.push(idx);
+        }
+      };
+      for (let x = 0; x < w; x++) { tryPush(x, 0); tryPush(x, h - 1); }
+      for (let y = 0; y < h; y++) { tryPush(0, y); tryPush(w - 1, y); }
+      for (let qi = 0; qi < q.length; qi++) {
+        const cur = q[qi];
+        const cx = cur % w, cy = (cur - cx) / w;
+        d[cur * 4 + 3] = 0;
+        if (cx > 0) tryPush(cx - 1, cy);
+        if (cx < w - 1) tryPush(cx + 1, cy);
+        if (cy > 0) tryPush(cx, cy - 1);
+        if (cy < h - 1) tryPush(cx, cy + 1);
+      }
+      sctx.putImageData(im, 0, 0);
+      if (spr.texture) spr.texture.dispose();
+      return {
+        canvas: sc,
+        texture: canvasToPixelTexture(sc, 1, 1, false),
+        dataUrl: sc.toDataURL(),
+        width: w,
+        height: h,
+      };
+    };
+    const tensionFishCursor = stripBorderBg(
+      SpriteAtlasSlicer.cropRect(c3, W * (178 / 1376), H * (352 / 768), W * (68 / 1376), H * (38 / 768), true, 1, 1, { keepMultiPart: true }),
+      3400
     );
-    const tensionDangerTri = SpriteAtlasSlicer.cropRect(
-      c3, W * (356 / 1376), H * (353 / 768), W * (34 / 1376), H * (34 / 768), true
+    const tensionDangerTri = stripBorderBg(
+      SpriteAtlasSlicer.cropRect(c3, W * (356 / 1376), H * (353 / 768), W * (34 / 1376), H * (34 / 768), true, 1, 1, { keepMultiPart: true }),
+      3600
     );
     const tensionVertGauge = SpriteAtlasSlicer.cropRect(
       c3, W * (420 / 1376), H * (316 / 768), W * (34 / 1376), H * (112 / 768), true
@@ -1550,17 +2187,17 @@ export class SheetAssetCatalog {
       };
     })();
 
-    // Exclamation Popups & Badges
-    const alertRed = SpriteAtlasSlicer.cropRect(c3, W * (574 / 1376), H * (308 / 768), W * (92 / 1376), H * (76 / 768), true);
-    const alertYellow = SpriteAtlasSlicer.cropRect(c3, W * (674 / 1376), H * (308 / 768), W * (90 / 1376), H * (76 / 768), true);
-    const alertBlue = SpriteAtlasSlicer.cropRect(c3, W * (770 / 1376), H * (308 / 768), W * (90 / 1376), H * (76 / 768), true);
+    // Exclamation Popups & Badges (keepMultiPart: true preserves burst rays & floating stars!)
+    const alertRed = SpriteAtlasSlicer.cropRect(c3, W * (574 / 1376), H * (308 / 768), W * (92 / 1376), H * (76 / 768), true, 1, 1, { keepMultiPart: true });
+    const alertYellow = SpriteAtlasSlicer.cropRect(c3, W * (674 / 1376), H * (308 / 768), W * (90 / 1376), H * (76 / 768), true, 1, 1, { keepMultiPart: true });
+    const alertBlue = SpriteAtlasSlicer.cropRect(c3, W * (770 / 1376), H * (308 / 768), W * (90 / 1376), H * (76 / 768), true, 1, 1, { keepMultiPart: true });
 
-    const badgeHold = SpriteAtlasSlicer.cropRect(c3, W * (570 / 1376), H * (384 / 768), W * (96 / 1376), H * (50 / 768), true);
-    const badgeHit = SpriteAtlasSlicer.cropRect(c3, W * (672 / 1376), H * (384 / 768), W * (92 / 1376), H * (50 / 768), true);
-    const badgePull = SpriteAtlasSlicer.cropRect(c3, W * (768 / 1376), H * (384 / 768), W * (94 / 1376), H * (50 / 768), true);
+    const badgeHold = SpriteAtlasSlicer.cropRect(c3, W * (570 / 1376), H * (384 / 768), W * (96 / 1376), H * (50 / 768), true, 1, 1, { keepMultiPart: true });
+    const badgeHit = SpriteAtlasSlicer.cropRect(c3, W * (672 / 1376), H * (384 / 768), W * (92 / 1376), H * (50 / 768), true, 1, 1, { keepMultiPart: true });
+    const badgePull = SpriteAtlasSlicer.cropRect(c3, W * (768 / 1376), H * (384 / 768), W * (94 / 1376), H * (50 / 768), true, 1, 1, { keepMultiPart: true });
 
-    const levelUpBlue = SpriteAtlasSlicer.cropRect(c3, W * (880 / 1376), H * (308 / 768), W * (168 / 1376), H * (68 / 768), true);
-    const levelUpRed = SpriteAtlasSlicer.cropRect(c3, W * (880 / 1376), H * (376 / 768), W * (168 / 1376), H * (60 / 768), true);
+    const levelUpBlue = SpriteAtlasSlicer.cropRect(c3, W * (880 / 1376), H * (308 / 768), W * (168 / 1376), H * (68 / 768), true, 1, 1, { keepMultiPart: true });
+    const levelUpRed = SpriteAtlasSlicer.cropRect(c3, W * (880 / 1376), H * (376 / 768), W * (168 / 1376), H * (60 / 768), true, 1, 1, { keepMultiPart: true });
 
     // HUD Individual Hearts, Coins & Backpack (sliced per-heart so adjacent 1px hearts never merge into a strip!)
     const heartFull = SpriteAtlasSlicer.cropRect(c3, W * (1090 / 1376), H * (310 / 768), W * (26 / 1376), H * (28 / 768), true);
@@ -1578,14 +2215,27 @@ export class SheetAssetCatalog {
       c3, W * (302 / 1376), H * (510 / 768), W * (122 / 1376), H * (96 / 768),
       { mergeGap: 2, sortMode: 'grid', rowTolerance: 28 }
     );
-    const hooks = SpriteAtlasSlicer.extractSpritesFromRect(
-      c3, W * (426 / 1376), H * (510 / 768), W * (120 / 1376), H * (96 / 768),
-      { mergeGap: 3, sortMode: 'grid', rowTolerance: 28 }
-    );
-    const lines = SpriteAtlasSlicer.extractSpritesFromRect(
-      c3, W * (548 / 1376), H * (510 / 768), W * (62 / 1376), H * (96 / 768),
-      { mergeGap: 2, sortMode: 'grid', rowTolerance: 28 }
-    );
+    // Exact hooks (3) vs line spools (3) separation so green spool never leaks into hooks!
+    const hooks = [
+      ...SpriteAtlasSlicer.extractSpritesFromRect(
+        c3, W * (426 / 1376), H * (510 / 768), W * (120 / 1376), H * (48 / 768),
+        { mergeGap: 3, sortMode: 'x' }
+      ),
+      ...SpriteAtlasSlicer.extractSpritesFromRect(
+        c3, W * (426 / 1376), H * (558 / 768), W * (68 / 1376), H * (48 / 768),
+        { mergeGap: 3, sortMode: 'x', keepMultiPart: true }
+      ),
+    ];
+    const lines = [
+      ...SpriteAtlasSlicer.extractSpritesFromRect(
+        c3, W * (548 / 1376), H * (510 / 768), W * (62 / 1376), H * (48 / 768),
+        { mergeGap: 2, sortMode: 'x' }
+      ),
+      ...SpriteAtlasSlicer.extractSpritesFromRect(
+        c3, W * (496 / 1376), H * (558 / 768), W * (114 / 1376), H * (48 / 768),
+        { mergeGap: 2, sortMode: 'x' }
+      ),
+    ];
 
     const baits = SpriteAtlasSlicer.extractSpritesFromRect(
       c3, W * (618 / 1376), H * (510 / 768), W * (486 / 1376), H * (96 / 768), { mergeGap: 4 }

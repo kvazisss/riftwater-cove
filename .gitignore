@@ -1,0 +1,11 @@
+node_modules/
+dist/
+raw_sources/
+versions/
+Riftwater_Cove_Audit_Report.pdf
+Gemini_Generated_Image_*.jpeg
+.DS_Store
+Thumbs.db
+*.log
+.env
+.env.*

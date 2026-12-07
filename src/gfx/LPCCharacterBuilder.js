@@ -329,7 +329,7 @@ function buildSeatedBoatStrip(idleStrip, thrustStrip) {
 
 export class LPCCharacterBuilder {
   static async loadSmoothPlayerAnimations(basePath = './assets/lpc') {
-    const anims = ['walk', 'run', 'idle', 'shoot', 'slash', 'thrust', 'emote'];
+    const anims = ['walk', 'thrust', 'emote'];
     const parts = ['body', 'head', 'eyes', 'hair', 'cap', 'shirt', 'pants', 'boots'];
 
     const requests = {};
@@ -339,11 +339,7 @@ export class LPCCharacterBuilder {
       }
     }
     requests.jacket_walk = loadImg(`${basePath}/jacket_walk.png`);
-    requests.jacket_shoot = loadImg(`${basePath}/jacket_shoot.png`);
-    requests.jacket_slash = loadImg(`${basePath}/jacket_slash.png`);
     requests.jacket_thrust = loadImg(`${basePath}/jacket_thrust.png`);
-    requests.rod_bg = loadImg(`${basePath}/rod_bg.png`);
-    requests.rod_fg = loadImg(`${basePath}/rod_fg.png`);
 
     const keys = Object.keys(requests);
     const imgs = await Promise.all(keys.map((k) => requests[k]));
@@ -379,9 +375,10 @@ export class LPCCharacterBuilder {
       return [body, head, eyes, pants, boots, shirt, jacket, hair, cap];
     };
 
-    // 1. 8-Frame Seamless Walk Loop (LPC frames 1..8 exclude the duplicate standing frame 0 -> buttery smooth!)
+    // 1. 8-Frame Seamless Walk Loop (reuse prepared walk layers for both walk & idle!)
+    const walkLayers = prepareAnimLayers('walk', true);
     const walk = buildDirectionalStrip({
-      layers: prepareAnimLayers('walk', true),
+      layers: walkLayers,
       cols: 9,
       frameIndices: [1, 2, 3, 4, 5, 6, 7, 8],
     });
@@ -391,7 +388,7 @@ export class LPCCharacterBuilder {
 
     // 3. Crisp Standing Idle (uses jacketed neutral walk frame 0 so coat NEVER blinks off while standing!)
     const idleStand = buildDirectionalStrip({
-      layers: prepareAnimLayers('walk', true),
+      layers: walkLayers,
       cols: 9,
       frameIndices: [0],
     });
@@ -414,15 +411,7 @@ export class LPCCharacterBuilder {
 
     // Use the complete two-handed thrust strip for casting too so coat & arms NEVER vanish!
     const castStrip = reelStrip;
-
-    // Legacy combined fishing strip (fallback)
-    const fishing = loaded.body_shoot && loaded.rod_fg
-      ? buildFishingActionStrip({
-          charLayers: prepareAnimLayers('shoot', true),
-          rodBg: loaded.rod_bg,
-          rodFg: loaded.rod_fg,
-        })
-      : null;
+    const fishing = null;
 
     // 5. Joyful Arms-Raised Triumph Celebration (emote facing down!)
     const emoteStrip = loaded.body_emote

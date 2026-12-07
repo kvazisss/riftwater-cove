@@ -1,0 +1,673 @@
+{
+  "source": "public/Gemini_Generated_Image_47.jpeg",
+  "sourceSize": {
+    "width": 1376,
+    "height": 768
+  },
+  "count": 39,
+  "sprites": [
+    {
+      "id": "cabin_v2",
+      "name": "Хижина рыбака",
+      "category": "buildings",
+      "row": 1,
+      "file": "assets/sprites_v2/cabin_v2.png",
+      "width": 212,
+      "height": 270,
+      "anchorX": 0.5,
+      "anchorY": 1.0,
+      "sourceBox": [
+        63,
+        5,
+        272,
+        272
+      ]
+    },
+    {
+      "id": "tile_grass_plain",
+      "name": "Трава (чистая)",
+      "category": "tiles",
+      "row": 2,
+      "file": "assets/sprites_v2/tile_grass_plain.png",
+      "width": 74,
+      "height": 74,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "sourceBox": [
+        36,
+        288,
+        109,
+        361
+      ]
+    },
+    {
+      "id": "tile_grass_clover",
+      "name": "Трава с клевером",
+      "category": "tiles",
+      "row": 2,
+      "file": "assets/sprites_v2/tile_grass_clover.png",
+      "width": 74,
+      "height": 74,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "sourceBox": [
+        116,
+        288,
+        189,
+        361
+      ]
+    },
+    {
+      "id": "tile_grass_flowers",
+      "name": "Трава с цветами",
+      "category": "tiles",
+      "row": 2,
+      "file": "assets/sprites_v2/tile_grass_flowers.png",
+      "width": 74,
+      "height": 74,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "sourceBox": [
+        196,
+        288,
+        269,
+        361
+      ]
+    },
+    {
+      "id": "tile_path_left",
+      "name": "Дорожка (левый край)",
+      "category": "tiles",
+      "row": 2,
+      "file": "assets/sprites_v2/tile_path_left.png",
+      "width": 74,
+      "height": 74,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "sourceBox": [
+        276,
+        288,
+        349,
+        361
+      ]
+    },
+    {
+      "id": "tile_path_right",
+      "name": "Дорожка (правый край)",
+      "category": "tiles",
+      "row": 2,
+      "file": "assets/sprites_v2/tile_path_right.png",
+      "width": 74,
+      "height": 74,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "sourceBox": [
+        356,
+        288,
+        428,
+        361
+      ]
+    },
+    {
+      "id": "tile_stone_1",
+      "name": "Каменная плитка 1",
+      "category": "tiles",
+      "row": 2,
+      "file": "assets/sprites_v2/tile_stone_1.png",
+      "width": 74,
+      "height": 74,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "sourceBox": [
+        435,
+        288,
+        508,
+        361
+      ]
+    },
+    {
+      "id": "tile_stone_2",
+      "name": "Каменная плитка 2",
+      "category": "tiles",
+      "row": 2,
+      "file": "assets/sprites_v2/tile_stone_2.png",
+      "width": 74,
+      "height": 74,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "sourceBox": [
+        515,
+        288,
+        588,
+        361
+      ]
+    },
+    {
+      "id": "tile_corner_left",
+      "name": "Угол трава-земля (левый)",
+      "category": "tiles",
+      "row": 2,
+      "file": "assets/sprites_v2/tile_corner_left.png",
+      "width": 74,
+      "height": 74,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "sourceBox": [
+        595,
+        288,
+        668,
+        361
+      ]
+    },
+    {
+      "id": "tile_corner_right",
+      "name": "Угол трава-земля (правый)",
+      "category": "tiles",
+      "row": 2,
+      "file": "assets/sprites_v2/tile_corner_right.png",
+      "width": 74,
+      "height": 74,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "sourceBox": [
+        691,
+        288,
+        764,
+        361
+      ]
+    },
+    {
+      "id": "tree_pine_tall",
+      "name": "Высокая ель",
+      "category": "trees",
+      "row": 3,
+      "file": "assets/sprites_v2/tree_pine_tall.png",
+      "width": 126,
+      "height": 222,
+      "anchorX": 0.5,
+      "anchorY": 1.0,
+      "sourceBox": [
+        37,
+        371,
+        160,
+        590
+      ]
+    },
+    {
+      "id": "tree_pine_med",
+      "name": "Средняя ель",
+      "category": "trees",
+      "row": 3,
+      "file": "assets/sprites_v2/tree_pine_med.png",
+      "width": 120,
+      "height": 205,
+      "anchorX": 0.5,
+      "anchorY": 1.0,
+      "sourceBox": [
+        188,
+        388,
+        305,
+        590
+      ]
+    },
+    {
+      "id": "tree_oak",
+      "name": "Золотисто-зелёный дуб",
+      "category": "trees",
+      "row": 3,
+      "file": "assets/sprites_v2/tree_oak.png",
+      "width": 172,
+      "height": 189,
+      "anchorX": 0.5,
+      "anchorY": 1.0,
+      "sourceBox": [
+        332,
+        401,
+        501,
+        587
+      ]
+    },
+    {
+      "id": "tree_autumn",
+      "name": "Осеннее дерево",
+      "category": "trees",
+      "row": 3,
+      "file": "assets/sprites_v2/tree_autumn.png",
+      "width": 166,
+      "height": 196,
+      "anchorX": 0.5,
+      "anchorY": 1.0,
+      "sourceBox": [
+        520,
+        397,
+        683,
+        590
+      ]
+    },
+    {
+      "id": "prop_mossy_log",
+      "name": "Замшелое бревно с грибами",
+      "category": "nature",
+      "row": 3,
+      "file": "assets/sprites_v2/prop_mossy_log.png",
+      "width": 142,
+      "height": 95,
+      "anchorX": 0.5,
+      "anchorY": 0.92,
+      "sourceBox": [
+        691,
+        498,
+        830,
+        590
+      ]
+    },
+    {
+      "id": "prop_stump",
+      "name": "Пень",
+      "category": "nature",
+      "row": 3,
+      "file": "assets/sprites_v2/prop_stump.png",
+      "width": 106,
+      "height": 94,
+      "anchorX": 0.5,
+      "anchorY": 0.95,
+      "sourceBox": [
+        847,
+        499,
+        950,
+        590
+      ]
+    },
+    {
+      "id": "bush_berries",
+      "name": "Куст с красными ягодами",
+      "category": "nature",
+      "row": 3,
+      "file": "assets/sprites_v2/bush_berries.png",
+      "width": 74,
+      "height": 81,
+      "anchorX": 0.5,
+      "anchorY": 0.95,
+      "sourceBox": [
+        968,
+        512,
+        1039,
+        590
+      ]
+    },
+    {
+      "id": "bush_flowers",
+      "name": "Куст с жёлтыми цветами",
+      "category": "nature",
+      "row": 3,
+      "file": "assets/sprites_v2/bush_flowers.png",
+      "width": 71,
+      "height": 83,
+      "anchorX": 0.5,
+      "anchorY": 0.95,
+      "sourceBox": [
+        1051,
+        510,
+        1119,
+        590
+      ]
+    },
+    {
+      "id": "bush_green",
+      "name": "Зелёный куст",
+      "category": "nature",
+      "row": 3,
+      "file": "assets/sprites_v2/bush_green.png",
+      "width": 76,
+      "height": 76,
+      "anchorX": 0.5,
+      "anchorY": 0.95,
+      "sourceBox": [
+        1131,
+        516,
+        1204,
+        589
+      ]
+    },
+    {
+      "id": "prop_boulder_fern",
+      "name": "Замшелый валун с папоротником",
+      "category": "nature",
+      "row": 3,
+      "file": "assets/sprites_v2/prop_boulder_fern.png",
+      "width": 127,
+      "height": 101,
+      "anchorX": 0.5,
+      "anchorY": 0.95,
+      "sourceBox": [
+        1218,
+        492,
+        1342,
+        590
+      ]
+    },
+    {
+      "id": "npc_barnaby",
+      "name": "NPC-рыбак Барнаби",
+      "category": "characters",
+      "row": 4,
+      "file": "assets/sprites_v2/npc_barnaby.png",
+      "width": 86,
+      "height": 147,
+      "anchorX": 0.5,
+      "anchorY": 1.0,
+      "sourceBox": [
+        55,
+        602,
+        138,
+        746
+      ]
+    },
+    {
+      "id": "player_angler",
+      "name": "Игрок-рыбак",
+      "category": "characters",
+      "row": 4,
+      "file": "assets/sprites_v2/player_angler.png",
+      "width": 82,
+      "height": 146,
+      "anchorX": 0.5,
+      "anchorY": 1.0,
+      "sourceBox": [
+        169,
+        602,
+        248,
+        745
+      ]
+    },
+    {
+      "id": "prop_chest",
+      "name": "Сундук",
+      "category": "props",
+      "row": 4,
+      "file": "assets/sprites_v2/prop_chest.png",
+      "width": 120,
+      "height": 95,
+      "anchorX": 0.5,
+      "anchorY": 1.0,
+      "sourceBox": [
+        284,
+        654,
+        401,
+        746
+      ]
+    },
+    {
+      "id": "prop_barrels",
+      "name": "Пара бочек",
+      "category": "props",
+      "row": 4,
+      "file": "assets/sprites_v2/prop_barrels.png",
+      "width": 113,
+      "height": 114,
+      "anchorX": 0.5,
+      "anchorY": 1.0,
+      "sourceBox": [
+        430,
+        634,
+        540,
+        745
+      ]
+    },
+    {
+      "id": "prop_crates",
+      "name": "Стопка из 3 ящиков",
+      "category": "props",
+      "row": 4,
+      "file": "assets/sprites_v2/prop_crates.png",
+      "width": 106,
+      "height": 102,
+      "anchorX": 0.5,
+      "anchorY": 1.0,
+      "sourceBox": [
+        567,
+        646,
+        670,
+        745
+      ]
+    },
+    {
+      "id": "prop_signpost",
+      "name": "Деревянный указатель",
+      "category": "props",
+      "row": 4,
+      "file": "assets/sprites_v2/prop_signpost.png",
+      "width": 89,
+      "height": 143,
+      "anchorX": 0.5,
+      "anchorY": 1.0,
+      "sourceBox": [
+        802,
+        601,
+        888,
+        741
+      ]
+    },
+    {
+      "id": "prop_cattails_1",
+      "name": "Камыши (вариант 1)",
+      "category": "water_flora",
+      "row": 4,
+      "file": "assets/sprites_v2/prop_cattails_1.png",
+      "width": 57,
+      "height": 117,
+      "anchorX": 0.5,
+      "anchorY": 1.0,
+      "sourceBox": [
+        900,
+        627,
+        954,
+        741
+      ]
+    },
+    {
+      "id": "prop_cattails_2",
+      "name": "Камыши (вариант 2)",
+      "category": "water_flora",
+      "row": 4,
+      "file": "assets/sprites_v2/prop_cattails_2.png",
+      "width": 53,
+      "height": 116,
+      "anchorX": 0.5,
+      "anchorY": 1.0,
+      "sourceBox": [
+        973,
+        627,
+        1023,
+        740
+      ]
+    },
+    {
+      "id": "lilypad_medium",
+      "name": "Кувшинка (средняя)",
+      "category": "water_flora",
+      "row": 4,
+      "file": "assets/sprites_v2/lilypad_medium.png",
+      "width": 59,
+      "height": 49,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "sourceBox": [
+        1048,
+        634,
+        1104,
+        680
+      ]
+    },
+    {
+      "id": "lilypad_white_flower",
+      "name": "Кувшинка с белым цветком",
+      "category": "water_flora",
+      "row": 4,
+      "file": "assets/sprites_v2/lilypad_white_flower.png",
+      "width": 65,
+      "height": 53,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "sourceBox": [
+        1045,
+        691,
+        1107,
+        741
+      ]
+    },
+    {
+      "id": "lilypad_large",
+      "name": "Большая кувшинка",
+      "category": "water_flora",
+      "row": 4,
+      "file": "assets/sprites_v2/lilypad_large.png",
+      "width": 74,
+      "height": 51,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "sourceBox": [
+        1135,
+        693,
+        1206,
+        741
+      ]
+    },
+    {
+      "id": "lilypad_pink_lotus",
+      "name": "Кувшинка с розовым лотосом",
+      "category": "water_flora",
+      "row": 4,
+      "file": "assets/sprites_v2/lilypad_pink_lotus.png",
+      "width": 50,
+      "height": 40,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "sourceBox": [
+        1195,
+        666,
+        1242,
+        703
+      ]
+    },
+    {
+      "id": "lilypad_small_1",
+      "name": "Малая кувшинка 1",
+      "category": "water_flora",
+      "row": 4,
+      "file": "assets/sprites_v2/lilypad_small_1.png",
+      "width": 46,
+      "height": 31,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "sourceBox": [
+        1135,
+        616,
+        1178,
+        644
+      ]
+    },
+    {
+      "id": "lilypad_small_2",
+      "name": "Малая кувшинка 2",
+      "category": "water_flora",
+      "row": 4,
+      "file": "assets/sprites_v2/lilypad_small_2.png",
+      "width": 41,
+      "height": 35,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "sourceBox": [
+        1197,
+        616,
+        1235,
+        648
+      ]
+    },
+    {
+      "id": "lilypad_small_3",
+      "name": "Малая кувшинка 3",
+      "category": "water_flora",
+      "row": 4,
+      "file": "assets/sprites_v2/lilypad_small_3.png",
+      "width": 47,
+      "height": 32,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "sourceBox": [
+        1135,
+        658,
+        1179,
+        687
+      ]
+    },
+    {
+      "id": "decal_lilypad_mini_trio",
+      "name": "Мелкие листья кувшинок (группа)",
+      "category": "water_flora",
+      "row": 4,
+      "file": "assets/sprites_v2/decal_lilypad_mini_trio.png",
+      "width": 84,
+      "height": 52,
+      "anchorX": 0.5,
+      "anchorY": 0.5,
+      "sourceBox": [
+        1260,
+        608,
+        1341,
+        657
+      ]
+    },
+    {
+      "id": "decal_mushroom_small",
+      "name": "Мухомор (малый)",
+      "category": "decals",
+      "row": 4,
+      "file": "assets/sprites_v2/decal_mushroom_small.png",
+      "width": 25,
+      "height": 25,
+      "anchorX": 0.5,
+      "anchorY": 1.0,
+      "sourceBox": [
+        1269,
+        673,
+        1291,
+        695
+      ]
+    },
+    {
+      "id": "decal_mushroom_large",
+      "name": "Мухомор (крупный)",
+      "category": "decals",
+      "row": 4,
+      "file": "assets/sprites_v2/decal_mushroom_large.png",
+      "width": 32,
+      "height": 33,
+      "anchorX": 0.5,
+      "anchorY": 1.0,
+      "sourceBox": [
+        1261,
+        712,
+        1290,
+        742
+      ]
+    },
+    {
+      "id": "decal_wildflowers",
+      "name": "Полевые цветы (кустик)",
+      "category": "decals",
+      "row": 4,
+      "file": "assets/sprites_v2/decal_wildflowers.png",
+      "width": 46,
+      "height": 56,
+      "anchorX": 0.5,
+      "anchorY": 1.0,
+      "sourceBox": [
+        1294,
+        680,
+        1337,
+        733
+      ]
+    }
+  ]
+}

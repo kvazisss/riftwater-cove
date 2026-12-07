@@ -169,23 +169,8 @@ export class LakePopulation {
           }
 
           float lum = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
-          // Crisp underwater silhouette tint (dark navy fill in abyss, deep cerulean-teal in mid-water)
-          vec3 silhouetteRgb = mix(uWaterColor * 0.26, uWaterColor * 0.44, clamp(lum * 0.85, 0.0, 1.0));
-
-          // Rare Deep Abyssal Leviathan 1-2px Cyan or Gold Eye Glint!
-          if (uEyeGlint > 0.5) {
-            float headU = uHeadLeft > 0.5 ? vUv.x : (1.0 - vUv.x);
-            bool inEye = (headU > 0.17 && headU < 0.215 && vUv.y > 0.54 && vUv.y < 0.61);
-            if (inEye) {
-              float pulse = 0.72 + 0.28 * sin(uTime * 2.2 + uPhase);
-              gl_FragColor = vec4(uEyeColor * pulse, 0.88);
-              return;
-            }
-          }
-
-          if (uRarityRim > 0.01 && lum > 0.62) {
-            silhouetteRgb = mix(silhouetteRgb, uRarityColor, 0.55);
-          }
+          // Clean, uniform underwater fish silhouette tint (no stray bright blocks or detached artifacts)
+          vec3 silhouetteRgb = mix(uWaterColor * 0.24, uWaterColor * 0.38, clamp(lum * 0.75, 0.0, 1.0));
           gl_FragColor = vec4(silhouetteRgb, tex.a * uOpacity);
         }
       `,
@@ -216,16 +201,20 @@ export class LakePopulation {
     const deepSil = prog[3] || prog[2] || prog[0];
     if (!baseSil) return;
 
-    // Pick colorful small fish sprites from the catalog for the bright turquoise Shallow Zone!
-    const smallColorfulFish = (this.catalog?.lootCatalog || [])
-      .filter((it) => it.category === 'fish' && it.rarityIndex >= 1 && it.rarityIndex <= 3 && it.sprite?.texture)
+    // Pick biome-native small fish sprites for the Shallow Zone (never green river perch swimming in lava!)
+    const biomeNativeFish = (this.catalog?.lootCatalog || [])
+      .filter((it) => it.category === 'fish' && it.biomeId === biome?.id && it.rarityIndex >= 1 && it.rarityIndex <= 3 && it.sprite?.texture);
+    const smallColorfulFish = (biomeNativeFish.length > 0
+      ? biomeNativeFish
+      : (this.catalog?.lootCatalog || []).filter((it) => it.category === 'fish' && it.rarityIndex >= 1 && it.rarityIndex <= 3 && it.sprite?.texture)
+    )
       .slice(0, 6)
       .map((it) => it.sprite);
     const crabSpr = this.createPixelCrabSprite();
+    const isMoltenOrVoid = biome?.id === 'chasm' || biome?.id === 'void';
 
     // -------------------------------------------------------------------------
-    // 1. SHALLOW ZONE (~35% width, distShore 1.1..4.3): Colorful Small Fish & Shoreline Crabs
-    //    Strictly clamped inside the shallow turquoise band (#4fd1c5) — never enters abyss!
+    // 1. SHALLOW ZONE (~35% width, distShore 1.1..4.3): Biome-Native Shallow Fish & Coastal Crabs
     // -------------------------------------------------------------------------
     [
       { spr: smallColorfulFish[0] || baseSil, minOff: 1.3, maxOff: 3.9, zMin: -5.2, zMax: -1.4, h: 0.48, spd: 0.40, color: Boolean(smallColorfulFish[0]) },
@@ -245,8 +234,8 @@ export class LakePopulation {
         speed: sc.spd,
         headAtLeft: sc.color ? true : false,
         waterColor: shallowWaterCol,
-        submergeMix: sc.color ? 0.24 : 0.80,
-        opacity: sc.color ? 0.84 : 0.46,
+        submergeMix: sc.color ? (isMoltenOrVoid ? 0.52 : 0.24) : 0.80,
+        opacity: sc.color ? (isMoltenOrVoid ? 0.72 : 0.84) : 0.46,
         castBedShadow: false,
         rarityTier: 0,
         rarityAuraColor: null,
@@ -256,34 +245,36 @@ export class LakePopulation {
       });
     });
 
-    // 2 Shoreline Crabs scuttling gently along the sunlit shallow sandy bed!
-    [
-      { minOff: 1.15, maxOff: 2.85, zMin: -4.2, zMax: -1.2, spd: 0.15 },
-      { minOff: 1.25, maxOff: 3.10, zMin: 2.2,  zMax: 5.6,  spd: 0.14 },
-    ].forEach((cr, i) => {
-      this.spawnAnimatedSwimmer(crabSpr, {
-        seed: 51 + i * 17,
-        minOffset: cr.minOff,
-        maxOffset: cr.maxOff,
-        zMin: cr.zMin,
-        zMax: cr.zMax,
-        heightWorld: 0.36,
-        layerY: 0.075,
-        altitude: 0.04,
-        speed: cr.spd,
-        headAtLeft: false,
-        waterColor: shallowWaterCol,
-        submergeMix: 0.18,
-        opacity: 0.88,
-        castBedShadow: false,
-        rarityTier: 0,
-        rarityAuraColor: null,
-        rarityRim: 0.0,
-        isDeepBoss: false,
-        preserveColor: true,
-        isCrab: true,
+    // Shoreline Crabs ONLY in sunlit sandy coastal biomes (never inside ice, lava, or cosmic void!)
+    if (biome?.id === 'peninsula' || biome?.id === 'atoll') {
+      [
+        { minOff: 1.15, maxOff: 2.85, zMin: -4.2, zMax: -1.2, spd: 0.15 },
+        { minOff: 1.25, maxOff: 3.10, zMin: 2.2,  zMax: 5.6,  spd: 0.14 },
+      ].forEach((cr, i) => {
+        this.spawnAnimatedSwimmer(crabSpr, {
+          seed: 51 + i * 17,
+          minOffset: cr.minOff,
+          maxOffset: cr.maxOff,
+          zMin: cr.zMin,
+          zMax: cr.zMax,
+          heightWorld: 0.48,
+          layerY: 0.075,
+          altitude: 0.04,
+          speed: cr.spd,
+          headAtLeft: false,
+          waterColor: shallowWaterCol,
+          submergeMix: 0.22,
+          opacity: 0.86,
+          castBedShadow: false,
+          rarityTier: 0,
+          rarityAuraColor: null,
+          rarityRim: 0.0,
+          isDeepBoss: false,
+          preserveColor: true,
+          isCrab: true,
+        });
       });
-    });
+    }
 
     // -------------------------------------------------------------------------
     // 2. MID-DEPTH TRANSITION ZONE (~50% width, distShore 5.1..10.6):
@@ -349,7 +340,7 @@ export class LakePopulation {
         rarityRim: 0.0,
         isDeepBoss: true,
         preserveColor: false,
-        eyeGlint: true,
+        eyeGlint: false,
         eyeColor: lev.eyeColor,
       });
     });
@@ -384,7 +375,18 @@ export class LakePopulation {
     const holder = new THREE.Group();
     holder.position.set(hx, 0.165, hz);
 
-    const col = type === 'treasure' ? 0xffd84d : 0x7af5ff;
+    const bId = this.currentBiomeId || 'peninsula';
+    const col = type === 'treasure'
+      ? 0xffd84d
+      : bId === 'chasm' ? 0xff9436
+      : bId === 'void'  ? 0xc084fc
+      : bId === 'marsh' ? 0x6ff5bd
+      : 0x7af5ff;
+    const innerCol = type === 'treasure'
+      ? 0xfff3b0
+      : bId === 'chasm' ? 0xffd27a
+      : bId === 'void'  ? 0xe8ccff
+      : 0xffffff;
     const size = type === 'treasure' ? 2.4 : 2.2;
 
     const geo = new THREE.PlaneGeometry(size, size * 0.72);
@@ -393,7 +395,7 @@ export class LakePopulation {
       map: ringTex,
       color: col,
       transparent: true,
-      opacity: 0.88,
+      opacity: bId === 'chasm' ? 0.68 : 0.84,
       blending: THREE.AdditiveBlending,
       depthTest: false,
       depthWrite: false,
@@ -407,9 +409,9 @@ export class LakePopulation {
     innerGeo.rotateX(-Math.PI / 2);
     const innerMat = new THREE.MeshBasicMaterial({
       map: ringTex,
-      color: type === 'treasure' ? 0xfff3b0 : 0xffffff,
+      color: innerCol,
       transparent: true,
-      opacity: 0.78,
+      opacity: bId === 'chasm' ? 0.52 : 0.72,
       blending: THREE.AdditiveBlending,
       depthTest: false,
       depthWrite: false,
@@ -503,7 +505,8 @@ export class LakePopulation {
     holder.position.set(x, layerY, z);
 
     const mesh = new THREE.Mesh(geo, mat);
-    mesh.renderOrder = isDeepBoss ? 11 : rarityTier > 0 ? 16 : 15;
+    // Layer 1 (Water Bed & Underwater Fish): strictly BELOW water surface caustics (14) & foam (20)
+    mesh.renderOrder = isDeepBoss ? 10 : rarityTier > 0 ? 12 : 11;
     mesh.frustumCulled = false;
     holder.add(mesh);
 
@@ -769,12 +772,12 @@ export class LakePopulation {
   }
 
   getDepthZone(x, z) {
-    const southPull = z > 1.2 ? Math.min(3.2, (z - 1.2) * 0.45) : 0;
+    const southPull = z > 1.8 ? Math.min(2.4, (z - 1.8) * 0.35) : 0;
     const distFromShore = (x - getShoreX(z)) + southPull;
-    if (distFromShore >= 10.2) return 3;
-    if (distFromShore >= 6.8) return 2;
-    if (distFromShore >= 3.6) return 1;
-    return 0;
+    if (distFromShore >= 15.8) return 3; // Бездна (только с лодки!)
+    if (distFromShore >= 11.8) return 2; // Глубина (хорошая удочка/леска или лодка)
+    if (distFromShore >= 7.2) return 1;  // Средняя глубина (доступна с пирса)
+    return 0;                            // Мелководье
   }
 
   computeCatchOdds({
@@ -783,7 +786,7 @@ export class LakePopulation {
     selectedBaitId = 'worm',
     trophyBuffs = {},
     isAutoFisher = false,
-    droneMode = 'speed',
+    autoQualityStars = 0,
     hotspotType = null,
     rareSightTier = 0,
     isNight = false,
@@ -792,6 +795,7 @@ export class LakePopulation {
     const baitLvl = upgrades.baitPotency || 1;
     const reelLvl = upgrades.reelStrength || 1;
     const baitObj = BAIT_TYPES.find((b) => b.id === selectedBaitId) || BAIT_TYPES[0];
+    const qStars = Math.max(0, Math.min(5, Number(autoQualityStars) || 0));
 
     const frenzyMult = hotspotType === 'frenzy' ? 1.85 : 1.0;
     const sightMult = rareSightTier > 0 ? 1.20 + rareSightTier * 0.22 : 1.0;
@@ -806,34 +810,40 @@ export class LakePopulation {
       sightMult *
       weatherMult;
 
-    // Auto-Rod is strictly capped at Common/Uncommon/low-Rare (0% Epic+ and 0% unique bosses!)
+    // Auto-Rod max rarity scales with Quality Stars (0..5★); Mythic & Legendary stay manual-only!
     const maxRarityIdx = isAutoFisher
-      ? (droneMode === 'treasure' ? 5 : 3)
+      ? (qStars >= 3 ? 4 : 3)
       : Math.min(
           RARITY_TIERS.length - 1,
-          2 + Math.floor(reelLvl * 0.65) + depthZone + (hotspotType === 'frenzy' ? 1 : 0) + (rareSightTier >= 3 ? 1 : 0)
+          2 + Math.floor(reelLvl * 0.55) + depthZone + (hotspotType === 'frenzy' ? 1 : 0) + (rareSightTier >= 3 ? 1 : 0)
         );
 
     const weights = RARITY_TIERS.map((tier, idx) => {
+      if (isAutoFisher) {
+        if (idx >= 5) return 0; // Mythic & Legendary stay manual-only
+        if (tier.id === 'junk')     return tier.chance * [1.15, 0.80, 0.50, 0.28, 0.14, 0.05][qStars];
+        if (tier.id === 'common')   return tier.chance * [1.20, 1.05, 0.92, 0.80, 0.70, 0.60][qStars];
+        if (tier.id === 'uncommon') return tier.chance * [0.85, 1.02, 1.15, 1.25, 1.32, 1.40][qStars];
+        if (tier.id === 'rare')     return tier.chance * [0.16, 0.34, 0.55, 0.78, 0.98, 1.20][qStars];
+        if (tier.id === 'epic')     return qStars >= 3 ? tier.chance * [0, 0, 0, 0.20, 0.36, 0.56][qStars] : 0;
+        return 0;
+      }
+
       const aboveReelCap = idx > maxRarityIdx;
       const aboveZoneCap =
-        !isAutoFisher &&
         hotspotType !== 'frenzy' &&
         tier.minZone > depthZone + (isNight ? 1 : 0);
 
-      // Thrilling jackpot micro-odds (0.04% .. 0.0001%): rare/cosmic catches are NEVER 0%,
-      // yet remain genuinely rare miracles on starter gear!
+      // Jackpot micro-odds: Mythic/Legendary can still appear rarely even before deep zones
       if (aboveReelCap || aboveZoneCap) {
-        if (isAutoFisher) return 0;
         const gap = Math.max(1, idx - maxRarityIdx, tier.minZone - depthZone);
         const depthBonus = 1 + depthZone * 0.65;
-        const baseMicro = tier.chance * 0.025 * Math.pow(0.28, gap - 1);
-        return Math.max(0.00009, baseMicro * depthBonus * Math.pow(luckMultiplier, 0.35));
+        const baseMicro = tier.chance * 0.03 * Math.pow(0.32, gap - 1);
+        return Math.max(0.002, baseMicro * depthBonus * Math.pow(luckMultiplier, 0.35));
       }
 
       if (tier.id === 'junk') {
         if (hotspotType === 'frenzy' || rareSightTier > 0) return 0;
-        if (isAutoFisher && droneMode === 'treasure') return tier.chance * 1.6;
         return Math.max(2.0, (tier.chance * 1.35) / (1 + (baitLvl - 1) * 0.22 + depthZone * 0.25));
       }
       if (tier.id === 'common') {
@@ -843,21 +853,14 @@ export class LakePopulation {
       if (tier.id === 'uncommon') {
         return tier.chance * (1 + (luckMultiplier - 1) * 0.18 + depthZone * 0.10);
       }
-      if (tier.id === 'artifact') {
-        if (isAutoFisher) {
-          return droneMode === 'treasure' ? tier.chance * 0.55 : tier.chance * 0.12;
-        }
-        return tier.chance * 0.45 * (1 + baitObj.artifactBonus + (trophyBuffs.artifactBonus || 0)) * Math.pow(luckMultiplier, 0.45);
+      if (tier.id === 'rare') {
+        const artifactBoost = 1 + (baitObj.artifactBonus || 0) * 0.25 + (trophyBuffs.artifactBonus || 0) * 0.2;
+        return tier.chance * 0.72 * artifactBoost * Math.pow(luckMultiplier, 0.55);
       }
-      if (isAutoFisher && tier.id === 'rare') {
-        // Heavily reduced rare chance on Auto-Rod (−80% vs manual fishing)
-        return tier.chance * (droneMode === 'deep' ? 0.22 : 0.14);
-      }
-      if (isAutoFisher && idx >= 4) return 0;
-      // Controlled, realistic scaling for Rare / Epic / unlocked high tiers (no runaway exponent!)
-      const highTierDamp = idx >= 6 ? 0.28 : idx >= 4 ? 0.55 : 0.72;
+      // Controlled, realistic scaling for Epic / Mythic / Legendary
+      const highTierDamp = idx >= 6 ? 0.30 : idx >= 5 ? 0.42 : 0.60;
       const rodRarityBoost = idx >= 4 ? (1 + (trophyBuffs.rarityBoost || 0)) : 1.0;
-      return tier.chance * highTierDamp * rodRarityBoost * Math.pow(luckMultiplier, 0.52 + Math.min(idx, 8) * 0.05);
+      return tier.chance * highTierDamp * rodRarityBoost * Math.pow(luckMultiplier, 0.54 + idx * 0.05);
     });
 
     const totalW = weights.reduce((a, b) => a + b, 0) || 1;
@@ -879,7 +882,7 @@ export class LakePopulation {
     selectedBaitId = 'worm',
     trophyBuffs,
     isAutoFisher = false,
-    droneMode = 'speed',
+    autoQualityStars = 0,
     hotspotType = null,
     rareSightTier = 0,
     isNight = false,
@@ -890,7 +893,7 @@ export class LakePopulation {
 
     if (hotspotType === 'treasure') {
       const treasurePool = pool.filter(
-        (it) => it.artifactRole === 'chest' || it.artifactRole === 'treasure' || it.rarityIndex >= 7
+        (it) => it.artifactRole === 'chest' || it.artifactRole === 'treasure' || it.rarityIndex >= 5
       );
       const chosen = treasurePool[Math.floor(Math.random() * treasurePool.length)] || pool[pool.length - 1];
       return this.instantiateCaughtItem(chosen, FISH_SIZES[2], trophyBuffs);
@@ -902,7 +905,7 @@ export class LakePopulation {
       selectedBaitId,
       trophyBuffs,
       isAutoFisher,
-      droneMode,
+      autoQualityStars,
       hotspotType,
       rareSightTier,
       isNight,
@@ -920,17 +923,17 @@ export class LakePopulation {
     }
 
     const biomeId = this.currentBiomeId || 'peninsula';
-    const isNonFishTier = chosenRarity.id === 'junk' || chosenRarity.id === 'artifact';
+    const isJunkTier = chosenRarity.id === 'junk';
 
     let candidates;
-    if (isNonFishTier) {
-      candidates = pool.filter((item) => item.rarityId === chosenRarity.id);
+    if (isJunkTier) {
+      candidates = pool.filter((item) => item.rarityId === 'junk');
     } else {
-      // STRICT BIOME EXCLUSIVITY: only fish native to the current biome can be caught here!
       const biomeFish = pool.filter((item) => item.category === 'fish' && item.biomeId === biomeId);
-      candidates = biomeFish.filter((item) => item.rarityId === chosenRarity.id);
+      const matchingRelics = pool.filter((item) => item.category === 'artifact' && item.rarityId === chosenRarity.id);
+      const matchingFish = biomeFish.filter((item) => item.rarityId === chosenRarity.id);
+      candidates = [...matchingFish, ...matchingRelics];
       if (candidates.length === 0 && biomeFish.length > 0) {
-        // Fallback to the closest rarity tier WITHIN THIS SAME BIOME (never leaks foreign fish!)
         const targetIdx = RARITY_TIERS.findIndex((t) => t.id === chosenRarity.id);
         let bestDist = Infinity;
         for (const f of biomeFish) {
@@ -969,8 +972,13 @@ export class LakePopulation {
       const baitLvl = upgrades?.baitPotency || 1;
       const rodGiant = (trophyBuffs?.giantBonus || 0) * 0.22;
       const sizeBonus = (baitLvl - 1) * 0.015 + depthZone * 0.025 + (hotspotType === 'frenzy' ? 0.08 : 0) + rodGiant;
+      const qStars = Math.max(0, Math.min(5, Number(autoQualityStars) || 0));
       const sWeights = FISH_SIZES.map((sz, idx) => {
-        if (isAutoFisher && idx === 3) return 0;
+        if (isAutoFisher) {
+          if (idx === 3) return qStars >= 5 ? sz.chance * 0.55 : 0;
+          if (idx === 2) return sz.chance * (0.55 + qStars * 0.14);
+          return sz.chance;
+        }
         return idx >= 2 ? sz.chance + sizeBonus : sz.chance;
       });
       const sumSW = sWeights.reduce((a, b) => a + b, 0);
