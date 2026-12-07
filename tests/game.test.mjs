@@ -257,13 +257,13 @@ test('100 RUB Donate / Supporter Pack defines all 8 custom items, i18n, UI modal
   assert.match(htmlSrc, /https:\/\/games\.pikabu\.ru\/sdk\/sdk\.js/);
   assert.doesNotMatch(htmlSrc, /id="btn-hud-donate"/);
   assert.doesNotMatch(htmlSrc, /id="btn-qa-tester"/);
+  assert.doesNotMatch(htmlSrc, /id="btn-mm-qa"/);
   assert.match(htmlSrc, /class="hud-tools-row"[\s\S]{0,400}id="btn-hud-menu"[\s\S]{0,400}id="btn-lang-toggle"/);
   assert.match(htmlSrc, /id="modal-donate-pack"/);
   assert.match(htmlSrc, /id="btn-mm-donate"/);
   assert.match(htmlSrc, /id="btn-mm-boost"/);
   assert.match(htmlSrc, /id="btn-mm-music"/);
   assert.match(htmlSrc, /id="btn-mm-leaderboard"/);
-  assert.match(htmlSrc, /id="btn-mm-qa"/);
   assert.match(htmlSrc, /100 ₽/);
 
   const ads = new AdManager();
