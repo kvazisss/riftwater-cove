@@ -408,8 +408,8 @@ export class SpriteAtlasSlicer {
         }
       }
 
-      // Peel 2 passes of exterior dull slate-blue JPEG halo fringe around Sheet-1 silhouettes (preserving dark outlines!)
-      for (let pass = 0; pass < 2; pass++) {
+      // Peel 1 strict pass of exterior Sheet-1 slate-blue JPEG halo fringe (never eating silver/blue fish outlines!)
+      {
         const snapA = new Uint8Array(total);
         for (let p = 0; p < total; p++) snapA[p] = data[p * 4 + 3];
         for (let y = 1; y < h - 1; y++) {
@@ -419,8 +419,8 @@ export class SpriteAtlasSlicer {
             if (snapA[p - 1] > 0 && snapA[p + 1] > 0 && snapA[p - w] > 0 && snapA[p + w] > 0) continue;
             const i = p * 4;
             const r = data[i], g = data[i + 1], b = data[i + 2];
-            if (r < 30 && g < 38 && b < 50) continue;
-            if (r < 92 && g < 118 && b < 130 && b >= g + 2 && b >= r + 8) {
+            if (r < 34 && g < 42 && b < 54) continue;
+            if (r < 70 && g < 84 && b < 98 && b >= g + 4 && b >= r + 10 && rgbDistSq(r, g, b, 45, 55, 67) <= 22 * 22) {
               data[i + 3] = 0;
             }
           }
