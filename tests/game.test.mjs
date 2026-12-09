@@ -238,7 +238,7 @@ test('Mobile responsive adaptation: touch controls, collapsible quests, camera f
   assert.match(cssSrc, /touch-action:\s*none/);
 });
 
-test('100 RUB Donate / Supporter Pack defines all 8 custom items, i18n, UI modal, and purchase flow', async () => {
+test('100 RUB Donate / Supporter Pack defines all 8 custom items, i18n, and UI modal', () => {
   assert.equal(DONATE_PACK_PRICE_RUB, 100);
   assert.equal(DONATE_PACK_GOLD_BONUS, 5000);
   assert.equal(DONATE_PACK_ITEMS.length, 8);
@@ -265,10 +265,84 @@ test('100 RUB Donate / Supporter Pack defines all 8 custom items, i18n, UI modal
   assert.match(htmlSrc, /id="btn-mm-music"/);
   assert.match(htmlSrc, /id="btn-mm-leaderboard"/);
   assert.match(htmlSrc, /100 ₽/);
+});
 
+test('Pikabu payment uses the initialized store, accepts only the confirmed product, and can be retried', async (t) => {
+  const productId = 'imperial_leviathan_pack_100rub';
+  const paymentStates = [];
+  const ads = new AdManager({ onAdStateChange: ({ active }) => paymentStates.push(active) });
+  assert.deepEqual(await ads.purchaseDonatePack(), { purchased: false, reason: 'UNAVAILABLE' });
+
+  let initializeSdk;
+  const init = t.mock.fn(() => new Promise((resolve) => { initializeSdk = resolve; }));
+  const previousWindow = globalThis.window;
+  globalThis.window = { PkbSDK: { init } };
+  t.after(() => {
+    if (previousWindow === undefined) delete globalThis.window;
+    else globalThis.window = previousWindow;
+  });
+
+  assert.equal(await ads.initPlatformSdk(0), null);
+  ads.notifyGameReady();
+  const gameStarted = t.mock.fn();
+  let finishPurchase;
+  const purchase = t.mock.fn(() => new Promise((resolve) => { finishPurchase = resolve; }));
+  const sdk = { gameStarted, store: { purchase } };
+  initializeSdk(sdk);
+  assert.equal(await ads.initPlatformSdk(), sdk);
+  assert.equal(init.mock.callCount(), 1);
+  assert.equal(gameStarted.mock.callCount(), 1);
+
+  const pending = ads.purchaseDonatePack();
+  assert.deepEqual(purchase.mock.calls[0].arguments, [{ productId }]);
+  assert.deepEqual(await ads.purchaseDonatePack(), { purchased: false, reason: 'IN_PROGRESS' });
+  finishPurchase({ success: false, reason: 'USER_CANCELLED' });
+  assert.deepEqual(await pending, { purchased: false, reason: 'USER_CANCELLED' });
+
+  purchase.mock.mockImplementationOnce(async () => { throw new Error('SDK connection lost'); });
+  assert.deepEqual(await ads.purchaseDonatePack(), { purchased: false, reason: 'UNKNOWN' });
+  purchase.mock.mockImplementationOnce(async () => ({ success: true, purchase: { productId: 'other' } }));
+  assert.deepEqual(await ads.purchaseDonatePack(), { purchased: false, reason: 'UNKNOWN' });
+  purchase.mock.mockImplementationOnce(async () => ({ success: true, purchase: { productId } }));
+  assert.deepEqual(await ads.purchaseDonatePack(), { purchased: true });
+  assert.deepEqual(paymentStates, [true, false, true, false, true, false, true, false]);
+});
+
+test('Pikabu cloud saves write and read a single progress key', async (t) => {
   const ads = new AdManager();
-  const res = await ads.purchaseDonatePack();
-  assert.equal(res.purchased, true);
+  const entries = new Map();
+  const storage = {
+    getAll: () => Object.fromEntries(entries),
+    set: t.mock.fn((key, value) => entries.set(key, value)),
+    get: t.mock.fn((key) => entries.get(key)),
+  };
+  t.mock.method(ads, 'getGlobalSdk', () => ({ storage }));
+
+  const progress = '{"gold":50}';
+  assert.equal(await ads.loadCloudData('progress'), null);
+  assert.equal(await ads.saveCloudData('progress', progress), true);
+  assert.equal(await ads.loadCloudData('progress'), progress);
+  assert.deepEqual(storage.set.mock.calls[0].arguments, ['progress', progress]);
+  assert.deepEqual(storage.get.mock.calls[1].arguments, ['progress']);
+});
+
+test('Pikabu rewarded ads require full viewing and resume after closing', async (t) => {
+  const states = [];
+  const ads = new AdManager({ onAdStateChange: ({ active }) => states.push(active) });
+  const rewarded = {
+    isSupported: true,
+    canShow: t.mock.fn(async () => true),
+    show: t.mock.fn(async () => ({ rendered: true, reward: false })),
+  };
+  t.mock.method(ads, 'getGlobalSdk', () => ({ ads: { rewarded } }));
+
+  assert.equal((await ads.showRewarded()).rewarded, false);
+  rewarded.show.mock.mockImplementationOnce(async () => ({ rendered: true, reward: true }));
+  assert.equal((await ads.showRewarded()).rewarded, true);
+  rewarded.canShow.mock.mockImplementationOnce(async () => false);
+  assert.equal((await ads.showRewarded()).rewarded, false);
+  assert.equal(rewarded.show.mock.callCount(), 2);
+  assert.deepEqual(states, [true, false, true, false, true, false]);
 });
 
 test('GitHub Pages & Pikabu Games moderation checks: relative base, PkbSDK, auto-pause, RU default', () => {

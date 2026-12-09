@@ -37,27 +37,34 @@ export class AdManager {
   }
 
   async initPlatformSdk(timeoutMs = 1500) {
-    if (this._sdkInitPromise) return this._sdkInitPromise;
-    this._sdkInitPromise = (async () => {
-      if (typeof window === 'undefined') return null;
-      if (this._sdk) return this._sdk;
-      if (window.PkbSDK && typeof window.PkbSDK.init === 'function') {
-        try {
-          const sdk = await Promise.race([
-            window.PkbSDK.init(),
-            new Promise((resolve) => setTimeout(() => resolve(null), timeoutMs)),
-          ]);
-          if (sdk) {
-            this._sdk = sdk;
-            return sdk;
-          }
-        } catch {
-          // Graceful fallback if PkbSDK is blocked (AdBlock / offline / GitHub Pages)
-        }
+    if (typeof window === 'undefined') return null;
+    if (this._sdk || typeof window.PkbSDK?.init !== 'function') return this.getGlobalSdk();
+    this._sdkInitPromise ??= this.initPikabuSdk();
+
+    // Let the game load even if the host is slow. Keep the SDK once it arrives.
+    let timer;
+    try {
+      return await Promise.race([
+        this._sdkInitPromise,
+        new Promise((resolve) => { timer = setTimeout(() => resolve(null), timeoutMs); }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  async initPikabuSdk() {
+    try {
+      const sdk = await window.PkbSDK.init();
+      if (sdk) {
+        this._sdk = sdk;
+        if (this.gameReadySent) sdk.gameStarted?.();
+        return sdk;
       }
-      return this.getGlobalSdk();
-    })();
-    return this._sdkInitPromise;
+    } catch {
+      // The SDK may be unavailable outside the platform.
+    }
+    return this.getGlobalSdk();
   }
 
   getGlobalSdk() {
@@ -96,6 +103,10 @@ export class AdManager {
         await sdk.storage.setItem(key, jsonStr);
         return true;
       }
+      if (typeof sdk.storage?.getAll === 'function' && typeof sdk.storage?.set === 'function') {
+        await sdk.storage.set(key, jsonStr);
+        return true;
+      }
       if (typeof sdk.storage?.set === 'function') {
         await sdk.storage.set({ [key]: jsonStr });
         return true;
@@ -116,6 +127,10 @@ export class AdManager {
     try {
       if (typeof sdk.storage?.getItem === 'function') {
         const val = await sdk.storage.getItem(key);
+        return typeof val === 'string' ? val : null;
+      }
+      if (typeof sdk.storage?.getAll === 'function' && typeof sdk.storage?.get === 'function') {
+        const val = await sdk.storage.get(key);
         return typeof val === 'string' ? val : null;
       }
       if (typeof sdk.storage?.get === 'function') {
@@ -206,6 +221,7 @@ export class AdManager {
     // Official Pikabu Games PkbSDK fullscreen ad
     if (sdk.ads?.fullscreen?.show) {
       try {
+        if (sdk.ads.fullscreen.isSupported === false) return false;
         if (typeof sdk.ads.fullscreen.canShow === 'function') {
           const can = await sdk.ads.fullscreen.canShow();
           if (!can) return false;
@@ -250,12 +266,13 @@ export class AdManager {
     // Official Pikabu Games PkbSDK rewarded ad
     if (sdk.ads?.rewarded?.show) {
       try {
+        if (sdk.ads.rewarded.isSupported === false) return false;
         if (typeof sdk.ads.rewarded.canShow === 'function') {
           const can = await sdk.ads.rewarded.canShow();
           if (!can) return false;
         }
         const res = await sdk.ads.rewarded.show();
-        return Boolean(res?.rendered ?? res?.rewarded ?? res?.isCompleted ?? res === true);
+        return res?.reward === true;
       } catch {
         return false;
       }
@@ -359,37 +376,29 @@ export class AdManager {
     return { rewarded, placement };
   }
 
-  /**
-   * Executes a 100 RUB Supporter Pack purchase via host portal SDK if available,
-   * or resolves cleanly in standalone preview / local mode.
-   */
   async purchaseDonatePack(productId = 'imperial_leviathan_pack_100rub') {
-    const sdk = this.getGlobalSdk();
+    if (this.isAdActive) return { purchased: false, reason: 'IN_PROGRESS' };
+    this.isAdActive = true;
     try {
-      // Official Pikabu Games PkbSDK payments flow
-      if (typeof sdk?.payments?.purchase === 'function') {
-        this.onAdStateChange?.({ active: true, kind: 'payment', placement: productId });
-        try {
-          const res = await sdk.payments.purchase({ id: productId });
-          return { purchased: Boolean(res?.purchased ?? res?.success ?? res), source: 'pkb_payments' };
-        } finally {
-          this.onAdStateChange?.({ active: false, kind: 'payment', placement: productId });
-        }
+      const sdk = this.getGlobalSdk() ?? await this.initPlatformSdk();
+      if (typeof sdk?.store?.purchase !== 'function') {
+        return { purchased: false, reason: 'UNAVAILABLE' };
       }
-      if (typeof sdk?.getPayments === 'function') {
-        const payments = await sdk.getPayments({ signed: true });
-        if (payments && typeof payments.purchase === 'function') {
-          const res = await payments.purchase({ id: productId });
-          return { purchased: Boolean(res), source: 'sdk_payments' };
+
+      this.onAdStateChange?.({ active: true, kind: 'payment', placement: productId });
+      try {
+        const result = await sdk.store.purchase({ productId });
+        if (result?.success === true && result.purchase?.productId === productId) {
+          return { purchased: true };
         }
-      }
-      if (typeof sdk?.purchase === 'function') {
-        const res = await sdk.purchase({ id: productId, priceRub: 100 });
-        return { purchased: Boolean(res), source: 'sdk_purchase' };
+        return { purchased: false, reason: result?.reason ?? 'UNKNOWN' };
+      } finally {
+        this.onAdStateChange?.({ active: false, kind: 'payment', placement: productId });
       }
     } catch {
-      return { purchased: false, source: 'sdk_cancelled' };
+      return { purchased: false, reason: 'UNKNOWN' };
+    } finally {
+      this.isAdActive = false;
     }
-    return { purchased: true, source: 'standalone' };
   }
 }

@@ -1023,8 +1023,17 @@ class RetroFishingGame {
       this.equipDonatePack();
       return;
     }
-    const res = this.adManager ? await this.adManager.purchaseDonatePack() : { purchased: true };
-    if (!res?.purchased) return;
+    const result = await this.adManager.purchaseDonatePack();
+    if (!result.purchased) {
+      if (result.reason === 'UNAVAILABLE') {
+        this.ui.showToast(t('toast_donat_unavailable'));
+      } else if (result.reason !== 'USER_CANCELLED' && result.reason !== 'IN_PROGRESS') {
+        console.warn('Pikabu Games purchase failed', result.reason);
+        this.ui.showToast(t('toast_donat_failed'));
+      }
+      return;
+    }
+    if (this.state.donatePackUnlocked) return;
 
     this.state.donatePackUnlocked = true;
     this.state.useDonatBobber = true;
