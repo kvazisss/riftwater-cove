@@ -1,0 +1,14 @@
+{
+  "name": "riftwater-cove-leaderboard",
+  "main": "server/worker.js",
+  "compatibility_date": "2025-05-01",
+  "workers_dev": true,
+  "preview_urls": false,
+  "durable_objects": {
+    "bindings": [{ "name": "LEADERBOARD", "class_name": "LeaderboardStorage" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["LeaderboardStorage"] }],
+  "vars": {
+    "LEADERBOARD_ORIGIN": "https://kvazisss.github.io"
+  }
+}

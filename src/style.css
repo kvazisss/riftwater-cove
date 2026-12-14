@@ -5653,29 +5653,6 @@ kbd {
   border: 2px solid #8a6234;
 }
 
-.lb-nick-group {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-
-.lb-nick-group label {
-  font-size: 11px;
-  font-weight: 700;
-  color: #362011;
-}
-
-.lb-nick-group input {
-  padding: 6px 8px;
-  width: 170px;
-  background: #fffaf0;
-  border: 2px solid #6b4323;
-  color: #24140a;
-  font-family: var(--font-pixel);
-  font-size: 11px;
-}
-
 .lb-my-summary {
   font-size: 11px;
   font-weight: 700;
@@ -7144,16 +7121,6 @@ select {
 }
 
 /* Leaderboard */
-.lb-nick-group input {
-  background: var(--luna-cream-hi) !important;
-  border: 1.5px solid var(--luna-wood) !important;
-  border-radius: 9px !important;
-  padding: 5px 10px !important;
-  min-height: 34px;
-  color: var(--luna-ink) !important;
-  font-weight: 700 !important;
-}
-
 .lb-row {
   grid-template-columns: 44px minmax(120px, 1fr) 136px 112px;
   background: var(--luna-cream-hi) !important;
@@ -7371,15 +7338,6 @@ select {
 
   .lb-species-bar {
     width: 48px !important;
-  }
-
-  .lb-nick-group {
-    width: 100%;
-  }
-
-  .lb-nick-group input {
-    flex: 1 1 120px;
-    width: auto !important;
   }
 
   .pixel-btn,

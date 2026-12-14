@@ -34,6 +34,8 @@ jobs:
         run: npm test
 
       - name: Build production bundle
+        env:
+          VITE_RIFTWATER_LEADERBOARD_API: ${{ vars.RIFTWATER_LEADERBOARD_API || 'https://riftwater-cove-leaderboard.kvazirog.workers.dev/leaderboard' }}
         run: npm run build
 
       - name: Setup Pages

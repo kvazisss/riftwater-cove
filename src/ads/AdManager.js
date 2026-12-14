@@ -96,6 +96,14 @@ export class AdManager {
     };
   }
 
+  async getSignedLeaderboardPlayer(playerId) {
+    const sdk = this.getGlobalSdk();
+    if (!playerId || sdk?.player?.id !== playerId || !sdk.player.isAuthorized ||
+        typeof sdk.player.getSignedData !== 'function') return null;
+    const signedData = await sdk.player.getSignedData();
+    return sdk.player.id === playerId && sdk.player.isAuthorized ? signedData : null;
+  }
+
   async saveCloudData(key, jsonStr) {
     const sdk = this.getGlobalSdk();
     if (!sdk) return false;

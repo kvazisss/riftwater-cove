@@ -31,6 +31,7 @@ import {
 } from '../entities/AutoFisherSystem.js';
 import { FISHING_STATES } from '../entities/PlayerController.js';
 import { CatchCinemaFX } from './CatchCinemaFX.js';
+import { getLeaderboardScore } from '../platform/LeaderboardClient.js';
 import {
   t,
   tBiome,
@@ -241,13 +242,6 @@ export class UIManager {
 
     document.querySelectorAll('.tab-btn[data-tab]').forEach((btn) => {
       btn.addEventListener('click', () => this.activateShopTab(btn.getAttribute('data-tab')));
-    });
-
-    document.getElementById('btn-lb-save-name')?.addEventListener('click', () => {
-      const inp = document.getElementById('lb-player-name-input');
-      if (inp && this.cb.onSavePlayerName) {
-        this.cb.onSavePlayerName(inp.value.trim());
-      }
     });
 
     document.querySelectorAll('[data-lb-tab]').forEach((btn) => {
@@ -978,8 +972,8 @@ export class UIManager {
 
   openLeaderboardModal(state) {
     this.closeAllModals();
-    this.renderLeaderboardModal(state);
     this.modalLeaderboard?.classList.remove('hidden');
+    void this.renderLeaderboardModal(state);
   }
 
   async renderLeaderboardModal(state) {
@@ -990,85 +984,35 @@ export class UIManager {
       b.classList.toggle('active', b.getAttribute('data-lb-tab') === mode);
     });
 
-    const playerName = (state.playerName || t('lb_default_nick')).trim() || t('lb_default_nick');
-    const nameInput = document.getElementById('lb-player-name-input');
-    if (nameInput && document.activeElement !== nameInput) {
-      nameInput.value = playerName;
-    }
-
-    const totalGold = Math.max(state.gold || 0, state.totalGoldEarned || 0);
-    const speciesCount = Object.keys(state.caughtSpecies || {}).length;
-    const totalSpeciesPool = (this.catalog?.lootCatalog?.length || 158);
-
-    // Seeded harbor & Pikabu community rivals (replaced/merged seamlessly if window.RIFTWATER_LEADERBOARD_API is configured!)
-    let entries = [
-      { name: 'Капитан_Краб',   gold: 540000, species: 132, isMe: false },
-      { name: 'Щукарь_49.5',    gold: 215000, species: 118, isMe: false },
-      { name: 'Старый_Барнаби', gold: 98500,  species: 141, isMe: false },
-      { name: 'Рыбак_с_Пикабу', gold: 42000,  species: 74,  isMe: false },
-      { name: 'Сом_Глубинный',  gold: 18500,  species: 56,  isMe: false },
-      { name: 'Карась_Мастер',  gold: 6400,   species: 29,  isMe: false },
-      { name: 'Ёрш_Новичок',    gold: 1200,   species: 11,  isMe: false },
-    ];
-
-    const apiUrl = typeof window !== 'undefined' ? window.RIFTWATER_LEADERBOARD_API : null;
-    if (apiUrl) {
-      try {
-        const res = await fetch(apiUrl, { method: 'GET' });
-        if (res.ok) {
-          const remote = await res.json();
-          if (Array.isArray(remote?.entries) && remote.entries.length > 0) {
-            entries = remote.entries.map((r) => ({
-              name: String(r.name || 'Angler').slice(0, 20),
-              gold: Number(r.gold) || 0,
-              species: Number(r.species) || 0,
-              isMe: false,
-            }));
-          }
-        }
-      } catch {
-        // Silently keep local leaderboard fallback when offline
-      }
-    }
-
-    entries = entries.filter((e) => e.name.toLowerCase() !== playerName.toLowerCase());
-    entries.push({
-      name: playerName,
-      gold: totalGold,
-      species: speciesCount,
-      isMe: true,
-    });
-    if (mode === 'collection') {
-      entries.sort((a, b) => (b.species - a.species) || (b.gold - a.gold));
-    } else {
-      entries.sort((a, b) => (b.gold - a.gold) || (b.species - a.species));
-    }
-
-    const myRank = entries.findIndex((e) => e.isMe) + 1;
+    const { gold, species } = getLeaderboardScore(state);
+    const totalSpeciesPool = this.catalog?.lootCatalog?.length || 158;
     const summaryEl = document.getElementById('lb-my-summary');
-    if (summaryEl) {
-      if (mode === 'collection') {
-        const pct = Math.min(100, Math.round((speciesCount / Math.max(1, totalSpeciesPool)) * 100));
-        summaryEl.textContent = t('lb_my_collection_summary', {
-          rank: myRank,
-          c: speciesCount,
-          total: totalSpeciesPool,
-          pct,
-        });
-      } else {
-        summaryEl.textContent = t('lb_my_summary', {
-          rank: myRank,
-          gold: totalGold.toLocaleString(),
-        });
-      }
-    }
-
-    const footerEl = document.getElementById('lb-footer-note');
-    if (footerEl) {
-      footerEl.textContent = mode === 'collection' ? t('lb_footer_collection') : t('lb_footer_note');
-    }
-
+    const statusEl = document.getElementById('lb-status');
     const wrap = document.getElementById('lb-table-wrap');
+    const footerEl = document.getElementById('lb-footer-note');
+    const metrics = mode === 'collection'
+      ? t('lb_local_collection', { c: species, total: totalSpeciesPool })
+      : t('lb_local_gold', { gold: gold.toLocaleString() });
+    if (summaryEl) summaryEl.textContent = metrics;
+    if (statusEl) statusEl.textContent = t('lb_loading');
+    if (footerEl) footerEl.textContent = mode === 'collection' ? t('lb_footer_collection') : t('lb_footer_note');
+    if (wrap) wrap.replaceChildren();
+
+    const request = this.cb.loadLeaderboard(mode);
+    this.leaderboardRequest = request;
+    const result = await request;
+    if (this.leaderboardRequest !== request || this.modalLeaderboard.classList.contains('hidden')) return;
+    if (result.status !== 'ready') {
+      if (statusEl) statusEl.textContent = t(result.status === 'unavailable' ? 'lb_unavailable' : 'lb_retry');
+      return;
+    }
+
+    const { entries, myRank, isAuthorized } = result;
+    if (statusEl) {
+      statusEl.textContent = !isAuthorized ? t('lb_guest') : entries.length ? '' : t('lb_empty');
+    }
+    if (summaryEl && myRank) summaryEl.textContent = `${t('lb_rank_summary', { rank: myRank })} · ${metrics}`;
+
     if (wrap) {
       wrap.innerHTML = `
         <div class="lb-row is-head ${mode === 'collection' ? 'mode-collection' : 'mode-gold'}">
@@ -1079,8 +1023,8 @@ export class UIManager {
         </div>
       `;
       const esc = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-      entries.slice(0, 12).forEach((row, idx) => {
-        const rank = idx + 1;
+      entries.forEach((row) => {
+        const rank = row.rank;
         const pct = Math.min(100, Math.round((row.species / Math.max(1, totalSpeciesPool)) * 100));
         const div = document.createElement('div');
         div.className = `lb-row${row.isMe ? ' is-me' : ''} ${mode === 'collection' ? 'mode-collection' : 'mode-gold'}`;

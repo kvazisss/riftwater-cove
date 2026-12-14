@@ -28,6 +28,7 @@ import {
 } from './entities/AutoFisherSystem.js';
 import { UIManager } from './ui/UIManager.js';
 import { AdManager } from './ads/AdManager.js';
+import { LeaderboardClient } from './platform/LeaderboardClient.js';
 import { t, tBiome, tWeather, tQuest, tBait, tItemName, tRod, tGear, normalizeRarityId } from './i18n.js';
 
 const SAVE_KEY = 'riftwater_cove_v3_save';
@@ -106,7 +107,7 @@ class RetroFishingGame {
       onQaFillChest: () => this.qaFillChestAllTiers(),
       onQaResetProgress: () => this.qaResetProgress(),
       onTutorialAdvance: (nextStep) => this.setTutorialStep(nextStep),
-      onSavePlayerName: (name) => this.savePlayerName(name),
+      loadLeaderboard: (mode) => this.leaderboard.load(mode, this.state),
       onBuyDonatePack: () => this.buyDonatePack(),
       getDonatePackPrice: () => this.adManager.getDonatePackPrice(),
       onEquipDonatePack: () => this.equipDonatePack(),
@@ -129,6 +130,7 @@ class RetroFishingGame {
       },
     });
     this._adHudTick = 0;
+    this.leaderboard = new LeaderboardClient(this.adManager);
     this._isAdBlocking = false;
     this._isSystemPaused = false;
 
@@ -217,11 +219,17 @@ class RetroFishingGame {
   }
 
   async bootstrapAssets() {
-    const [, ok] = await Promise.all([
+    const [sdk, ok] = await Promise.all([
       this.adManager?.initPlatformSdk?.(1500),
       this.catalog.loadDefaultSheets(),
     ]);
     await this.syncFromPlatformCloud();
+    sdk?.on?.('userAuthorized', () => {
+      void this.leaderboard.sync(this.state);
+      if (this.ui.modalLeaderboard && !this.ui.modalLeaderboard.classList.contains('hidden')) {
+        void this.ui.renderLeaderboardModal(this.state);
+      }
+    });
     if (ok) {
       this.rebuildFromCatalog();
       this.ui.setLoaderStatus('Sheets 1-2-3 Active', false);
@@ -234,10 +242,6 @@ class RetroFishingGame {
   }
 
   async syncFromPlatformCloud() {
-    const pInfo = this.adManager?.getPlatformPlayer?.();
-    if (pInfo?.name && !this.state.playerName) {
-      this.state.playerName = pInfo.name.slice(0, 20);
-    }
     const cloudJson = await this.adManager?.loadCloudData?.(SAVE_KEY);
     if (!cloudJson) return;
     try {
@@ -320,6 +324,7 @@ class RetroFishingGame {
     this.adManager?.notifyGameReady();
     this.adManager?.notifyGameplayStart();
     void this.restoreDonatePack();
+    void this.leaderboard.sync(this.state);
   }
 
   processOfflineAutoFishing() {
@@ -414,7 +419,6 @@ class RetroFishingGame {
       chestUnlocked: false,
       donatePackUnlocked: false,
       useDonatBobber: true,
-      playerName: '',
       totalGoldEarned: 50,
       highestRarityCaught: 0,
       tutorialStep: 0,
@@ -497,7 +501,6 @@ class RetroFishingGame {
         donatePackUnlocked,
         useDonatBobber,
         adBoostExpiresAt: Math.max(0, Number(parsed.adBoostExpiresAt) || 0),
-        playerName: typeof parsed.playerName === 'string' ? parsed.playerName : '',
         totalGoldEarned: Math.max(Number(parsed.totalGoldEarned) || 0, Number(parsed.gold) || 0),
       };
     } catch {
@@ -533,6 +536,7 @@ class RetroFishingGame {
         this._lastCloudSaveAt = now;
         this.adManager?.saveCloudData?.(SAVE_KEY, payload);
       }
+      if (this._offlineProcessed) void this.leaderboard.sync(this.state);
     } catch {
       // Ignore storage quota issues
     }
@@ -1548,28 +1552,6 @@ class RetroFishingGame {
     this.ui.refreshHUD(this.state, this.autoSystem);
     this.ui.renderShopAndModals(this.state);
     this.saveState();
-  }
-
-  savePlayerName(name) {
-    const cleaned = String(name || '').trim().slice(0, 20);
-    if (!cleaned) return;
-    this.state.playerName = cleaned;
-    this.saveState();
-    this.ui.showToast(t('toast_nick_saved', { n: cleaned }));
-    this.ui.renderLeaderboardModal(this.state);
-    // Optional Pikabu / Cloudflare remote leaderboard sync hook
-    const apiUrl = typeof window !== 'undefined' ? window.RIFTWATER_LEADERBOARD_API : null;
-    if (apiUrl) {
-      fetch(apiUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          name: cleaned,
-          gold: Math.max(this.state.gold || 0, this.state.totalGoldEarned || 0),
-          species: Object.keys(this.state.caughtSpecies || {}).length,
-        }),
-      }).catch(() => {});
-    }
   }
 
   openAutoCatchModal() {
