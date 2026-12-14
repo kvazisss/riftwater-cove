@@ -318,6 +318,7 @@ class RetroFishingGame {
     this.ui.renderTutorial(this.state.tutorialStep ?? 0);
     this.adManager?.notifyGameReady();
     this.adManager?.notifyGameplayStart();
+    void this.restoreDonatePack();
   }
 
   processOfflineAutoFishing() {
@@ -1023,8 +1024,11 @@ class RetroFishingGame {
       this.equipDonatePack();
       return;
     }
+    if (await this.restoreDonatePack()) return;
+
     const result = await this.adManager.purchaseDonatePack();
     if (!result.purchased) {
+      if (result.reason === 'NON_CONSUMABLE_ALREADY_OWNED' && await this.restoreDonatePack()) return;
       if (result.reason === 'UNAVAILABLE') {
         this.ui.showToast(t('toast_donat_unavailable'));
       } else if (result.reason !== 'USER_CANCELLED' && result.reason !== 'IN_PROGRESS') {
@@ -1033,6 +1037,17 @@ class RetroFishingGame {
       }
       return;
     }
+    this.grantDonatePack();
+  }
+
+  async restoreDonatePack() {
+    if (!this.state.donatePackUnlocked && await this.adManager.hasDonatePackPurchase()) {
+      this.grantDonatePack();
+    }
+    return this.state.donatePackUnlocked;
+  }
+
+  grantDonatePack() {
     if (this.state.donatePackUnlocked) return;
 
     this.state.donatePackUnlocked = true;
@@ -1055,6 +1070,7 @@ class RetroFishingGame {
     this.state.equippedReelId = 'reel_6_royal_dragon';
     this.state.equippedLineId = 'line_6_enchanted_aether';
     this.state.selectedBaitId = 'donat_lure';
+    this.saveState(true);
     this.syncGearLevels();
     if (this.autoSystem) this.autoSystem.donateCrateMult = 1.5;
     this.player?.setDonatBobberEnabled?.(true);
@@ -1065,7 +1081,6 @@ class RetroFishingGame {
     this.ui.refreshHUD(this.state, this.autoSystem);
     this.ui.renderShopAndModals(this.state);
     this.ui.renderDonateModal(this.state);
-    this.saveState();
   }
 
   equipDonatePack() {

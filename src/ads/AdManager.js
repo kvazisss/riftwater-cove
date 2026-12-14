@@ -8,6 +8,7 @@
 
 export const INTERSTITIAL_COOLDOWN_MS = 240_000;
 export const BOOST_DURATION_MS = 180_000;
+const DONATE_PACK_PRODUCT_ID = 'imperial_leviathan_pack_100rub';
 
 export class AdManager {
   constructor(options = {}) {
@@ -376,7 +377,23 @@ export class AdManager {
     return { rewarded, placement };
   }
 
-  async purchaseDonatePack(productId = 'imperial_leviathan_pack_100rub') {
+  async hasDonatePackPurchase() {
+    const sdk = this.getGlobalSdk();
+    const playerId = sdk?.player?.id;
+    if (!playerId || !sdk.player.isAuthorized || typeof sdk.store?.getPurchases !== 'function') {
+      return false;
+    }
+
+    try {
+      const purchases = await sdk.store.getPurchases();
+      return sdk.player?.id === playerId && sdk.player.isAuthorized === true &&
+        Array.isArray(purchases) && purchases.some((purchase) => purchase?.productId === DONATE_PACK_PRODUCT_ID);
+    } catch {
+      return false;
+    }
+  }
+
+  async purchaseDonatePack(productId = DONATE_PACK_PRODUCT_ID) {
     if (this.isAdActive) return { purchased: false, reason: 'IN_PROGRESS' };
     this.isAdActive = true;
     try {

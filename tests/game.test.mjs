@@ -308,6 +308,30 @@ test('Pikabu payment uses the initialized store, accepts only the confirmed prod
   assert.deepEqual(paymentStates, [true, false, true, false, true, false, true, false]);
 });
 
+test('Pikabu restores the exact donate pack for the current authorized player', async (t) => {
+  const ads = new AdManager();
+  const donatePack = { productId: 'imperial_leviathan_pack_100rub' };
+  const player = { id: 'player-1', isAuthorized: false };
+  const getPurchases = t.mock.fn(async () => [donatePack]);
+  t.mock.method(ads, 'getGlobalSdk', () => ({ player, store: { getPurchases } }));
+
+  assert.equal(await ads.hasDonatePackPurchase(), false);
+  assert.equal(getPurchases.mock.callCount(), 0);
+
+  player.isAuthorized = true;
+  getPurchases.mock.mockImplementationOnce(async () => [{ productId: 'other' }]);
+  assert.equal(await ads.hasDonatePackPurchase(), false);
+  getPurchases.mock.mockImplementationOnce(async () => { throw new Error('SDK connection lost'); });
+  assert.equal(await ads.hasDonatePackPurchase(), false);
+  assert.equal(await ads.hasDonatePackPurchase(), true);
+
+  getPurchases.mock.mockImplementationOnce(async () => {
+    player.id = 'player-2';
+    return [donatePack];
+  });
+  assert.equal(await ads.hasDonatePackPurchase(), false);
+});
+
 test('Pikabu cloud saves write and read a single progress key', async (t) => {
   const ads = new AdManager();
   const entries = new Map();
