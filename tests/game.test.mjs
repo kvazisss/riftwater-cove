@@ -11,6 +11,7 @@ import {
   CRAFTABLE_LINES,
   CRAFTABLE_BAITS,
   DONATE_PACK_PRICE_RUB,
+  DONATE_PACK_PREVIOUS_PRICE_RUB,
   DONATE_PACK_GOLD_BONUS,
   DONATE_PACK_ITEMS,
   QUEST_TEMPLATES,
@@ -238,8 +239,9 @@ test('Mobile responsive adaptation: touch controls, collapsible quests, camera f
   assert.match(cssSrc, /touch-action:\s*none/);
 });
 
-test('100 RUB Donate / Supporter Pack defines all 8 custom items, i18n, and UI modal', () => {
-  assert.equal(DONATE_PACK_PRICE_RUB, 100);
+test('Donate / Supporter Pack defines all 8 custom items, i18n, and UI modal', () => {
+  assert.equal(DONATE_PACK_PRICE_RUB, 99);
+  assert.equal(DONATE_PACK_PREVIOUS_PRICE_RUB, 199);
   assert.equal(DONATE_PACK_GOLD_BONUS, 5000);
   assert.equal(DONATE_PACK_ITEMS.length, 8);
 
@@ -264,7 +266,22 @@ test('100 RUB Donate / Supporter Pack defines all 8 custom items, i18n, and UI m
   assert.match(htmlSrc, /id="btn-mm-boost"/);
   assert.match(htmlSrc, /id="btn-mm-music"/);
   assert.match(htmlSrc, /id="btn-mm-leaderboard"/);
-  assert.match(htmlSrc, /100 ₽/);
+  assert.match(htmlSrc, /id="donate-discount" hidden/);
+});
+
+test('Pikabu donate pack displays the actual catalog price', async (t) => {
+  const ads = new AdManager();
+  const pack = { id: 'imperial_leviathan_pack_100rub', currencyCode: 'RUB', price: 9900 };
+  const getProducts = t.mock.fn(async () => [{ id: 'other', price: 100 }, pack]);
+  t.mock.method(ads, 'getGlobalSdk', () => ({ store: { getProducts } }));
+
+  assert.equal(await ads.getDonatePackPrice(), 9900);
+  pack.price = 10000;
+  assert.equal(await ads.getDonatePackPrice(), 10000);
+  pack.currencyCode = 'USD';
+  assert.equal(await ads.getDonatePackPrice(), null);
+  getProducts.mock.mockImplementationOnce(async () => { throw new Error('SDK connection lost'); });
+  assert.equal(await ads.getDonatePackPrice(), null);
 });
 
 test('Pikabu payment uses the initialized store, accepts only the confirmed product, and can be retried', async (t) => {

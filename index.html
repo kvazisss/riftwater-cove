@@ -302,7 +302,7 @@
             <div class="mm-group-label" data-i18n="mm_grp_bonuses">Наборы и бонусы</div>
             <div class="mm-grid-2">
               <button type="button" class="mm-btn mm-btn-donate" id="btn-mm-donate">
-                <span id="mm-donate-label" data-i18n="donat_hud_btn">Донат · 100 ₽</span>
+                <span id="mm-donate-label" data-i18n="donat_hud_btn">Донат</span>
               </button>
               <button type="button" class="mm-btn mm-btn-boost" id="btn-mm-boost" data-i18n="ad_boost_btn">Буст ×2</button>
             </div>
@@ -796,7 +796,13 @@
             <p class="donate-subtitle" data-i18n="donat_subtitle">
               Все 8 предметов сразу навсегда: топовые снасти, воблер, живец, королевский поплавок, ящик и амулет без рекламы.
             </p>
-            <span class="donate-price-pill tabular" id="donate-price-badge" data-i18n="donat_price_badge">100 ₽ · навсегда</span>
+            <div class="donate-pricing">
+              <span class="donate-discount" id="donate-discount" hidden>
+                <span data-i18n="donat_discount">Со скидкой</span>
+                <del class="tabular"></del>
+              </span>
+              <span class="donate-price-pill tabular" id="donate-price-badge">Навсегда</span>
+            </div>
           </div>
           <div class="donate-items-grid" id="donate-items-grid"></div>
           <div class="donate-footer-bar">
@@ -805,7 +811,7 @@
             </div>
             <div class="donate-actions-row">
               <button type="button" class="wood-action-btn hidden" id="btn-donate-bobber-toggle">Поплавок-корона: ВКЛ</button>
-              <button type="button" class="pixel-btn green donate-buy-btn" id="btn-donate-action">Купить набор за 100 ₽</button>
+              <button type="button" class="pixel-btn green donate-buy-btn" id="btn-donate-action">Купить набор</button>
             </div>
           </div>
         </div>

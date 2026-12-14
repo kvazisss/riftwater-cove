@@ -393,6 +393,21 @@ export class AdManager {
     }
   }
 
+  async getDonatePackPrice() {
+    const sdk = this.getGlobalSdk() ?? await this.initPlatformSdk();
+    if (typeof sdk?.store?.getProducts !== 'function') return null;
+
+    try {
+      const products = await sdk.store.getProducts();
+      const product = products.find((entry) => entry?.id === DONATE_PACK_PRODUCT_ID);
+      return product?.currencyCode === 'RUB' && Number.isSafeInteger(product.price) && product.price > 0
+        ? product.price
+        : null;
+    } catch {
+      return null;
+    }
+  }
+
   async purchaseDonatePack(productId = DONATE_PACK_PRODUCT_ID) {
     if (this.isAdActive) return { purchased: false, reason: 'IN_PROGRESS' };
     this.isAdActive = true;

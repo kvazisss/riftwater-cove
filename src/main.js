@@ -108,6 +108,7 @@ class RetroFishingGame {
       onTutorialAdvance: (nextStep) => this.setTutorialStep(nextStep),
       onSavePlayerName: (name) => this.savePlayerName(name),
       onBuyDonatePack: () => this.buyDonatePack(),
+      getDonatePackPrice: () => this.adManager.getDonatePackPrice(),
       onEquipDonatePack: () => this.equipDonatePack(),
       onToggleDonateBobber: () => this.toggleDonateBobber(),
     });

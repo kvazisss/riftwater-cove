@@ -9,6 +9,8 @@ import {
   CRAFTABLE_LINES,
   CRAFTABLE_BAITS,
   DONATE_PACK_ITEMS,
+  DONATE_PACK_PRICE_RUB,
+  DONATE_PACK_PREVIOUS_PRICE_RUB,
   evaluateCraftRecipe,
   getWorkbenchStatus,
   getUpgradeCost,
@@ -54,6 +56,7 @@ export class UIManager {
   constructor(catalog, callbacks) {
     this.catalog = catalog;
     this.cb = callbacks;
+    this.donatePackPrice = null;
 
     this.catchBannerTimer = 0;
     this.crankAngle = 0;
@@ -1969,11 +1972,23 @@ export class UIManager {
     if (mmDonateLbl) mmDonateLbl.textContent = txt;
   }
 
-  openDonateModal(state) {
+  async openDonateModal(state) {
     this.closeAllModals();
     const useState = state || this._lastHudState;
+    this.donatePackPrice = null;
     if (useState) this.renderDonateModal(useState);
     this.modalDonatePack?.classList.remove('hidden');
+
+    if (!useState?.donatePackUnlocked) {
+      const request = this.cb.getDonatePackPrice();
+      this.donatePackPriceRequest = request;
+      const price = await request;
+      if (this.donatePackPriceRequest !== request) return;
+      this.donatePackPrice = price;
+      if (this.modalDonatePack && !this.modalDonatePack.classList.contains('hidden')) {
+        this.renderDonateModal(this._lastHudState || useState);
+      }
+    }
   }
 
   renderDonateModal(state) {
@@ -1981,11 +1996,18 @@ export class UIManager {
     const owned = Boolean(state.donatePackUnlocked);
     const grid = document.getElementById('donate-items-grid');
     const priceBadge = document.getElementById('donate-price-badge');
+    const discount = document.getElementById('donate-discount');
     const actionBtn = document.getElementById('btn-donate-action');
     const bobberBtn = document.getElementById('btn-donate-bobber-toggle');
 
+    const priceInRubles = this.donatePackPrice === null ? null : this.donatePackPrice / 100;
+    const price = priceInRubles === null ? null : `${priceInRubles.toLocaleString('ru-RU')} ₽`;
+    if (discount) {
+      discount.hidden = owned || priceInRubles !== DONATE_PACK_PRICE_RUB;
+      discount.querySelector('del').textContent = `${DONATE_PACK_PREVIOUS_PRICE_RUB} ₽`;
+    }
     if (priceBadge) {
-      priceBadge.textContent = owned ? t('donat_owned_badge') : t('donat_price_badge');
+      priceBadge.textContent = owned ? t('donat_owned_badge') : price || t('donat_permanent_badge');
       priceBadge.classList.toggle('is-owned', owned);
     }
 
@@ -1998,11 +2020,11 @@ export class UIManager {
 
     if (actionBtn) {
       actionBtn.disabled = allEquipped;
-      actionBtn.textContent = !owned
-        ? t('donat_buy_btn')
-        : allEquipped
-          ? t('donat_all_equipped_btn')
-          : t('donat_equip_all_btn');
+      if (owned) {
+        actionBtn.textContent = t(allEquipped ? 'donat_all_equipped_btn' : 'donat_equip_all_btn');
+      } else {
+        actionBtn.textContent = price ? t('donat_buy_price_btn', { price }) : t('donat_buy_btn');
+      }
     }
 
     if (bobberBtn) {
@@ -2711,7 +2733,7 @@ export class UIManager {
         canClick = true;
         actionHtml = `<button type="button" class="wood-action-btn accent">${t('gear_equip_btn')}</button>`;
       } else if (item.source === 'donate') {
-        bottomLeftHtml = `<span class="rod-hint">${t('donat_price_badge')}</span>`;
+        bottomLeftHtml = `<span class="rod-hint">${t('donat_permanent_badge')}</span>`;
         canClick = true;
         actionHtml = `<button type="button" class="wood-action-btn accent">${t('donat_open_pack_btn')}</button>`;
       } else {

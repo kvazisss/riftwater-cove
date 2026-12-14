@@ -1008,7 +1008,8 @@ export const CRAFTABLE_BAITS = [
   },
 ];
 
-export const DONATE_PACK_PRICE_RUB = 100;
+export const DONATE_PACK_PRICE_RUB = 99;
+export const DONATE_PACK_PREVIOUS_PRICE_RUB = 199;
 export const DONATE_PACK_GOLD_BONUS = 5000;
 export const DONATE_PACK_ITEMS = [
   { key: 'donat_rod',        equipCategory: 'rod',     equipId: 'rod_21_imperial_leviathan' },
