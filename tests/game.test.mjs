@@ -271,12 +271,13 @@ test('Donate / Supporter Pack defines all 8 custom items, i18n, and UI modal', (
 
 test('Pikabu donate pack displays the actual catalog price', async (t) => {
   const ads = new AdManager();
-  const pack = { id: 'imperial_leviathan_pack_100rub', currencyCode: 'RUB', price: 9900 };
+  const pack = { id: 'imperial_leviathan_pack_100rub', price: 9900 };
   const getProducts = t.mock.fn(async () => [{ id: 'other', price: 100 }, pack]);
   t.mock.method(ads, 'getGlobalSdk', () => ({ store: { getProducts } }));
 
   assert.equal(await ads.getDonatePackPrice(), 9900);
   pack.price = 10000;
+  pack.currencyCode = 'RUB';
   assert.equal(await ads.getDonatePackPrice(), 10000);
   pack.currencyCode = 'USD';
   assert.equal(await ads.getDonatePackPrice(), null);

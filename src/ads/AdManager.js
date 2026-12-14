@@ -400,7 +400,8 @@ export class AdManager {
     try {
       const products = await sdk.store.getProducts();
       const product = products.find((entry) => entry?.id === DONATE_PACK_PRODUCT_ID);
-      return product?.currencyCode === 'RUB' && Number.isSafeInteger(product.price) && product.price > 0
+      // The live Pikabu catalog can omit the currency for ruble prices.
+      return (product?.currencyCode ?? 'RUB') === 'RUB' && Number.isSafeInteger(product?.price) && product.price > 0
         ? product.price
         : null;
     } catch {
